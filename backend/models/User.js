@@ -1,0 +1,117 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+const userSchema = new mongoose.Schema({
+  firstName: {
+    type: String,
+    required: [true, 'First name is required'],
+    trim: true,
+    maxLength: [50, 'First name cannot exceed 50 characters']
+  },
+  lastName: {
+    type: String,
+    required: [true, 'Last name is required'],
+    trim: true,
+    maxLength: [50, 'Last name cannot exceed 50 characters']
+  },
+  email: {
+    type: String,
+    required: [true, 'Email is required'],
+    unique: true,
+    lowercase: true,
+    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+  },
+  password: {
+    type: String,
+    required: [true, 'Password is required'],
+    minLength: [6, 'Password must be at least 6 characters'],
+    select: false
+  },
+  role: {
+    type: String,
+    enum: ['superadmin', 'admin', 'sales', 'project_manager', 'developer'],
+    default: 'developer'
+  },
+  permissions: [{
+    type: String,
+    enum: [
+      'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
+      'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
+      'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+      'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
+      'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
+      'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+      'reports.view', 'reports.export',
+      'team.view', 'team.manage',
+      'settings.view', 'settings.manage',
+      'users.view', 'users.create', 'users.edit', 'users.delete'
+    ]
+  }],
+  phone: {
+    type: String,
+    trim: true
+  },
+  avatar: {
+    type: String,
+    default: null
+  },
+  department: {
+    type: String,
+    trim: true
+  },
+  skills: [{
+    type: String,
+    trim: true
+  }],
+  availability: {
+    type: String,
+    enum: ['available', 'partially_available', 'unavailable'],
+    default: 'available'
+  },
+  hourlyRate: {
+    type: Number,
+    default: 0
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  },
+  lastLogin: {
+    type: Date
+  },
+  resetPasswordToken: String,
+  resetPasswordExpire: Date
+}, {
+  timestamps: true,
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true }
+});
+
+// Virtual for full name
+userSchema.virtual('fullName').get(function() {
+  return `${this.firstName} ${this.lastName}`;
+});
+
+// Hash password before saving
+userSchema.pre('save', async function(next) {
+  if (!this.isModified('password')) {
+    next();
+  }
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+});
+
+// Sign JWT and return
+userSchema.methods.getSignedJwtToken = function() {
+  return jwt.sign({ id: this._id }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRE
+  });
+};
+
+// Match password
+userSchema.methods.matchPassword = async function(enteredPassword) {
+  return await bcrypt.compare(enteredPassword, this.password);
+};
+
+module.exports = mongoose.model('User', userSchema);

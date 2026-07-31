@@ -1,0 +1,58 @@
+const rateLimit = require('express-rate-limit');
+
+const isDev = process.env.NODE_ENV === 'development';
+
+// General API rate limiter
+const apiLimiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
+  max: isDev ? 1000 : (parseInt(process.env.RATE_LIMIT_MAX) || 100),
+  message: {
+    success: false,
+    message: 'Too many requests from this IP, please try again later'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Stricter limiter for auth routes
+const authLimiter = rateLimit({
+  windowMs: isDev ? 15 * 60 * 1000 : 60 * 60 * 1000, // 15 min in dev, 1 hour in prod
+  max: isDev ? 100 : 10, // 100 in dev, 10 in prod
+  message: {
+    success: false,
+    message: 'Too many login attempts, please try again after an hour'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Limiter for password reset
+const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // 3 attempts per hour
+  message: {
+    success: false,
+    message: 'Too many password reset attempts, please try again after an hour'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Limiter for export operations
+const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20, // 20 exports per hour
+  message: {
+    success: false,
+    message: 'Too many export requests, please try again later'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+module.exports = {
+  apiLimiter,
+  authLimiter,
+  passwordResetLimiter,
+  exportLimiter
+};

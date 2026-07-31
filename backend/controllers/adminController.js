@@ -1,0 +1,440 @@
+const User = require('../models/User');
+const Service = require('../models/Service');
+const EmailTemplate = require('../models/EmailTemplate');
+const Settings = require('../models/Settings');
+const AuditLog = require('../models/AuditLog');
+const { asyncHandler, AppError } = require('../middleware/errorHandler');
+const { paginationResponse, buildSort } = require('../utils/helpers');
+
+// ==================== USER MANAGEMENT ====================
+
+// @desc    Get all users (admin view)
+// @route   GET /api/admin/users
+// @access  Private/Admin
+exports.getUsers = asyncHandler(async (req, res, next) => {
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 10;
+  const skip = (page - 1) * limit;
+
+  const filter = {};
+  if (req.query.role) filter.role = req.query.role;
+  if (req.query.isActive !== undefined) filter.isActive = req.query.isActive === 'true';
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .select('-password')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    User.countDocuments(filter)
+  ]);
+
+  res.status(200).json({
+    success: true,
+    ...paginationResponse(users, total, page, limit)
+  });
+});
+
+// @desc    Update user role
+// @route   PUT /api/admin/users/:id/role
+// @access  Private/Admin
+exports.updateUserRole = asyncHandler(async (req, res, next) => {
+  const user = await User.findById(req.params.id);
+
+  if (!user) {
+    return next(new AppError('User not found', 404));
+  }
+
+  user.role = req.body.role;
+  await user.save();
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'update',
+    entity: 'user',
+    entityId: user._id,
+    description: `Changed user role to ${req.body.role}`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({
+    success: true,
+    data: user
+  });
+});
+
+// @desc    Activate/Deactivate user
+// @route   PUT /api/admin/users/:id/status
+// @access  Private/Admin
+exports.updateUserStatus = asyncHandler(async (req, res, next) => {
+  const user = await User.findById(req.params.id);
+
+  if (!user) {
+    return next(new AppError('User not found', 404));
+  }
+
+  if (user._id.toString() === req.user._id.toString()) {
+    return next(new AppError('Cannot change your own status', 400));
+  }
+
+  user.isActive = req.body.isActive;
+  await user.save();
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'update',
+    entity: 'user',
+    entityId: user._id,
+    description: `User ${req.body.isActive ? 'activated' : 'deactivated'}`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({
+    success: true,
+    data: user
+  });
+});
+
+// ==================== EMAIL TEMPLATES ====================
+
+// @desc    Get all email templates
+// @route   GET /api/admin/email-templates
+// @access  Private/Admin
+exports.getEmailTemplates = asyncHandler(async (req, res, next) => {
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 10;
+  const skip = (page - 1) * limit;
+
+  const filter = {};
+  if (req.query.category) filter.category = req.query.category;
+  if (req.query.isActive !== undefined) filter.isActive = req.query.isActive === 'true';
+
+  const [templates, total] = await Promise.all([
+    EmailTemplate.find(filter)
+      .populate('createdBy', 'firstName lastName')
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit),
+    EmailTemplate.countDocuments(filter)
+  ]);
+
+  res.status(200).json({
+    success: true,
+    ...paginationResponse(templates, total, page, limit)
+  });
+});
+
+// @desc    Get single email template
+// @route   GET /api/admin/email-templates/:id
+// @access  Private/Admin
+exports.getEmailTemplate = asyncHandler(async (req, res, next) => {
+  const template = await EmailTemplate.findById(req.params.id)
+    .populate('createdBy', 'firstName lastName')
+    .populate('updatedBy', 'firstName lastName');
+
+  if (!template) {
+    return next(new AppError('Email template not found', 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    data: template
+  });
+});
+
+// @desc    Create email template
+// @route   POST /api/admin/email-templates
+// @access  Private/Admin
+exports.createEmailTemplate = asyncHandler(async (req, res, next) => {
+  const template = await EmailTemplate.create({
+    ...req.body,
+    createdBy: req.user._id
+  });
+
+  res.status(201).json({
+    success: true,
+    data: template
+  });
+});
+
+// @desc    Update email template
+// @route   PUT /api/admin/email-templates/:id
+// @access  Private/Admin
+exports.updateEmailTemplate = asyncHandler(async (req, res, next) => {
+  let template = await EmailTemplate.findById(req.params.id);
+
+  if (!template) {
+    return next(new AppError('Email template not found', 404));
+  }
+
+  if (template.isSystem && !req.user.role === 'admin') {
+    return next(new AppError('System templates can only be modified by admins', 403));
+  }
+
+  template = await EmailTemplate.findByIdAndUpdate(
+    req.params.id,
+    { ...req.body, updatedBy: req.user._id },
+    { new: true, runValidators: true }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: template
+  });
+});
+
+// @desc    Delete email template
+// @route   DELETE /api/admin/email-templates/:id
+// @access  Private/Admin
+exports.deleteEmailTemplate = asyncHandler(async (req, res, next) => {
+  const template = await EmailTemplate.findById(req.params.id);
+
+  if (!template) {
+    return next(new AppError('Email template not found', 404));
+  }
+
+  if (template.isSystem) {
+    return next(new AppError('System templates cannot be deleted', 400));
+  }
+
+  await template.deleteOne();
+
+  res.status(200).json({
+    success: true,
+    message: 'Email template deleted successfully'
+  });
+});
+
+// ==================== SETTINGS ====================
+
+// @desc    Get all settings
+// @route   GET /api/admin/settings
+// @access  Private/Admin
+exports.getSettings = asyncHandler(async (req, res, next) => {
+  const { category } = req.query;
+
+  let settings;
+  if (category) {
+    settings = await Settings.getByCategory(category);
+  } else {
+    const allSettings = await Settings.find({});
+    settings = {};
+    allSettings.forEach(s => {
+      settings[s.key] = {
+        value: s.value,
+        category: s.category,
+        description: s.description
+      };
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    data: settings
+  });
+});
+
+// @desc    Update settings
+// @route   PUT /api/admin/settings
+// @access  Private/Admin
+exports.updateSettings = asyncHandler(async (req, res, next) => {
+  const updates = req.body;
+
+  for (const key of Object.keys(updates)) {
+    await Settings.setValue(key, updates[key], req.user._id);
+  }
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'update',
+    entity: 'settings',
+    description: `Updated settings: ${Object.keys(updates).join(', ')}`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Settings updated successfully'
+  });
+});
+
+// @desc    Get public settings (for frontend)
+// @route   GET /api/settings/public
+// @access  Public
+exports.getPublicSettings = asyncHandler(async (req, res, next) => {
+  const settings = await Settings.getPublicSettings();
+
+  res.status(200).json({
+    success: true,
+    data: settings
+  });
+});
+
+// ==================== AUDIT LOGS ====================
+
+// @desc    Get audit logs
+// @route   GET /api/admin/audit-logs
+// @access  Private/Admin
+exports.getAuditLogs = asyncHandler(async (req, res, next) => {
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 50;
+  const skip = (page - 1) * limit;
+
+  const filter = {};
+
+  if (req.query.user) filter.user = req.query.user;
+  if (req.query.action) filter.action = req.query.action;
+  if (req.query.entity) filter.entity = req.query.entity;
+
+  // Date range
+  if (req.query.startDate || req.query.endDate) {
+    filter.createdAt = {};
+    if (req.query.startDate) filter.createdAt.$gte = new Date(req.query.startDate);
+    if (req.query.endDate) filter.createdAt.$lte = new Date(req.query.endDate);
+  }
+
+  const sort = buildSort(req.query.sort || 'createdAt', req.query.order || 'desc');
+
+  const [logs, total] = await Promise.all([
+    AuditLog.find(filter)
+      .populate('user', 'firstName lastName email')
+      .sort(sort)
+      .skip(skip)
+      .limit(limit),
+    AuditLog.countDocuments(filter)
+  ]);
+
+  res.status(200).json({
+    success: true,
+    ...paginationResponse(logs, total, page, limit)
+  });
+});
+
+// @desc    Get audit log details
+// @route   GET /api/admin/audit-logs/:id
+// @access  Private/Admin
+exports.getAuditLogDetails = asyncHandler(async (req, res, next) => {
+  const log = await AuditLog.findById(req.params.id)
+    .populate('user', 'firstName lastName email');
+
+  if (!log) {
+    return next(new AppError('Audit log not found', 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    data: log
+  });
+});
+
+// ==================== SYSTEM STATS ====================
+
+// @desc    Get system statistics
+// @route   GET /api/admin/stats
+// @access  Private/Admin
+exports.getSystemStats = asyncHandler(async (req, res, next) => {
+  const [
+    userStats,
+    leadStats,
+    clientStats,
+    projectStats,
+    invoiceStats
+  ] = await Promise.all([
+    User.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          active: { $sum: { $cond: ['$isActive', 1, 0] } },
+          admins: { $sum: { $cond: [{ $eq: ['$role', 'admin'] }, 1, 0] } }
+        }
+      }
+    ]),
+    require('../models/Lead').aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          active: { $sum: { $cond: ['$isActive', 1, 0] } }
+        }
+      }
+    ]),
+    require('../models/Client').aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          active: { $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] } }
+        }
+      }
+    ]),
+    require('../models/Project').aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          active: {
+            $sum: {
+              $cond: [{ $in: ['$status', ['planning', 'in_progress', 'review']] }, 1, 0]
+            }
+          }
+        }
+      }
+    ]),
+    require('../models/Invoice').aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          totalAmount: { $sum: '$totalAmount' },
+          paidAmount: { $sum: '$paidAmount' }
+        }
+      }
+    ])
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      users: userStats[0] || { total: 0, active: 0, admins: 0 },
+      leads: leadStats[0] || { total: 0, active: 0 },
+      clients: clientStats[0] || { total: 0, active: 0 },
+      projects: projectStats[0] || { total: 0, active: 0 },
+      invoices: invoiceStats[0] || { total: 0, totalAmount: 0, paidAmount: 0 }
+    }
+  });
+});
+
+// @desc    Initialize default settings
+// @route   POST /api/admin/init-settings
+// @access  Private/Admin
+exports.initializeSettings = asyncHandler(async (req, res, next) => {
+  const defaultSettings = [
+    { key: 'company_name', value: '6senai', category: 'general', isPublic: true },
+    { key: 'company_tagline', value: 'IT Services Excellence', category: 'general', isPublic: true },
+    { key: 'primary_color', value: '#0a1f3f', category: 'branding', isPublic: true },
+    { key: 'accent_color', value: '#edbc5c', category: 'branding', isPublic: true },
+    { key: 'default_currency', value: 'USD', category: 'general', isPublic: true },
+    { key: 'exchange_rate', value: 89.62, category: 'general', isPublic: true, description: 'USD to INR exchange rate' },
+    { key: 'date_format', value: 'MM/DD/YYYY', category: 'general', isPublic: true },
+    { key: 'quote_validity_days', value: 30, category: 'quote' },
+    { key: 'invoice_payment_terms', value: 30, category: 'invoice' },
+    { key: 'tax_rate', value: 0, category: 'invoice', isPublic: true },
+    { key: 'enable_notifications', value: true, category: 'notifications' }
+  ];
+
+  for (const setting of defaultSettings) {
+    const existing = await Settings.findOne({ key: setting.key });
+    if (!existing) {
+      await Settings.create({
+        ...setting,
+        updatedBy: req.user._id
+      });
+    }
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Default settings initialized'
+  });
+});
