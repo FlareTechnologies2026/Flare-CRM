@@ -14,7 +14,7 @@ const EmailTemplate = require('../models/EmailTemplate');
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/6senai-crm');
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/flare-crm');
     console.log('MongoDB Connected');
   } catch (error) {
     console.error('Database connection failed:', error.message);
@@ -27,7 +27,7 @@ const users = [
   {
     firstName: 'Super',
     lastName: 'Admin',
-    email: 'admin@6senai.com',
+    email: 'admin@flaretechnologies.com',
     password: 'admin123',
     role: 'superadmin',
     phone: '+1-555-0100',
@@ -40,7 +40,7 @@ const users = [
   {
     firstName: 'Sarah',
     lastName: 'Johnson',
-    email: 'sarah.johnson@6senai.com',
+    email: 'sarah.johnson@flaretechnologies.com',
     password: 'password123',
     role: 'sales',
     phone: '+1-555-0101',
@@ -53,7 +53,7 @@ const users = [
   {
     firstName: 'Michael',
     lastName: 'Chen',
-    email: 'michael.chen@6senai.com',
+    email: 'michael.chen@flaretechnologies.com',
     password: 'password123',
     role: 'project_manager',
     phone: '+1-555-0102',
@@ -66,7 +66,7 @@ const users = [
   {
     firstName: 'Emily',
     lastName: 'Rodriguez',
-    email: 'emily.rodriguez@6senai.com',
+    email: 'emily.rodriguez@flaretechnologies.com',
     password: 'password123',
     role: 'developer',
     phone: '+1-555-0103',
@@ -79,7 +79,7 @@ const users = [
   {
     firstName: 'David',
     lastName: 'Kim',
-    email: 'david.kim@6senai.com',
+    email: 'david.kim@flaretechnologies.com',
     password: 'password123',
     role: 'developer',
     phone: '+1-555-0104',
@@ -92,7 +92,7 @@ const users = [
   {
     firstName: 'Lisa',
     lastName: 'Wang',
-    email: 'lisa.wang@6senai.com',
+    email: 'lisa.wang@flaretechnologies.com',
     password: 'password123',
     role: 'developer',
     phone: '+1-555-0105',
@@ -545,7 +545,7 @@ const seedDatabase = async () => {
     // Seed settings
     console.log('Seeding settings...');
     const settings = [
-      { key: 'company_name', value: '6senai', category: 'general', isPublic: true },
+      { key: 'company_name', value: 'Flare Technologies', category: 'general', isPublic: true },
       { key: 'company_tagline', value: 'IT Services Excellence', category: 'general', isPublic: true },
       { key: 'primary_color', value: '#0a1f3f', category: 'branding', isPublic: true },
       { key: 'accent_color', value: '#edbc5c', category: 'branding', isPublic: true },
@@ -563,8 +563,8 @@ const seedDatabase = async () => {
       {
         name: 'Welcome Email',
         slug: 'welcome-email',
-        subject: 'Welcome to 6senai!',
-        body: '<h2>Welcome {{firstName}}!</h2><p>Thank you for choosing 6senai for your IT services needs.</p>',
+        subject: 'Welcome to Flare Technologies!',
+        body: '<h2>Welcome {{firstName}}!</h2><p>Thank you for choosing Flare Technologies for your growth needs.</p>',
         category: 'system',
         isSystem: true,
         variables: [{ name: 'firstName', description: 'User first name' }]
@@ -572,7 +572,7 @@ const seedDatabase = async () => {
       {
         name: 'Quote Sent',
         slug: 'quote-sent',
-        subject: 'Your Quote from 6senai - {{quoteNumber}}',
+        subject: 'Your Quote from Flare Technologies - {{quoteNumber}}',
         body: '<h2>Quote Ready for Review</h2><p>Dear {{clientName}},</p><p>Please find attached your quote {{quoteNumber}}.</p>',
         category: 'quote',
         isSystem: true,
@@ -595,10 +595,10 @@ const seedDatabase = async () => {
     console.log('========================================\n');
     console.log('Test Accounts:');
     console.log('----------------------------------------');
-    console.log('Admin:   admin@6senai.com / admin123');
-    console.log('Sales:   sarah.johnson@6senai.com / password123');
-    console.log('PM:      michael.chen@6senai.com / password123');
-    console.log('Dev:     emily.rodriguez@6senai.com / password123');
+    console.log('Admin:   admin@flaretechnologies.com / admin123');
+    console.log('Sales:   sarah.johnson@flaretechnologies.com / password123');
+    console.log('PM:      michael.chen@flaretechnologies.com / password123');
+    console.log('Dev:     emily.rodriguez@flaretechnologies.com / password123');
     console.log('----------------------------------------\n');
 
     process.exit(0);

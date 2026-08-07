@@ -35,7 +35,7 @@ const Login = () => {
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
-          <img src={`${process.env.PUBLIC_URL}/logo.avif`} alt="6senai" className="h-20 w-auto mx-auto object-contain" />
+          <img src={`${process.env.PUBLIC_URL}/logo.avif`} alt="Flare Technologies" className="h-20 w-auto mx-auto object-contain" />
           <p className="mt-3 text-gray-300">IT Services Excellence</p>
         </div>
 
@@ -117,7 +117,7 @@ const Login = () => {
         </div>
 
         <p className="mt-4 text-center text-sm text-gray-400">
-          &copy; 2024 6senai. All rights reserved.
+          &copy; 2026 Flare Technologies. All rights reserved.
         </p>
       </div>
     </div>

@@ -26,7 +26,7 @@ const generateQuotePDF = async (quote, client) => {
 
       // Header
       doc.rect(0, 0, doc.page.width, 100).fill(COLORS.primary);
-      doc.fillColor('#ffffff').fontSize(28).text('6senai', 50, 35);
+      doc.fillColor('#ffffff').fontSize(28).text('Flare Technologies', 50, 35);
       doc.fontSize(12).text('IT Services Excellence', 50, 65);
 
       // Quote title
@@ -142,7 +142,7 @@ const generateInvoicePDF = async (invoice, client) => {
 
       // Header
       doc.rect(0, 0, doc.page.width, 100).fill(COLORS.primary);
-      doc.fillColor('#ffffff').fontSize(28).text('6senai', 50, 35);
+      doc.fillColor('#ffffff').fontSize(28).text('Flare Technologies', 50, 35);
       doc.fontSize(12).text('IT Services Excellence', 50, 65);
 
       // Invoice title

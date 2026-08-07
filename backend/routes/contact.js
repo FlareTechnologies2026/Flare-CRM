@@ -58,7 +58,7 @@ router.post('/', async (req, res) => {
       email: trimmedEmail.toLowerCase(),
       company: trimmedCompany || 'Not provided',
       source: 'website',
-      sourceDetails: 'Contact form (6senai.com)',
+      sourceDetails: 'Contact form (flaretechnologies.com)',
       requirements: trimmedMessage,
       stage: 'new',
       priority: 'medium',
@@ -90,7 +90,7 @@ router.post('/', async (req, res) => {
       <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
         <div style="background: linear-gradient(135deg, #263F80, #7c3aed); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
           <h2 style="margin: 0;">New Contact Form Submission</h2>
-          <p style="margin: 5px 0 0; opacity: 0.9;">6SenAI Website</p>
+          <p style="margin: 5px 0 0; opacity: 0.9;">Flare Technologies Website</p>
         </div>
         <div style="background: #f9f9f9; padding: 20px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px;">
           <p><strong>Name:</strong> ${safeName}</p>
@@ -124,7 +124,7 @@ router.post('/', async (req, res) => {
   return res.status(500).json({
     success: false,
     message:
-      'Failed to send message. Please try again later or contact us directly at info@6senai.com'
+      'Failed to send message. Please try again later or contact us directly at info@flaretechnologies.com'
   });
 });
 

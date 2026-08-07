@@ -198,7 +198,7 @@ const Expenses = () => {
               </button>
               <div className="flex items-center gap-2">
                 <BanknotesIcon className="h-6 w-6 text-blue-400" />
-                <h1 className="text-lg font-bold text-white">6senai Expense Tracker</h1>
+                <h1 className="text-lg font-bold text-white">Flare Technologies Expense Tracker</h1>
               </div>
             </div>
             <div className="flex items-center gap-4">

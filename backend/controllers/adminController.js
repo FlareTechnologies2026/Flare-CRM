@@ -410,7 +410,7 @@ exports.getSystemStats = asyncHandler(async (req, res, next) => {
 // @access  Private/Admin
 exports.initializeSettings = asyncHandler(async (req, res, next) => {
   const defaultSettings = [
-    { key: 'company_name', value: '6senai', category: 'general', isPublic: true },
+    { key: 'company_name', value: 'Flare Technologies', category: 'general', isPublic: true },
     { key: 'company_tagline', value: 'IT Services Excellence', category: 'general', isPublic: true },
     { key: 'primary_color', value: '#0a1f3f', category: 'branding', isPublic: true },
     { key: 'accent_color', value: '#edbc5c', category: 'branding', isPublic: true },

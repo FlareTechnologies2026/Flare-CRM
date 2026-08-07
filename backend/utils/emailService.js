@@ -103,7 +103,7 @@ const emailTemplates = {
     const primaryContact = client.primaryContact || client.contacts[0];
     return await sendEmail({
       to: primaryContact.email,
-      subject: `Quote ${quote.quoteNumber} from 6senai`,
+      subject: `Quote ${quote.quoteNumber} from Flare Technologies`,
       html: wrapInLayout(`
         <h2>Quote for Your Review</h2>
         <p>Dear ${primaryContact.firstName},</p>
@@ -124,7 +124,7 @@ const emailTemplates = {
     const primaryContact = client.primaryContact || client.contacts[0];
     return await sendEmail({
       to: primaryContact.email,
-      subject: `Invoice ${invoice.invoiceNumber} from 6senai`,
+      subject: `Invoice ${invoice.invoiceNumber} from Flare Technologies`,
       html: wrapInLayout(`
         <h2>Invoice for Payment</h2>
         <p>Dear ${primaryContact.firstName},</p>
@@ -192,14 +192,14 @@ function wrapInLayout(content) {
     </head>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background-color: #0a1f3f; padding: 20px; text-align: center; margin-bottom: 20px;">
-        <h1 style="color: #edbc5c; margin: 0;">6senai</h1>
+        <h1 style="color: #edbc5c; margin: 0;">Flare Technologies</h1>
         <p style="color: #ffffff; margin: 5px 0 0;">IT Services Excellence</p>
       </div>
       <div style="padding: 20px;">
         ${content}
       </div>
       <div style="background-color: #f5f5f5; padding: 20px; text-align: center; margin-top: 20px; font-size: 12px; color: #666;">
-        <p style="margin: 0;">&copy; ${new Date().getFullYear()} 6senai. All rights reserved.</p>
+        <p style="margin: 0;">&copy; ${new Date().getFullYear()} Flare Technologies. All rights reserved.</p>
         <p style="margin: 5px 0 0;">This is an automated message. Please do not reply directly to this email.</p>
       </div>
     </body>
