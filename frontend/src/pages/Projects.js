@@ -43,10 +43,12 @@ const Projects = () => {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Projects</h1>
           <p className="text-gray-500 dark:text-gray-400">Track and manage your projects</p>
         </div>
-        <button onClick={() => navigate('/projects/new')} className="btn btn-primary mt-4 sm:mt-0">
-          <PlusIcon className="h-5 w-5 mr-2" />
-          New Project
-        </button>
+        {isSuperAdmin && (
+          <button onClick={() => navigate('/projects/new')} className="btn btn-primary mt-4 sm:mt-0">
+            <PlusIcon className="h-5 w-5 mr-2" />
+            New Project
+          </button>
+        )}
       </div>
 
       <Card>

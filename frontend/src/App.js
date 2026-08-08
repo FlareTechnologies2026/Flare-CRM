@@ -2,11 +2,14 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useAuth } from './context/AuthContext';
+import { useTheme } from './context/ThemeContext';
+import { getTheme } from './theme/roleThemes';
 
 // Layout
 import Layout from './components/layout/Layout';
 
 // Pages
+import Welcome from './pages/Welcome';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Leads from './pages/Leads';
@@ -29,30 +32,55 @@ import InvoiceCreate from './pages/InvoiceCreate';
 import QuoteCreate from './pages/QuoteCreate';
 import UserManagement from './pages/UserManagement';
 
-// Protected Route Component
-const ProtectedRoute = ({ children, roles }) => {
+// Role access config
+const ROLE_ACCESS = {
+  superadmin: ['*'],
+  sales:      ['dashboard', 'leads', 'clients', 'quotes', 'invoices', 'reports', 'profile'],
+  developer:  ['dashboard', 'projects', 'team', 'profile'],
+  intern:     ['dashboard', 'projects', 'leads', 'clients', 'profile'],
+};
+
+const hasAccess = (role, page) => {
+  const access = ROLE_ACCESS[role] || ROLE_ACCESS.intern;
+  return access.includes('*') || access.includes(page);
+};
+
+const ProtectedRoute = ({ children, page, roles }) => {
   const { user, loading } = useAuth();
+  const { isDarkMode } = useTheme();
+  const theme = getTheme(user?.role, isDarkMode);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="spinner" />
+      <div className="flex items-center justify-center min-h-screen"
+        style={{ background: '#0D0D1A' }}>
+        <div className="text-center">
+          <div
+            className="animate-spin rounded-full h-12 w-12 border-2 mx-auto mb-4"
+            style={{ borderColor: theme?.accent || '#FF6B35', borderTopColor: 'transparent' }}
+          />
+          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>Loading…</p>
+        </div>
       </div>
     );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!user) return <Navigate to="/login" replace />;
 
-  if (roles && !roles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />;
-  }
+  // Role whitelist check
+  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+
+  // Page access check
+  if (page && !hasAccess(user.role, page)) return <Navigate to="/dashboard" replace />;
 
   return children;
 };
 
 function App() {
+  const { user } = useAuth();
+  const { isDarkMode } = useTheme();
+  const theme = getTheme(user?.role, isDarkMode);
+
   return (
     <>
       <Toaster
@@ -60,86 +88,90 @@ function App() {
         toastOptions={{
           duration: 4000,
           style: {
-            background: '#0a1f3f',
+            background: '#1A1A2E',
             color: '#fff',
+            border: `1px solid ${theme?.sidebarBorder || 'rgba(255,255,255,0.1)'}`,
           },
           success: {
-            iconTheme: {
-              primary: '#edbc5c',
-              secondary: '#0a1f3f',
-            },
+            iconTheme: { primary: theme?.accent || '#FF6B35', secondary: '#1A1A2E' },
           },
         }}
       />
       <Routes>
+        {/* Public */}
+        <Route path="/" element={<Welcome />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/expenses" element={<ProtectedRoute><Expenses /></ProtectedRoute>} />
 
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute>
-              <Layout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="/dashboard" replace />} />
+        {/* Protected outside layout */}
+        <Route path="/expenses" element={
+          <ProtectedRoute page="expenses"><Expenses /></ProtectedRoute>
+        } />
+
+        {/* Main app */}
+        <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="dashboard" element={<Dashboard />} />
 
-          {/* Leads */}
-          <Route path="leads" element={<Leads />} />
-          <Route path="leads/:id" element={<LeadDetails />} />
+          <Route path="leads" element={
+            <ProtectedRoute page="leads"><Leads /></ProtectedRoute>
+          } />
+          <Route path="leads/:id" element={
+            <ProtectedRoute page="leads"><LeadDetails /></ProtectedRoute>
+          } />
 
-          {/* Clients */}
-          <Route path="clients" element={<Clients />} />
-          <Route path="clients/:id" element={<ClientDetails />} />
+          <Route path="clients" element={
+            <ProtectedRoute page="clients"><Clients /></ProtectedRoute>
+          } />
+          <Route path="clients/:id" element={
+            <ProtectedRoute page="clients"><ClientDetails /></ProtectedRoute>
+          } />
 
-          {/* Projects */}
-          <Route path="projects" element={<Projects />} />
-          <Route path="projects/new" element={<ProjectCreate />} />
-          <Route path="projects/:id" element={<ProjectDetails />} />
+          <Route path="projects" element={
+            <ProtectedRoute page="projects"><Projects /></ProtectedRoute>
+          } />
+          <Route path="projects/new" element={
+            <ProtectedRoute page="projects"><ProjectCreate /></ProtectedRoute>
+          } />
+          <Route path="projects/:id" element={
+            <ProtectedRoute page="projects"><ProjectDetails /></ProtectedRoute>
+          } />
 
-          {/* Quotes */}
-          <Route path="quotes" element={<Quotes />} />
-          <Route path="quotes/new" element={<QuoteCreate />} />
-          <Route path="quotes/:id" element={<QuoteDetails />} />
+          <Route path="quotes" element={
+            <ProtectedRoute page="quotes"><Quotes /></ProtectedRoute>
+          } />
+          <Route path="quotes/new" element={
+            <ProtectedRoute page="quotes"><QuoteCreate /></ProtectedRoute>
+          } />
+          <Route path="quotes/:id" element={
+            <ProtectedRoute page="quotes"><QuoteDetails /></ProtectedRoute>
+          } />
 
-          {/* Invoices */}
-          <Route path="invoices" element={<Invoices />} />
-          <Route path="invoices/new" element={<InvoiceCreate />} />
-          <Route path="invoices/:id" element={<InvoiceDetails />} />
+          <Route path="invoices" element={
+            <ProtectedRoute page="invoices"><Invoices /></ProtectedRoute>
+          } />
+          <Route path="invoices/new" element={
+            <ProtectedRoute page="invoices"><InvoiceCreate /></ProtectedRoute>
+          } />
+          <Route path="invoices/:id" element={
+            <ProtectedRoute page="invoices"><InvoiceDetails /></ProtectedRoute>
+          } />
 
-          {/* Profile */}
           <Route path="profile" element={<Profile />} />
+          <Route path="team" element={
+            <ProtectedRoute page="team"><Team /></ProtectedRoute>
+          } />
+          <Route path="reports" element={
+            <ProtectedRoute page="reports"><Reports /></ProtectedRoute>
+          } />
 
-          {/* Team */}
-          <Route path="team" element={<Team />} />
-
-          {/* Reports */}
-          <Route path="reports" element={<Reports />} />
-
-          {/* User Management (Superadmin only) */}
-          <Route
-            path="user-management"
-            element={
-              <ProtectedRoute roles={['superadmin']}>
-                <UserManagement />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Settings (Admin only) */}
-          <Route
-            path="settings"
-            element={
-              <ProtectedRoute roles={['superadmin', 'admin']}>
-                <Settings />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="user-management" element={
+            <ProtectedRoute roles={['superadmin']}><UserManagement /></ProtectedRoute>
+          } />
+          <Route path="settings" element={
+            <ProtectedRoute roles={['superadmin', 'admin']}><Settings /></ProtectedRoute>
+          } />
         </Route>
 
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

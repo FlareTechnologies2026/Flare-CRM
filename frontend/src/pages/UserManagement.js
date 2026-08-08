@@ -20,10 +20,10 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 
 const AVAILABLE_PERMISSIONS = [
-  { group: 'Leads', icon: '🎯', perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
-  { group: 'Clients', icon: '🏢', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
-  { group: 'Projects', icon: '📁', perms: ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'] },
-  { group: 'Quotes', icon: '📄', perms: ['quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete'] },
+  { group: 'Leads',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
+  { group: 'Clients', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
+  { group: 'Projects', perms: ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'] },
+  { group: 'Quotes', perms: ['quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete'] },
   { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
   { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'] },
   { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },

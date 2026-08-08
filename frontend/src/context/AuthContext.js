@@ -72,10 +72,10 @@ export const AuthProvider = ({ children }) => {
     updateProfile,
     updatePassword,
     isSuperAdmin: user?.role === 'superadmin',
-    isAdmin: user?.role === 'admin' || user?.role === 'superadmin',
+    isAdmin: user?.role === 'superadmin' || user?.role === 'admin',
     isSales: user?.role === 'sales',
-    isPM: user?.role === 'project_manager',
-    isDeveloper: user?.role === 'developer'
+    isDeveloper: user?.role === 'developer',
+    isIntern: user?.role === 'intern',
   };
 
   return (
