@@ -14,6 +14,9 @@ const QuoteDetails = () => {
   const { formatCurrency } = useCurrency();
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [showRejectReason, setShowRejectReason] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
 
   useEffect(() => {
     fetchQuote();
@@ -56,6 +59,39 @@ const QuoteDetails = () => {
     }
   };
 
+  const handleAccept = async () => {
+    setStatusUpdating(true);
+    try {
+      await quoteAPI.updateStatus(quote._id, { status: 'accepted' });
+      toast.success('Quote marked as accepted');
+      setShowRejectReason(false);
+      setRejectionReason('');
+      fetchQuote();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update quote status');
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  const handleReject = async () => {
+    setStatusUpdating(true);
+    try {
+      await quoteAPI.updateStatus(quote._id, {
+        status: 'rejected',
+        rejectionReason: rejectionReason.trim() || undefined
+      });
+      toast.success('Quote marked as rejected');
+      setShowRejectReason(false);
+      setRejectionReason('');
+      fetchQuote();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update quote status');
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -65,6 +101,8 @@ const QuoteDetails = () => {
   }
 
   if (!quote) return null;
+
+  const canAcceptOrReject = quote.status === 'sent' || quote.status === 'viewed';
 
   return (
     <div className="space-y-6">
@@ -81,7 +119,7 @@ const QuoteDetails = () => {
             <p className="text-gray-500 dark:text-gray-400">{quote.title}</p>
           </div>
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-3 items-center flex-wrap justify-end">
           <button onClick={handleDownloadPDF} className="btn btn-secondary">
             <DocumentArrowDownIcon className="h-5 w-5 mr-2" />
             Download PDF
@@ -92,8 +130,46 @@ const QuoteDetails = () => {
               Send Quote
             </button>
           )}
+          {canAcceptOrReject && (
+            <>
+              <button
+                onClick={handleAccept}
+                disabled={statusUpdating}
+                className="btn btn-primary"
+              >
+                Mark Accepted
+              </button>
+              <button
+                onClick={() => setShowRejectReason((v) => !v)}
+                disabled={statusUpdating}
+                className="btn btn-secondary"
+              >
+                Mark Rejected
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {canAcceptOrReject && showRejectReason && (
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            placeholder="Rejection reason (optional)"
+            className="input max-w-md"
+            disabled={statusUpdating}
+          />
+          <button
+            onClick={handleReject}
+            disabled={statusUpdating}
+            className="btn btn-primary"
+          >
+            Confirm Reject
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">

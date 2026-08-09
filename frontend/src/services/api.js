@@ -32,8 +32,6 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message = error.response?.data?.message || 'An error occurred';
-
     if (error.response?.status === 401) {
       // 401 from the login endpoint = wrong credentials. Don't hijack it —
       // let Login.js show the real "Invalid credentials" message.
@@ -50,8 +48,6 @@ api.interceptors.response.use(
       toast.error('Resource not found');
     } else if (error.response?.status >= 500) {
       toast.error('Server error. Please try again later.');
-    } else {
-      toast.error(message);
     }
 
     return Promise.reject(error);

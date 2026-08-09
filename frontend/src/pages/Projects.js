@@ -76,6 +76,7 @@ const Projects = () => {
               <option value="review">Review</option>
               <option value="completed">Completed</option>
               <option value="on_hold">On Hold</option>
+              <option value="cancelled">Cancelled</option>
             </select>
           </div>
         </CardBody>

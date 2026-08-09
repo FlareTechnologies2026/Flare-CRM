@@ -990,8 +990,9 @@ const LeadDetails = () => {
                 <option value="referral">Referral</option>
                 <option value="linkedin">LinkedIn</option>
                 <option value="cold_call">Cold Call</option>
-                <option value="email_campaign">Email Campaign</option>
-                <option value="event">Event</option>
+                <option value="conference">Conference</option>
+                <option value="advertisement">Advertisement</option>
+                <option value="partner">Partner</option>
                 <option value="other">Other</option>
               </select>
             </div>

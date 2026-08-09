@@ -14,6 +14,7 @@ const ProjectDetails = () => {
   const { formatCurrency } = useCurrency();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [updatingField, setUpdatingField] = useState(null);
 
   useEffect(() => {
     fetchProject();
@@ -28,6 +29,34 @@ const ProjectDetails = () => {
       navigate('/projects');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    if (!project || newStatus === project.status) return;
+    setUpdatingField('status');
+    try {
+      await projectAPI.update(project._id, { status: newStatus });
+      toast.success('Project status updated');
+      await fetchProject();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdatingField(null);
+    }
+  };
+
+  const handlePriorityChange = async (newPriority) => {
+    if (!project || newPriority === project.priority) return;
+    setUpdatingField('priority');
+    try {
+      await projectAPI.update(project._id, { priority: newPriority });
+      toast.success('Project priority updated');
+      await fetchProject();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update priority');
+    } finally {
+      setUpdatingField(null);
     }
   };
 
@@ -52,6 +81,20 @@ const ProjectDetails = () => {
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{project.name}</h1>
               <StatusBadge status={project.status} />
+              <select
+                value={project.status}
+                onChange={(e) => handleStatusChange(e.target.value)}
+                disabled={updatingField === 'status'}
+                className="input w-auto text-sm py-1"
+                aria-label="Project status"
+              >
+                <option value="planning">Planning</option>
+                <option value="in_progress">In Progress</option>
+                <option value="on_hold">On Hold</option>
+                <option value="review">Review</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
               <StatusBadge status={project.health} />
             </div>
             <p className="text-gray-500 dark:text-gray-400">{project.code} • {project.client?.companyName}</p>
@@ -186,9 +229,23 @@ const ProjectDetails = () => {
                     : 'Unassigned'}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span className="text-gray-500">Priority</span>
-                <StatusBadge status={project.priority} />
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={project.priority} />
+                  <select
+                    value={project.priority}
+                    onChange={(e) => handlePriorityChange(e.target.value)}
+                    disabled={updatingField === 'priority'}
+                    className="input w-auto text-sm py-1"
+                    aria-label="Project priority"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                  </select>
+                </div>
               </div>
             </CardBody>
           </Card>

@@ -34,7 +34,7 @@ const schemas = {
     lastName: Joi.string().required().max(50),
     email: Joi.string().email().required(),
     password: Joi.string().min(6).required(),
-    role: Joi.string().valid('superadmin', 'admin', 'sales', 'project_manager', 'developer'),
+    role: Joi.string().valid('superadmin', 'admin', 'sales', 'project_manager', 'developer', 'intern'),
     phone: Joi.string().allow(''),
     department: Joi.string().allow(''),
     permissions: Joi.array().items(Joi.string())
@@ -58,7 +58,7 @@ const schemas = {
     password: Joi.string().min(6).allow(''),
     phone: Joi.string().allow(''),
     department: Joi.string().allow(''),
-    role: Joi.string().valid('superadmin', 'admin', 'sales', 'project_manager', 'developer'),
+    role: Joi.string().valid('superadmin', 'admin', 'sales', 'project_manager', 'developer', 'intern'),
     permissions: Joi.array().items(Joi.string()),
     skills: Joi.array().items(Joi.string()),
     availability: Joi.string().valid('available', 'partially_available', 'unavailable'),

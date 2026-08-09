@@ -585,6 +585,7 @@ const Team = () => {
                 <option value="project_manager">Project Manager</option>
                 <option value="sales">Sales</option>
                 <option value="admin">Admin</option>
+                <option value="intern">Intern</option>
               </select>
             </div>
             <div>
@@ -709,6 +710,7 @@ const Team = () => {
                 <option value="project_manager">Project Manager</option>
                 <option value="sales">Sales</option>
                 <option value="admin">Admin</option>
+                <option value="intern">Intern</option>
               </select>
             </div>
             <div>

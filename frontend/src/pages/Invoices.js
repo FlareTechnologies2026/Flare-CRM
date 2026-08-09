@@ -80,9 +80,11 @@ const Invoices = () => {
               <option value="">All Status</option>
               <option value="draft">Draft</option>
               <option value="sent">Sent</option>
+              <option value="viewed">Viewed</option>
               <option value="paid">Paid</option>
-              <option value="partial">Partial</option>
+              <option value="partially_paid">Partial</option>
               <option value="overdue">Overdue</option>
+              <option value="refunded">Refunded</option>
               <option value="cancelled">Cancelled</option>
             </select>
           </div>

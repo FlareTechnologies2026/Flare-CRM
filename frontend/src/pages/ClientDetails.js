@@ -14,6 +14,7 @@ const ClientDetails = () => {
   const { formatCurrency } = useCurrency();
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [updatingField, setUpdatingField] = useState(null);
 
   useEffect(() => {
     fetchClient();
@@ -28,6 +29,34 @@ const ClientDetails = () => {
       navigate('/clients');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    if (!client || newStatus === client.status) return;
+    setUpdatingField('status');
+    try {
+      await clientAPI.update(client._id, { status: newStatus });
+      toast.success('Client status updated');
+      await fetchClient();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdatingField(null);
+    }
+  };
+
+  const handleTierChange = async (newTier) => {
+    if (!client || newTier === client.tier) return;
+    setUpdatingField('tier');
+    try {
+      await clientAPI.update(client._id, { tier: newTier });
+      toast.success('Client tier updated');
+      await fetchClient();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update tier');
+    } finally {
+      setUpdatingField(null);
     }
   };
 
@@ -55,7 +84,30 @@ const ClientDetails = () => {
         </div>
         <div className="flex items-center gap-3">
           <StatusBadge status={client.status} />
+          <select
+            value={client.status}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            disabled={updatingField === 'status'}
+            className="input w-auto text-sm py-1"
+            aria-label="Client status"
+          >
+            <option value="prospect">Prospect</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="churned">Churned</option>
+          </select>
           <span className="badge badge-primary capitalize">{client.tier}</span>
+          <select
+            value={client.tier}
+            onChange={(e) => handleTierChange(e.target.value)}
+            disabled={updatingField === 'tier'}
+            className="input w-auto text-sm py-1"
+            aria-label="Client tier"
+          >
+            <option value="standard">Standard</option>
+            <option value="premium">Premium</option>
+            <option value="enterprise">Enterprise</option>
+          </select>
         </div>
       </div>
 
