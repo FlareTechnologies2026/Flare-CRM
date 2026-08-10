@@ -27,15 +27,16 @@ connectDB();
 
 const app = express();
 
-// Security middleware
+// Security middleware (applies to all requests)
 app.use(helmet());
 
-// CORS
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+// CORS — API only. /admin static assets must not be gated by API origin checks
+// (Vite module scripts send Origin even for same-host asset loads).
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
   .split(',')
   .map(url => url.trim());
 
-app.use(cors({
+const corsOptions = {
   origin: function (origin, callback) {
     // Allow requests with no origin (mobile apps, curl, etc.)
     if (!origin) return callback(null, true);
@@ -51,7 +52,9 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
-}));
+};
+
+app.use('/api', cors(corsOptions));
 
 // Body parser
 app.use(express.json({ limit: '10mb' }));
@@ -96,8 +99,8 @@ if (process.env.NODE_ENV === 'production') {
   // SPA fallback for client-side routing
   app.get('/admin/*', (req, res) => {
     res.sendFile(path.join(crmBuildPath, 'index.html'));
-  })
-  app.get('/', (req, res) => res.redirect('/admin'));;
+  });
+  app.get('/', (req, res) => res.redirect('/admin'));
 }
 
 // Error handling
