@@ -22,6 +22,12 @@ const errorHandler = (err, req, res, next) => {
   // Log error for development
   if (process.env.NODE_ENV === 'development') {
     console.error('Error:', err);
+    console.error('ERROR:', {
+  message: err.message,
+  name: err.name,
+  path: req.originalUrl,
+  stack: err.stack
+});
   }
 
   // Mongoose bad ObjectId
