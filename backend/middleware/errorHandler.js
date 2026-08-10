@@ -20,15 +20,24 @@ const errorHandler = (err, req, res, next) => {
   error.message = err.message;
 
   // Log error for development
-  if (process.env.NODE_ENV === 'development') {
-    console.error('Error:', err);
-    console.error('ERROR:', {
-  message: err.message,
-  name: err.name,
-  path: req.originalUrl,
-  stack: err.stack
-});
-  }
+//   if (process.env.NODE_ENV === 'development') {
+//     console.error('Error:', err);
+//     console.error('ERROR:', {
+//   message: err.message,
+//   name: err.name,
+//   path: req.originalUrl,
+//   stack: err.stack
+// });
+//   }
+// Log errors for diagnosis in all environments
+console.error('=== ERROR HANDLER ===');
+console.error('Method:', req.method);
+console.error('Path:', req.originalUrl);
+console.error('Error name:', err.name);
+console.error('Error message:', err.message);
+console.error('Status code:', err.statusCode);
+console.error('Stack:', err.stack);
+console.error('=====================');
 
   // Mongoose bad ObjectId
   if (err.name === 'CastError') {
