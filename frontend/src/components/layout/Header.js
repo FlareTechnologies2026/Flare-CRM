@@ -52,7 +52,7 @@ const Header = ({ onMenuClick }) => {
 
         {/* Brand */}
         <div className="hidden md:flex items-center gap-2">
-          <img src={`${process.env.PUBLIC_URL}/logo.png.png`} alt="Flare" className="h-7 w-7 object-contain rounded-lg" />
+          <img src="/admin/logo.png.png" alt="Flare" className="h-7 w-7 object-contain rounded-lg" />
           <span className="text-sm font-semibold" style={{ color: theme.accent }}>Flare Technologies</span>
         </div>
       </div>

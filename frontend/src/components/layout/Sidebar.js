@@ -88,7 +88,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           style={{ borderBottom: `1px solid ${theme.sidebarBorder}` }}
         >
           <img
-            src={`${process.env.PUBLIC_URL}/logo.png.png`}
+            src="/admin/logo.png.png"
             alt="Flare"
             className="h-10 w-10 object-contain rounded-xl flex-shrink-0"
           />

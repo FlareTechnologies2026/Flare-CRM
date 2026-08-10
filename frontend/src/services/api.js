@@ -7,7 +7,7 @@ const defaultBaseURL =
     : 'http://localhost:5002/api';
 
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || defaultBaseURL,
+  baseURL: import.meta.env.VITE_API_URL || defaultBaseURL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
@@ -38,7 +38,7 @@ api.interceptors.response.use(
       const isLoginAttempt = (error.config?.url || '').endsWith('/auth/login');
       if (!isLoginAttempt) {
         localStorage.removeItem('token');
-        const loginPath = `${process.env.PUBLIC_URL || ''}/login`;
+        const loginPath = '/admin/login';
         window.location.href = loginPath;
         toast.error('Session expired. Please login again.');
       }

@@ -67,7 +67,7 @@ const Login = () => {
               boxShadow: '0 0 60px rgba(255,69,0,0.12)',
             }}>
               <img
-                src={`${process.env.PUBLIC_URL}/logo.png.png`}
+                src="/admin/logo.png.png"
                 alt="Flare Technologies"
                 style={{ width: 110, height: 110, objectFit: 'contain' }}
               />
@@ -117,7 +117,7 @@ const Login = () => {
           {/* Mobile logo */}
           <div className="flex lg:hidden justify-center mb-8">
             <img
-              src={`${process.env.PUBLIC_URL}/logo.png.png`}
+              src="/admin/logo.png.png"
               alt="Flare"
               className="h-14 w-auto object-contain"
             />

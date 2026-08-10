@@ -87,41 +87,15 @@ app.get('/api/health', (req, res) => {
 // API 404 — handle unknown /api/* before falling through to static
 app.use('/api', notFound);
 
-// Production: serve CRM SPA at /admin/* and website static at /*
+// Production: serve CRM SPA at /admin/*
 if (process.env.NODE_ENV === 'production') {
-  const crmBuildPath = path.join(__dirname, '..', 'crm', 'build');
-  const websiteOutPath = path.join(__dirname, '..', 'website', 'out');
+  const crmBuildPath = path.join(__dirname, '..', 'frontend', 'build');
 
-  // CRM static assets (already prefixed with /admin because of homepage:/admin)
+  // CRM static assets (already prefixed with /admin because of base:/admin)
   app.use('/admin', express.static(crmBuildPath));
   // SPA fallback for client-side routing
   app.get('/admin/*', (req, res) => {
     res.sendFile(path.join(crmBuildPath, 'index.html'));
-  });
-
-  // Website static export (Next.js out/).
-  // Next exports flat .html files (e.g. team.html) AND empty route dirs (team/
-  // containing only metadata .txt files), so a naive express.static would
-  // resolve the dir and never reach the .html. We try <path>.html first,
-  // then fall through to express.static for real assets (/_next/*, images, etc).
-  const fs = require('fs');
-  app.get(/^\/(?!api|admin|_next).*/, (req, res, next) => {
-    let rel = req.path.replace(/\/+$/, '') || '/index';
-    // Skip requests that look like assets (have an extension)
-    if (path.extname(rel)) return next();
-    const candidate = path.join(websiteOutPath, `${rel}.html`);
-    fs.access(candidate, fs.constants.F_OK, (err) => {
-      if (err) return next();
-      res.sendFile(candidate);
-    });
-  });
-  app.use(express.static(websiteOutPath, { redirect: false }));
-  // Website fallback — serve 404 page if it exists
-  app.get('*', (req, res) => {
-    const notFoundFile = path.join(websiteOutPath, '404.html');
-    res.status(404).sendFile(notFoundFile, (err) => {
-      if (err) res.status(404).send('Not found');
-    });
   });
 }
 

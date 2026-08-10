@@ -56,7 +56,7 @@ const Welcome = () => {
       >
         <div className="flex items-center gap-3">
           <img
-            src={`${process.env.PUBLIC_URL}/logo.png.png`}
+            src="/admin/logo.png.png"
             alt="Flare"
             className="h-9 w-9 object-contain"
           />
@@ -98,7 +98,7 @@ const Welcome = () => {
               boxShadow: '0 0 60px rgba(255,69,0,0.15), 0 0 120px rgba(0,201,177,0.08)',
             }}>
               <img
-                src={`${process.env.PUBLIC_URL}/logo.png.png`}
+                src="/admin/logo.png.png"
                 alt="Flare Technologies"
                 style={{ width: 110, height: 110, objectFit: 'contain' }}
               />
