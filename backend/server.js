@@ -96,7 +96,8 @@ if (process.env.NODE_ENV === 'production') {
   // SPA fallback for client-side routing
   app.get('/admin/*', (req, res) => {
     res.sendFile(path.join(crmBuildPath, 'index.html'));
-  });
+  })
+  app.get('/', (req, res) => res.redirect('/admin'));;
 }
 
 // Error handling
