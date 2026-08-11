@@ -275,6 +275,11 @@ const clientSchema = new mongoose.Schema({
   },
 
   // Financial
+  allocatedBudget: {
+    type: Number,
+    min: 0,
+    default: null
+  },
   creditLimit: {
     type: Number,
     default: 0

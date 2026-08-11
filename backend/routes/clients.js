@@ -7,6 +7,7 @@ const {
   getClient,
   createClient,
   updateClient,
+  getBudgetSummary,
   addContact,
   updateContact,
   deleteContact,
@@ -26,9 +27,11 @@ router.route('/')
 
 router.get('/stats', getClientStats);
 
+router.get('/:id/budget-summary', getBudgetSummary);
+
 router.route('/:id')
   .get(getClient)
-  .put(updateClient)
+  .put(validate(schemas.updateClient), updateClient)
   .delete(superadminOnly, deleteClient);
 
 // Contacts

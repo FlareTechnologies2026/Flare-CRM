@@ -99,15 +99,17 @@ const emailTemplates = {
   },
 
   // Quote notifications
-  quoteSent: async (quote, client) => {
+  quoteSent: async (quote, client, overrides = {}) => {
     const primaryContact = client.primaryContact || client.contacts[0];
+    const defaultMessage = 'Thank you for your interest in our services. Please find attached our quote for your review.';
+    const bodyMessage = overrides.message || defaultMessage;
     return await sendEmail({
       to: primaryContact.email,
-      subject: `Quote ${quote.quoteNumber} from Flare Technologies`,
+      subject: overrides.subject || `Quote ${quote.quoteNumber} from Flare Technologies`,
       html: wrapInLayout(`
         <h2>Quote for Your Review</h2>
         <p>Dear ${primaryContact.firstName},</p>
-        <p>Thank you for your interest in our services. Please find attached our quote for your review.</p>
+        <p>${bodyMessage}</p>
         <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Quote Number</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${quote.quoteNumber}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Title</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${quote.title}</td></tr>
@@ -115,7 +117,11 @@ const emailTemplates = {
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Valid Until</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${new Date(quote.validUntil).toLocaleDateString()}</td></tr>
         </table>
         <p>If you have any questions, please don't hesitate to reach out.</p>
-      `)
+      `),
+      attachments: overrides.attachmentPath ? [{
+        filename: overrides.attachmentName || `${quote.quoteNumber}.pdf`,
+        path: overrides.attachmentPath
+      }] : undefined
     });
   },
 

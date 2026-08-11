@@ -298,7 +298,7 @@ quoteSchema.index({
 });
 
 // Pre-save middleware to calculate totals
-quoteSchema.pre('save', function(next) {
+quoteSchema.pre('validate', function(next)  {
   // Calculate line item totals
   this.lineItems.forEach(item => {
     const baseTotal = item.quantity * item.unitPrice;

@@ -1,4 +1,6 @@
 const Client = require('../models/Client');
+const Quote = require('../models/Quote');
+const Invoice = require('../models/Invoice');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
@@ -67,6 +69,36 @@ exports.getClient = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
     data: client
+  });
+});
+
+// @desc    Get client budget summary (allocated vs committed)
+// @route   GET /api/clients/:id/budget-summary
+// @access  Private
+exports.getBudgetSummary = asyncHandler(async (req, res, next) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) return next(new AppError('Client not found', 404));
+
+  if (!canAccessRecord(req.user, client, CLIENT_OWNERSHIP_FIELDS)) {
+    return next(new AppError('Not authorized to access this client', 403));
+  }
+
+  const [acceptedQuotes, invoices] = await Promise.all([
+    Quote.find({ client: client._id, status: 'accepted' }),
+    Invoice.find({ client: client._id })
+  ]);
+
+  const committed =
+    acceptedQuotes.reduce((sum, q) => sum + (q.totalAmount || 0), 0) +
+    invoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      allocatedBudget: client.allocatedBudget,
+      committed,
+      remaining: client.allocatedBudget != null ? client.allocatedBudget - committed : null
+    }
   });
 });
 

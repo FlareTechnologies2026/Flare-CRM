@@ -289,7 +289,7 @@ invoiceSchema.index({
 });
 
 // Pre-save middleware
-invoiceSchema.pre('save', function(next) {
+invoiceSchema.pre('validate', function(next) {
   // Calculate line item totals
   this.lineItems.forEach(item => {
     const baseTotal = item.quantity * item.unitPrice;

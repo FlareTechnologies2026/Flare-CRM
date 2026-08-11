@@ -148,12 +148,55 @@ const schemas = {
     })),
     accountManager: Joi.string().allow(null),
     tier: Joi.string().valid('standard', 'premium', 'enterprise'),
+    allocatedBudget: Joi.number().min(0).allow(null),
     creditLimit: Joi.number().min(0),
     paymentTerms: Joi.number().min(0),
     taxId: Joi.string().allow(''),
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string())
   }),
+
+  updateClient: Joi.object({
+    companyName: Joi.string(),
+    displayName: Joi.string().allow(''),
+    industry: Joi.string().allow(''),
+    companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+'),
+    website: Joi.string().allow(''),
+    address: Joi.object({
+      street: Joi.string().allow(''),
+      city: Joi.string().allow(''),
+      state: Joi.string().allow(''),
+      country: Joi.string().allow(''),
+      zipCode: Joi.string().allow('')
+    }),
+    billingAddress: Joi.object({
+      street: Joi.string().allow(''),
+      city: Joi.string().allow(''),
+      state: Joi.string().allow(''),
+      country: Joi.string().allow(''),
+      zipCode: Joi.string().allow(''),
+      sameAsAddress: Joi.boolean()
+    }),
+    contacts: Joi.array().items(Joi.object({
+      firstName: Joi.string(),
+      lastName: Joi.string(),
+      email: Joi.string().email(),
+      phone: Joi.string().allow(''),
+      jobTitle: Joi.string().allow(''),
+      isPrimary: Joi.boolean(),
+      department: Joi.string().allow(''),
+      notes: Joi.string().allow('')
+    })),
+    accountManager: Joi.string().allow(null),
+    tier: Joi.string().valid('standard', 'premium', 'enterprise'),
+    status: Joi.string().valid('prospect', 'active', 'inactive', 'churned'),
+    allocatedBudget: Joi.number().min(0).allow(null),
+    creditLimit: Joi.number().min(0),
+    paymentTerms: Joi.number().min(0),
+    taxId: Joi.string().allow(''),
+    notes: Joi.string().allow(''),
+    tags: Joi.array().items(Joi.string())
+  }).min(1),
 
   // Project schemas
   createProject: Joi.object({

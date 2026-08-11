@@ -298,6 +298,7 @@ exports.convertToClient = asyncHandler(async (req, res, next) => {
     source: 'lead_conversion',
     convertedFromLead: lead._id,
     accountManager: lead.assignedTo,
+    allocatedBudget: lead.estimatedBudget?.max ?? null,
     notes: lead.notes,
     tags: lead.tags
   });

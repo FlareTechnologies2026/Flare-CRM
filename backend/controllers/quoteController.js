@@ -193,8 +193,13 @@ exports.sendQuote = asyncHandler(async (req, res, next) => {
 
   await quote.save();
 
-  // Send email
-  await emailTemplates.quoteSent(quote, quote.client);
+  // Send email (optional subject/message; PDF attached)
+  await emailTemplates.quoteSent(quote, quote.client, {
+    subject: req.body.subject,
+    message: req.body.message,
+    attachmentPath: filePath,
+    attachmentName: fileName
+  });
 
   res.status(200).json({
     success: true,
