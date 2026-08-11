@@ -78,6 +78,15 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/contact', contactRoutes);
 
+// TEMP DEBUG — remove after CORS issue is resolved
+app.get('/api/debug-cors', (req, res) => {
+  res.status(200).json({
+    FRONTEND_URL_raw: process.env.FRONTEND_URL,
+    allowedOrigins,
+    requestOrigin: req.headers.origin || null
+  });
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.status(200).json({
