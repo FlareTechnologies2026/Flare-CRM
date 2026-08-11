@@ -15,15 +15,30 @@ const ClientDetails = () => {
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingField, setUpdatingField] = useState(null);
+  const [budgetSummary, setBudgetSummary] = useState(null);
+  const [budgetInput, setBudgetInput] = useState('');
 
   useEffect(() => {
     fetchClient();
   }, [id]);
 
+  const fetchBudgetSummary = async (clientId) => {
+    try {
+      const response = await clientAPI.getBudgetSummary(clientId);
+      setBudgetSummary(response.data.data);
+    } catch (error) {
+      console.error('Error fetching budget summary:', error);
+      setBudgetSummary(null);
+    }
+  };
+
   const fetchClient = async () => {
     try {
       const response = await clientAPI.getOne(id);
-      setClient(response.data.data);
+      const data = response.data.data;
+      setClient(data);
+      setBudgetInput(data.allocatedBudget != null ? String(data.allocatedBudget) : '');
+      await fetchBudgetSummary(data._id);
     } catch (error) {
       toast.error('Client not found');
       navigate('/clients');
@@ -60,6 +75,25 @@ const ClientDetails = () => {
     }
   };
 
+  const handleBudgetSave = async () => {
+    if (!client) return;
+    const parsed = budgetInput === '' ? null : parseFloat(budgetInput);
+    if (parsed !== null && (Number.isNaN(parsed) || parsed < 0)) {
+      toast.error('Allocated budget must be a non-negative number');
+      return;
+    }
+    setUpdatingField('budget');
+    try {
+      await clientAPI.update(client._id, { allocatedBudget: parsed });
+      toast.success('Allocated budget updated');
+      await fetchClient();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update budget');
+    } finally {
+      setUpdatingField(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -80,6 +114,16 @@ const ClientDetails = () => {
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{client.companyName}</h1>
             <p className="text-gray-500 dark:text-gray-400">{client.industry}</p>
+            {budgetSummary?.allocatedBudget != null && (
+              <p className="text-sm mt-1 text-amber-700 dark:text-amber-400">
+                {formatCurrency(budgetSummary.committed || 0)} of {formatCurrency(budgetSummary.allocatedBudget)} allocated
+                {budgetSummary.remaining != null && (
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {' '}({formatCurrency(budgetSummary.remaining)} remaining)
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -173,6 +217,34 @@ const ClientDetails = () => {
                 <dd className="text-2xl font-bold text-primary-900 dark:text-white">
                   {formatCurrency(client.totalRevenue || 0)}
                 </dd>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500 block mb-1">Allocated Budget</label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={budgetInput}
+                    onChange={(e) => setBudgetInput(e.target.value)}
+                    className="input text-sm"
+                    placeholder="Not set"
+                    disabled={updatingField === 'budget'}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleBudgetSave}
+                    disabled={updatingField === 'budget'}
+                    className="btn btn-secondary text-sm whitespace-nowrap"
+                  >
+                    Save
+                  </button>
+                </div>
+                {budgetSummary?.allocatedBudget != null && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Committed: {formatCurrency(budgetSummary.committed || 0)}
+                  </p>
+                )}
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Total Projects</dt>

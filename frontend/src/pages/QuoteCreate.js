@@ -28,6 +28,7 @@ const QuoteCreate = () => {
   const [lineItems, setLineItems] = useState([
     { description: '', quantity: 1, unitPrice: 0, unit: 'hours' }
   ]);
+  const [budgetSummary, setBudgetSummary] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -44,6 +45,23 @@ const QuoteCreate = () => {
     };
     fetchData();
   }, []);
+
+  useEffect(() => {
+    const loadBudget = async () => {
+      if (!formData.client) {
+        setBudgetSummary(null);
+        return;
+      }
+      try {
+        const response = await clientAPI.getBudgetSummary(formData.client);
+        setBudgetSummary(response.data.data);
+      } catch (error) {
+        console.error('Error loading budget summary:', error);
+        setBudgetSummary(null);
+      }
+    };
+    loadBudget();
+  }, [formData.client]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -80,6 +98,16 @@ const QuoteCreate = () => {
     const tax = afterDiscount * (formData.taxRate / 100);
     return afterDiscount + tax;
   };
+
+  const selectedClient = clients.find(c => c._id === formData.client);
+  const quoteTotal = calculateTotal();
+  const projectedCommitted = budgetSummary
+    ? (budgetSummary.committed || 0) + quoteTotal
+    : null;
+  const showBudgetWarning =
+    budgetSummary?.allocatedBudget != null &&
+    projectedCommitted != null &&
+    projectedCommitted > budgetSummary.allocatedBudget;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -270,6 +298,13 @@ const QuoteCreate = () => {
                     <span className="text-blue-600">{formatCurrency(calculateTotal())}</span>
                   </div>
                 </div>
+
+                {showBudgetWarning && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 p-3 text-sm text-amber-800 dark:text-amber-200">
+                    This quote would bring {selectedClient?.companyName || 'this client'}&apos;s committed total to{' '}
+                    {formatCurrency(projectedCommitted)} of their {formatCurrency(budgetSummary.allocatedBudget)} allocated budget.
+                  </div>
+                )}
               </CardBody>
             </Card>
 

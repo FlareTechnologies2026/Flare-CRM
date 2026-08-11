@@ -3,10 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon, PaperAirplaneIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
+import Modal from '../components/common/Modal';
 import { quoteAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
+
+const defaultQuoteMessage = 'Thank you for your interest in our services. Please find attached our quote for your review.';
 
 const QuoteDetails = () => {
   const { id } = useParams();
@@ -17,6 +20,9 @@ const QuoteDetails = () => {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [showRejectReason, setShowRejectReason] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [showSendModal, setShowSendModal] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendForm, setSendForm] = useState({ subject: '', message: '' });
 
   useEffect(() => {
     fetchQuote();
@@ -32,6 +38,23 @@ const QuoteDetails = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const getPrimaryContact = (q) => {
+    if (!q?.client) return null;
+    return q.client.primaryContact
+      || q.client.contacts?.find((c) => c.isPrimary)
+      || q.client.contacts?.[0]
+      || null;
+  };
+
+  const openSendModal = () => {
+    if (!quote) return;
+    setSendForm({
+      subject: `Quote ${quote.quoteNumber} from Flare Technologies`,
+      message: defaultQuoteMessage
+    });
+    setShowSendModal(true);
   };
 
   const handleDownloadPDF = async () => {
@@ -50,12 +73,19 @@ const QuoteDetails = () => {
   };
 
   const handleSend = async () => {
+    setSending(true);
     try {
-      await quoteAPI.send(id);
+      await quoteAPI.send(quote._id, {
+        subject: sendForm.subject,
+        message: sendForm.message
+      });
       toast.success('Quote sent successfully');
+      setShowSendModal(false);
       fetchQuote();
     } catch (error) {
-      toast.error('Failed to send quote');
+      toast.error(error.response?.data?.message || 'Failed to send quote');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -103,6 +133,7 @@ const QuoteDetails = () => {
   if (!quote) return null;
 
   const canAcceptOrReject = quote.status === 'sent' || quote.status === 'viewed';
+  const primaryContact = getPrimaryContact(quote);
 
   return (
     <div className="space-y-6">
@@ -125,7 +156,7 @@ const QuoteDetails = () => {
             Download PDF
           </button>
           {quote.status === 'draft' && (
-            <button onClick={handleSend} className="btn btn-primary">
+            <button onClick={openSendModal} className="btn btn-primary">
               <PaperAirplaneIcon className="h-5 w-5 mr-2" />
               Send Quote
             </button>
@@ -170,6 +201,67 @@ const QuoteDetails = () => {
           </button>
         </div>
       )}
+
+      <Modal
+        isOpen={showSendModal}
+        onClose={() => !sending && setShowSendModal(false)}
+        title="Send Quote"
+        size="md"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="label">To</label>
+            <input
+              type="text"
+              className="input"
+              value={primaryContact?.email || 'No primary contact email'}
+              readOnly
+              disabled
+            />
+          </div>
+          <div>
+            <label className="label">Subject</label>
+            <input
+              type="text"
+              className="input"
+              value={sendForm.subject}
+              onChange={(e) => setSendForm((prev) => ({ ...prev, subject: e.target.value }))}
+              disabled={sending}
+            />
+          </div>
+          <div>
+            <label className="label">Message</label>
+            <textarea
+              className="input"
+              rows={5}
+              value={sendForm.message}
+              onChange={(e) => setSendForm((prev) => ({ ...prev, message: e.target.value }))}
+              disabled={sending}
+            />
+          </div>
+          <p className="text-xs text-gray-500">
+            The quote PDF will be attached automatically.
+          </p>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowSendModal(false)}
+              className="btn btn-secondary"
+              disabled={sending}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSend}
+              className="btn btn-primary"
+              disabled={sending || !primaryContact?.email}
+            >
+              {sending ? 'Sending...' : 'Send Email'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">

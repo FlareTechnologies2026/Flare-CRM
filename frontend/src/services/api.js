@@ -86,7 +86,8 @@ export const clientAPI = {
   addCommunication: (id, data) => api.post(`/clients/${id}/communications`, data),
   addContract: (id, data) => api.post(`/clients/${id}/contracts`, data),
   delete: (id) => api.delete(`/clients/${id}`),
-  getStats: () => api.get('/clients/stats')
+  getStats: () => api.get('/clients/stats'),
+  getBudgetSummary: (id) => api.get(`/clients/${id}/budget-summary`)
 };
 
 export const projectAPI = {
@@ -112,7 +113,7 @@ export const quoteAPI = {
   create: (data) => api.post('/quotes', data),
   update: (id, data) => api.put(`/quotes/${id}`, data),
   createVersion: (id, data) => api.post(`/quotes/${id}/version`, data),
-  send: (id) => api.post(`/quotes/${id}/send`),
+  send: (id, data) => api.post(`/quotes/${id}/send`, data),
   updateStatus: (id, data) => api.put(`/quotes/${id}/status`, data),
   convertToProject: (id, data) => api.post(`/quotes/${id}/convert-to-project`, data),
   getPDF: (id) => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }),

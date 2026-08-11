@@ -21,7 +21,7 @@ const Clients = () => {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
-    companyName: '', industry: '', website: '',
+    companyName: '', industry: '', website: '', allocatedBudget: '',
     contacts: [{ firstName: '', lastName: '', email: '', phone: '', isPrimary: true }]
   });
 
@@ -46,9 +46,19 @@ const Clients = () => {
   const handleCreateClient = async (e) => {
     e.preventDefault();
     try {
-      await clientAPI.create(formData);
+      const payload = {
+        ...formData,
+        allocatedBudget: formData.allocatedBudget === '' || formData.allocatedBudget == null
+          ? null
+          : parseFloat(formData.allocatedBudget)
+      };
+      await clientAPI.create(payload);
       toast.success('Client created successfully');
       setShowModal(false);
+      setFormData({
+        companyName: '', industry: '', website: '', allocatedBudget: '',
+        contacts: [{ firstName: '', lastName: '', email: '', phone: '', isPrimary: true }]
+      });
       fetchClients();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to create client');
@@ -197,6 +207,18 @@ const Clients = () => {
                 value={formData.website}
                 onChange={(e) => setFormData(prev => ({ ...prev, website: e.target.value }))}
                 className="input"
+              />
+            </div>
+            <div>
+              <label className="label">Allocated Budget</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.allocatedBudget}
+                onChange={(e) => setFormData(prev => ({ ...prev, allocatedBudget: e.target.value }))}
+                className="input"
+                placeholder="Optional"
               />
             </div>
           </div>
