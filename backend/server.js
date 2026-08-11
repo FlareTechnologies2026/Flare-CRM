@@ -27,6 +27,11 @@ connectDB();
 
 const app = express();
 
+// Railway routes through a single reverse-proxy hop. Trust exactly one hop so
+// express-rate-limit (and anything else reading req.ip) sees the real client IP
+// from X-Forwarded-For, not Railway's proxy IP.
+app.set('trust proxy', 1);
+
 // Security middleware (applies to all requests)
 app.use(helmet());
 
@@ -78,11 +83,13 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/contact', contactRoutes);
 
-// TEMP DEBUG — remove after CORS issue is resolved
+// TEMP DEBUG — remove once resolved, see buildspec-05
 app.get('/api/debug-cors', (req, res) => {
   res.status(200).json({
     FRONTEND_URL_raw: process.env.FRONTEND_URL,
+    FRONTEND_URL_length: (process.env.FRONTEND_URL || '').length,
     allowedOrigins,
+    NODE_ENV: process.env.NODE_ENV,
     requestOrigin: req.headers.origin || null
   });
 });
