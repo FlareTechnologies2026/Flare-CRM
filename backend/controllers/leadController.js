@@ -7,6 +7,100 @@ const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope')
 
 const LEAD_OWNERSHIP_FIELDS = ['assignedTo'];
 
+const userCanCreateClient = (user) =>
+  user.role === 'superadmin' || (user.permissions || []).includes('clients.create');
+
+/**
+ * Convert a lead into a client, then delete the lead.
+ * Idempotent via Client.convertedFromLead (unique sparse index).
+ * Never deletes the lead unless a Client exists for it.
+ */
+const convertLeadToClientRecord = async (lead, user) => {
+  // Already converted — clean up leftover lead if needed
+  let existing = await Client.findOne({ convertedFromLead: lead._id });
+  if (!existing && lead.convertedToClient) {
+    existing = await Client.findById(lead.convertedToClient);
+  }
+  if (existing) {
+    await Lead.findByIdAndDelete(lead._id);
+    return { client: existing, alreadyConverted: true, leadDeleted: true };
+  }
+
+  if (!lead.company?.trim()) {
+    throw new AppError(
+      'Could not convert lead to client: company name is required. Please update the lead and try again.',
+      400
+    );
+  }
+  if (!lead.firstName?.trim() || !lead.lastName?.trim() || !lead.email?.trim()) {
+    throw new AppError(
+      'Could not convert lead to client: contact name and email are required. Please update the lead and try again.',
+      400
+    );
+  }
+
+  const notesParts = [];
+  if (lead.requirements?.trim()) notesParts.push(`Requirements:\n${lead.requirements.trim()}`);
+  if (lead.notes?.trim()) notesParts.push(lead.notes.trim());
+
+  let client;
+  try {
+    client = await Client.create({
+      companyName: lead.company.trim(),
+      industry: lead.industry,
+      companySize: lead.companySize,
+      website: lead.website,
+      contacts: [{
+        firstName: lead.firstName.trim(),
+        lastName: lead.lastName.trim(),
+        email: lead.email.trim(),
+        phone: lead.phone,
+        jobTitle: lead.jobTitle,
+        isPrimary: true
+      }],
+      source: 'lead_conversion',
+      convertedFromLead: lead._id,
+      accountManager: lead.assignedTo,
+      allocatedBudget: lead.estimatedBudget?.max ?? null,
+      notes: notesParts.length ? notesParts.join('\n\n') : undefined,
+      tags: lead.tags
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      // Race: another request already created the client for this lead
+      existing = await Client.findOne({ convertedFromLead: lead._id });
+      if (existing) {
+        await Lead.findByIdAndDelete(lead._id);
+        return { client: existing, alreadyConverted: true, leadDeleted: true };
+      }
+      // Unique companyName conflict with an unrelated client
+      throw new AppError(
+        'Could not convert lead to client: a client with this company name already exists. Please update the lead company name or link the existing client.',
+        400
+      );
+    }
+    throw err;
+  }
+
+  try {
+    await Lead.findByIdAndDelete(lead._id);
+  } catch (deleteErr) {
+    // Client exists — retain lead with pointer so retries stay idempotent
+    lead.stage = 'won';
+    lead.wonDate = lead.wonDate || new Date();
+    lead.convertedToClient = client._id;
+    lead.activities.push({
+      type: 'status_change',
+      description: `Converted to client: ${client.companyName} (lead retained after delete failure)`,
+      user: user._id
+    });
+    await lead.save();
+    return { client, alreadyConverted: false, leadDeleted: false };
+  }
+
+  return { client, alreadyConverted: false, leadDeleted: true };
+};
+
 // @desc    Get all leads
 // @route   GET /api/leads
 // @access  Private
@@ -178,7 +272,7 @@ exports.updateLead = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Update lead stage
+// @desc    Update lead stage (auto-converts to client when stage is won)
 // @route   PUT /api/leads/:id/stage
 // @access  Private
 exports.updateLeadStage = asyncHandler(async (req, res, next) => {
@@ -194,15 +288,32 @@ exports.updateLeadStage = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to update this lead', 403));
   }
 
+  // Won → automatic lead-to-client conversion (backend owns the full operation)
+  if (stage === 'won') {
+    if (!userCanCreateClient(req.user)) {
+      return next(new AppError('You do not have permission to convert leads to clients', 403));
+    }
+
+    const result = await convertLeadToClientRecord(lead, req.user);
+
+    return res.status(200).json({
+      success: true,
+      converted: true,
+      message: result.alreadyConverted
+        ? 'Lead was already converted to a client'
+        : 'Lead converted to client successfully',
+      data: {
+        client: result.client,
+        leadDeleted: result.leadDeleted
+      }
+    });
+  }
+
   const previousStage = lead.stage;
   lead.stage = stage;
 
   if (stage === 'lost') {
     lead.lostReason = lostReason;
-  }
-
-  if (stage === 'won') {
-    lead.wonDate = new Date();
   }
 
   // Add stage to history
@@ -224,6 +335,7 @@ exports.updateLeadStage = asyncHandler(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
+    converted: false,
     data: lead
   });
 });
@@ -259,7 +371,7 @@ exports.addActivity = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Convert lead to client
+// @desc    Convert lead to client (manual endpoint — same operation as won-stage auto-convert)
 // @route   POST /api/leads/:id/convert
 // @access  Private
 exports.convertToClient = asyncHandler(async (req, res, next) => {
@@ -273,50 +385,22 @@ exports.convertToClient = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to convert this lead', 403));
   }
 
-  if (lead.stage !== 'won') {
-    return next(new AppError('Only won leads can be converted to clients', 400));
+  if (lead.stage !== 'won' && !lead.convertedToClient) {
+    // Allow convert only when already won, or use stage endpoint to trigger won+convert
+    return next(new AppError('Only won leads can be converted to clients. Change the stage to Won to convert automatically.', 400));
   }
 
-  if (lead.convertedToClient) {
-    return next(new AppError('Lead is already converted to a client', 400));
-  }
+  const result = await convertLeadToClientRecord(lead, req.user);
 
-  // Create client from lead data
-  const client = await Client.create({
-    companyName: lead.company,
-    industry: lead.industry,
-    companySize: lead.companySize,
-    website: lead.website,
-    contacts: [{
-      firstName: lead.firstName,
-      lastName: lead.lastName,
-      email: lead.email,
-      phone: lead.phone,
-      jobTitle: lead.jobTitle,
-      isPrimary: true
-    }],
-    source: 'lead_conversion',
-    convertedFromLead: lead._id,
-    accountManager: lead.assignedTo,
-    allocatedBudget: lead.estimatedBudget?.max ?? null,
-    notes: lead.notes,
-    tags: lead.tags
-  });
-
-  // Update lead
-  lead.convertedToClient = client._id;
-  lead.activities.push({
-    type: 'status_change',
-    description: `Converted to client: ${client.companyName}`,
-    user: req.user._id
-  });
-  await lead.save();
-
-  res.status(201).json({
+  res.status(result.alreadyConverted ? 200 : 201).json({
     success: true,
+    converted: true,
+    message: result.alreadyConverted
+      ? 'Lead was already converted to a client'
+      : 'Lead converted to client successfully',
     data: {
-      lead,
-      client
+      client: result.client,
+      leadDeleted: result.leadDeleted
     }
   });
 });

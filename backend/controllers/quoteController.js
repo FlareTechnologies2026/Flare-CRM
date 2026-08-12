@@ -299,12 +299,29 @@ exports.convertToProject = asyncHandler(async (req, res, next) => {
   quote.convertedAt = new Date();
   await quote.save();
 
-  // Update lead if exists
+  // Lead already has a client on this quote — remove the lead so it doesn't linger as won
   if (quote.lead) {
-    await Lead.findByIdAndUpdate(quote.lead, {
-      stage: 'won',
-      wonDate: new Date()
-    });
+    const leadDoc = await Lead.findById(quote.lead);
+    if (leadDoc) {
+      if (quote.client) {
+        await Client.updateOne(
+          {
+            _id: quote.client,
+            $or: [
+              { convertedFromLead: null },
+              { convertedFromLead: { $exists: false } }
+            ]
+          },
+          { $set: { convertedFromLead: leadDoc._id } }
+        );
+        await Lead.findByIdAndDelete(leadDoc._id);
+      } else {
+        await Lead.findByIdAndUpdate(leadDoc._id, {
+          stage: 'won',
+          wonDate: new Date()
+        });
+      }
+    }
   }
 
   res.status(201).json({

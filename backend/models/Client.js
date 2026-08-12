@@ -319,7 +319,7 @@ const clientSchema = new mongoose.Schema({
   },
   convertedFromLead: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Lead'
+    ref: 'Lead',
   },
 
   // Notes & Tags
@@ -355,6 +355,12 @@ clientSchema.index({
   'contacts.firstName': 'text',
   'contacts.lastName': 'text'
 });
+
+// One lead → at most one auto-created client (sparse so direct clients are unaffected)
+clientSchema.index(
+  { convertedFromLead: 1 },
+  { unique: true, sparse: true }
+);
 
 // Method to update revenue
 clientSchema.methods.updateRevenue = async function() {

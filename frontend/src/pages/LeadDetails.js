@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PencilIcon, TrashIcon, UserPlusIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
@@ -82,22 +82,43 @@ const LeadDetails = () => {
 
   const handleStageUpdate = async () => {
     try {
-      await leadAPI.updateStage(id, { stage: selectedStage, lostReason });
-      toast.success('Stage updated successfully');
+      const response = await leadAPI.updateStage(id, { stage: selectedStage, lostReason });
       setShowStageModal(false);
+
+      if (response.data?.converted && response.data?.data?.client) {
+        const client = response.data.data.client;
+        const clientId = client._id;
+        toast.success(
+          (t) => (
+            <span className="text-sm">
+              Lead converted to client successfully.{' '}
+              <button
+                type="button"
+                className="underline font-semibold ml-1"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  navigate(`/clients/${clientId}`);
+                }}
+              >
+                View Client
+              </button>
+            </span>
+          ),
+          { duration: 8000 }
+        );
+        navigate('/leads');
+        return;
+      }
+
+      toast.success('Stage updated successfully');
       fetchLead();
     } catch (error) {
-      toast.error('Failed to update stage');
-    }
-  };
-
-  const handleConvert = async () => {
-    try {
-      await leadAPI.convert(id);
-      toast.success('Lead converted to client');
-      navigate('/clients');
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to convert lead');
+      const message = error.response?.data?.message;
+      toast.error(
+        selectedStage === 'won'
+          ? (message || 'Could not convert lead to client. Please check the required client information and try again.')
+          : (message || 'Failed to update stage')
+      );
     }
   };
 
@@ -247,12 +268,6 @@ const LeadDetails = () => {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {lead.stage === 'won' && !lead.convertedToClient && (
-            <button onClick={handleConvert} className="btn btn-accent">
-              <UserPlusIcon className="h-5 w-5 mr-2" />
-              Convert to Client
-            </button>
-          )}
           <button
             onClick={openEditModal}
             className="inline-flex items-center px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
