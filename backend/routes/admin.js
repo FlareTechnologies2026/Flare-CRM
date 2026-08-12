@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getUsers,
@@ -25,35 +25,34 @@ router.get('/settings/public', getPublicSettings);
 
 // Protected admin routes
 router.use(protect);
-router.use(authorize('superadmin', 'admin'));
 
 // User management (superadmin only for role/status changes)
-router.get('/users', getUsers);
+router.get('/users', checkPermission('users.view'), getUsers);
 router.put('/users/:id/role', superadminOnly, updateUserRole);
 router.put('/users/:id/status', superadminOnly, updateUserStatus);
 
-// Email templates
+// Email templates (settings-adjacent config — not listed in Section 3; mapped to settings.*)
 router.route('/email-templates')
-  .get(getEmailTemplates)
-  .post(validate(schemas.createEmailTemplate), createEmailTemplate);
+  .get(checkPermission('settings.view'), getEmailTemplates)
+  .post(checkPermission('settings.manage'), validate(schemas.createEmailTemplate), createEmailTemplate);
 
 router.route('/email-templates/:id')
-  .get(getEmailTemplate)
-  .put(updateEmailTemplate)
-  .delete(deleteEmailTemplate);
+  .get(checkPermission('settings.view'), getEmailTemplate)
+  .put(checkPermission('settings.manage'), updateEmailTemplate)
+  .delete(checkPermission('settings.manage'), deleteEmailTemplate);
 
 // Settings
 router.route('/settings')
-  .get(getSettings)
-  .put(updateSettings);
+  .get(checkPermission('settings.view'), getSettings)
+  .put(checkPermission('settings.manage'), updateSettings);
 
-router.post('/init-settings', initializeSettings);
+router.post('/init-settings', checkPermission('settings.manage'), initializeSettings);
 
 // Audit logs
-router.get('/audit-logs', getAuditLogs);
-router.get('/audit-logs/:id', getAuditLogDetails);
+router.get('/audit-logs', checkPermission('settings.view'), getAuditLogs);
+router.get('/audit-logs/:id', checkPermission('settings.view'), getAuditLogDetails);
 
 // System stats
-router.get('/stats', getSystemStats);
+router.get('/stats', checkPermission('settings.view'), getSystemStats);
 
 module.exports = router;

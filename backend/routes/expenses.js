@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getExpenses,
@@ -13,15 +13,15 @@ const {
 
 router.use(protect);
 
-router.get('/settlement', getSettlement);
+router.get('/settlement', checkPermission('expenses.view'), getSettlement);
 
 router.route('/')
-  .get(getExpenses)
-  .post(validate(schemas.createExpense), createExpense);
+  .get(checkPermission('expenses.view'), getExpenses)
+  .post(checkPermission('expenses.create'), validate(schemas.createExpense), createExpense);
 
 router.route('/:id')
-  .get(getExpense)
-  .put(validate(schemas.updateExpense), updateExpense)
+  .get(checkPermission('expenses.view'), getExpense)
+  .put(checkPermission('expenses.edit'), validate(schemas.updateExpense), updateExpense)
   .delete(superadminOnly, deleteExpense);
 
 module.exports = router;

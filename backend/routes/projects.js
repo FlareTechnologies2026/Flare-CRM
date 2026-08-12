@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getProjects,
@@ -22,29 +22,29 @@ const {
 router.use(protect);
 
 router.route('/')
-  .get(getProjects)
-  .post(authorize('admin', 'project_manager', 'sales'), validate(schemas.createProject), createProject);
+  .get(checkPermission('projects.view'), getProjects)
+  .post(checkPermission('projects.create'), validate(schemas.createProject), createProject);
 
-router.get('/stats', getProjectStats);
+router.get('/stats', checkPermission('projects.view'), getProjectStats);
 
 router.route('/:id')
-  .get(getProject)
-  .put(authorize('admin', 'project_manager'), updateProject)
+  .get(checkPermission('projects.view'), getProject)
+  .put(checkPermission('projects.edit'), updateProject)
   .delete(superadminOnly, deleteProject);
 
-router.get('/:id/timeline', getProjectTimeline);
+router.get('/:id/timeline', checkPermission('projects.view'), getProjectTimeline);
 
 // Milestones
-router.post('/:id/milestones', authorize('admin', 'project_manager'), validate(schemas.addMilestone), addMilestone);
-router.put('/:id/milestones/:milestoneId', authorize('admin', 'project_manager'), updateMilestone);
-router.delete('/:id/milestones/:milestoneId', authorize('admin', 'project_manager'), deleteMilestone);
+router.post('/:id/milestones', checkPermission('projects.edit'), validate(schemas.addMilestone), addMilestone);
+router.put('/:id/milestones/:milestoneId', checkPermission('projects.edit'), updateMilestone);
+router.delete('/:id/milestones/:milestoneId', checkPermission('projects.delete'), deleteMilestone);
 
 // Team
-router.post('/:id/team', authorize('admin', 'project_manager'), addTeamMember);
-router.put('/:id/team/:memberId', authorize('admin', 'project_manager'), updateTeamMember);
-router.delete('/:id/team/:memberId', authorize('admin', 'project_manager'), removeTeamMember);
+router.post('/:id/team', checkPermission('projects.edit'), addTeamMember);
+router.put('/:id/team/:memberId', checkPermission('projects.edit'), updateTeamMember);
+router.delete('/:id/team/:memberId', checkPermission('projects.delete'), removeTeamMember);
 
 // Time entries
-router.post('/:id/time-entries', validate(schemas.addTimeEntry), addTimeEntry);
+router.post('/:id/time-entries', checkPermission('projects.edit'), validate(schemas.addTimeEntry), addTimeEntry);
 
 module.exports = router;

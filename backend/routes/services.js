@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getServices,
@@ -13,15 +13,17 @@ const {
 
 router.use(protect);
 
+// GET left ungated beyond protect — services catalog is needed by quote/invoice UIs
+// for users who have quotes.* / invoices.* but not settings.view (flagged in audit)
 router.get('/active', getActiveServices);
 
 router.route('/')
   .get(getServices)
-  .post(authorize('admin'), validate(schemas.createService), createService);
+  .post(checkPermission('settings.manage'), validate(schemas.createService), createService);
 
 router.route('/:id')
   .get(getService)
-  .put(authorize('admin'), updateService)
+  .put(checkPermission('settings.manage'), updateService)
   .delete(superadminOnly, deleteService);
 
 module.exports = router;

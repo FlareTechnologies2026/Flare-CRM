@@ -4,14 +4,12 @@ const EmailTemplate = require('../models/EmailTemplate');
 // Create transporter
 const createTransporter = () => {
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: process.env.SMTP_PORT,
-    secure: process.env.SMTP_PORT == 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
+  host: process.env.SMTP_HOST,
+  port: process.env.SMTP_PORT,
+  secure: process.env.SMTP_PORT == 465,
+  family: 4,   // Railway lacks reliable outbound IPv6 — force IPv4 to smtp.gmail.com
+  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+});
 };
 
 // Send email

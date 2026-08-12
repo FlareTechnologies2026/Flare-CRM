@@ -32,20 +32,24 @@ import InvoiceCreate from './pages/InvoiceCreate';
 import QuoteCreate from './pages/QuoteCreate';
 import UserManagement from './pages/UserManagement';
 
-// Role access config
-const ROLE_ACCESS = {
-  superadmin: ['*'],
-  sales:      ['dashboard', 'leads', 'clients', 'quotes', 'invoices', 'reports', 'profile'],
-  developer:  ['dashboard', 'projects', 'team', 'profile'],
-  intern:     ['dashboard', 'projects', 'leads', 'clients', 'profile'],
+// Page → required .view permission (null = any authenticated user)
+const PAGE_PERMISSION = {
+  leads: 'leads.view',
+  clients: 'clients.view',
+  projects: 'projects.view',
+  quotes: 'quotes.view',
+  invoices: 'invoices.view',
+  expenses: 'expenses.view',
+  team: 'team.view',
+  reports: 'reports.view',
+  settings: 'settings.view',
+  'user-management': 'users.view',
 };
 
-const hasAccess = (role, page) => {
-  const access = ROLE_ACCESS[role] || ROLE_ACCESS.intern;
-  return access.includes('*') || access.includes(page);
-};
+const hasPermission = (user, perm) =>
+  !perm || user?.role === 'superadmin' || (user?.permissions || []).includes(perm);
 
-const ProtectedRoute = ({ children, page, roles }) => {
+const ProtectedRoute = ({ children, page, permission }) => {
   const { user, loading } = useAuth();
   const { isDarkMode } = useTheme();
   const theme = getTheme(user?.role, isDarkMode);
@@ -67,11 +71,10 @@ const ProtectedRoute = ({ children, page, roles }) => {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  // Role whitelist check
-  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
-
-  // Page access check
-  if (page && !hasAccess(user.role, page)) return <Navigate to="/dashboard" replace />;
+  const required = permission || (page ? PAGE_PERMISSION[page] : null);
+  if (required && !hasPermission(user, required)) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return children;
 };
@@ -164,10 +167,10 @@ function App() {
           } />
 
           <Route path="user-management" element={
-            <ProtectedRoute roles={['superadmin']}><UserManagement /></ProtectedRoute>
+            <ProtectedRoute page="user-management"><UserManagement /></ProtectedRoute>
           } />
           <Route path="settings" element={
-            <ProtectedRoute roles={['superadmin', 'admin']}><Settings /></ProtectedRoute>
+            <ProtectedRoute page="settings"><Settings /></ProtectedRoute>
           } />
         </Route>
 

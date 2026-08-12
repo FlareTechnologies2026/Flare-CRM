@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getInvoices,
@@ -22,23 +22,23 @@ const {
 router.use(protect);
 
 router.route('/')
-  .get(getInvoices)
-  .post(authorize('admin', 'sales', 'project_manager'), validate(schemas.createInvoice), createInvoice);
+  .get(checkPermission('invoices.view'), getInvoices)
+  .post(checkPermission('invoices.create'), validate(schemas.createInvoice), createInvoice);
 
-router.get('/stats', getInvoiceStats);
-router.get('/overdue', getOverdueInvoices);
+router.get('/stats', checkPermission('invoices.view'), getInvoiceStats);
+router.get('/overdue', checkPermission('invoices.view'), getOverdueInvoices);
 
 router.route('/:id')
-  .get(getInvoice)
-  .put(authorize('admin', 'sales'), updateInvoice)
+  .get(checkPermission('invoices.view'), getInvoice)
+  .put(checkPermission('invoices.edit'), updateInvoice)
   .delete(superadminOnly, deleteInvoice);
 
-router.post('/:id/send', authorize('admin', 'sales'), sendInvoice);
-router.post('/:id/payments', authorize('admin', 'sales'), validate(schemas.addPayment), addPayment);
-router.post('/:id/mark-paid', authorize('admin', 'sales'), markAsPaid);
-router.post('/:id/reminder', authorize('admin', 'sales'), sendReminder);
-router.get('/:id/pdf', generatePDF);
-router.post('/:id/recurring', authorize('admin', 'sales'), createRecurring);
-router.post('/:id/cancel', authorize('admin'), cancelInvoice);
+router.post('/:id/send', checkPermission('invoices.edit'), sendInvoice);
+router.post('/:id/payments', checkPermission('invoices.edit'), validate(schemas.addPayment), addPayment);
+router.post('/:id/mark-paid', checkPermission('invoices.edit'), markAsPaid);
+router.post('/:id/reminder', checkPermission('invoices.edit'), sendReminder);
+router.get('/:id/pdf', checkPermission('invoices.view'), generatePDF);
+router.post('/:id/recurring', checkPermission('invoices.edit'), createRecurring);
+router.post('/:id/cancel', checkPermission('invoices.delete'), cancelInvoice);
 
 module.exports = router;

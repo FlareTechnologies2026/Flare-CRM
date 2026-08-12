@@ -16,58 +16,45 @@ import {
   XMarkIcon,
   ArrowRightOnRectangleIcon,
   ShieldCheckIcon,
-  MegaphoneIcon,
-  PaintBrushIcon,
-  BoltIcon,
 } from '@heroicons/react/24/outline';
 
-// Nav per role
-const navByRole = {
-  superadmin: [
-    { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-    { name: 'Leads', href: '/leads', icon: UserGroupIcon },
-    { name: 'Clients', href: '/clients', icon: BuildingOfficeIcon },
-    { name: 'Projects', href: '/projects', icon: FolderIcon },
-    { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon },
-    { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon },
-    { name: 'Team', href: '/team', icon: UsersIcon },
-    { name: 'Reports', href: '/reports', icon: ChartBarIcon },
-  ],
-  sales: [
-    { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-    { name: 'My Leads', href: '/leads', icon: UserGroupIcon },
-    { name: 'My Clients', href: '/clients', icon: BuildingOfficeIcon },
-    { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon },
-    { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon },
-    { name: 'Reports', href: '/reports', icon: ChartBarIcon },
-  ],
-  developer: [
-    { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-    { name: 'My Projects', href: '/projects', icon: FolderIcon },
-    { name: 'Team', href: '/team', icon: UsersIcon },
-  ],
-  intern: [
-    { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-    { name: 'My Tasks', href: '/projects', icon: MegaphoneIcon },
-  ],
-};
+const ALL_NAV_ITEMS = [
+  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, permission: null },
+  { name: 'Leads', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
+  { name: 'Clients', href: '/clients', icon: BuildingOfficeIcon, permission: 'clients.view' },
+  { name: 'Projects', href: '/projects', icon: FolderIcon, permission: 'projects.view' },
+  { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon, permission: 'quotes.view' },
+  { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon, permission: 'invoices.view' },
+  { name: 'Expenses', href: '/expenses', icon: CurrencyDollarIcon, permission: 'expenses.view' },
+  { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
+  { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },
+];
+
+const hasPermission = (user, perm) =>
+  !perm || user?.role === 'superadmin' || (user?.permissions || []).includes(perm);
 
 const adminNav = [
-  { name: 'Settings', href: '/settings', icon: Cog6ToothIcon },
+  { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, permission: 'settings.view' },
 ];
 
 const superadminNav = [
-  { name: 'User Management', href: '/user-management', icon: ShieldCheckIcon },
+  { name: 'User Management', href: '/user-management', icon: ShieldCheckIcon, permission: 'users.view' },
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
-  const { user, logout, isSuperAdmin } = useAuth();
+  const { user, logout } = useAuth();
   const { isDarkMode } = useTheme();
   const theme = getTheme(user?.role, isDarkMode);
-  const navItems = navByRole[user?.role] || navByRole.intern;
+  const navItems = ALL_NAV_ITEMS.filter(item => hasPermission(user, item.permission));
+
+  const adminItems = [...adminNav, ...superadminNav].filter(item =>
+    hasPermission(user, item.permission)
+  );
 
   const roleLabel = {
     superadmin: 'CEO · Super Admin',
+    admin: 'Admin',
+    project_manager: user?.title || 'Project Manager',
     sales: 'Growth & Data Lead',
     developer: user?.title || 'Developer',
     intern: user?.title || 'Intern',
@@ -142,15 +129,15 @@ const Sidebar = ({ isOpen, onClose }) => {
             </NavLink>
           ))}
 
-          {/* Admin section */}
-          {isSuperAdmin && (
+          {/* Admin section — shown when user has settings.view and/or users.view */}
+          {adminItems.length > 0 && (
             <>
               <div className="my-4" style={{ borderTop: `1px solid ${theme.sidebarBorder}` }} />
               <p className="px-3 mb-3 text-xs font-semibold uppercase tracking-wider"
                 style={{ color: 'rgba(255,255,255,0.3)' }}>
                 Administration
               </p>
-              {[...adminNav, ...superadminNav].map((item) => (
+              {adminItems.map((item) => (
                 <NavLink
                   key={item.name}
                   to={item.href}
@@ -207,4 +194,3 @@ const Sidebar = ({ isOpen, onClose }) => {
 };
 
 export default Sidebar;
-

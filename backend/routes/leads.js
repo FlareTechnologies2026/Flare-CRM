@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize, superadminOnly } = require('../middleware/auth');
+const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate, schemas } = require('../middleware/validate');
 const {
   getLeads,
@@ -17,18 +17,18 @@ const {
 router.use(protect);
 
 router.route('/')
-  .get(getLeads)
-  .post(validate(schemas.createLead), createLead);
+  .get(checkPermission('leads.view'), getLeads)
+  .post(checkPermission('leads.create'), validate(schemas.createLead), createLead);
 
-router.get('/stats', getLeadStats);
+router.get('/stats', checkPermission('leads.view'), getLeadStats);
 
 router.route('/:id')
-  .get(getLead)
-  .put(updateLead)
+  .get(checkPermission('leads.view'), getLead)
+  .put(checkPermission('leads.edit'), updateLead)
   .delete(superadminOnly, deleteLead);
 
-router.put('/:id/stage', validate(schemas.updateLeadStage), updateLeadStage);
-router.post('/:id/activities', addActivity);
-router.post('/:id/convert', convertToClient);
+router.put('/:id/stage', checkPermission('leads.edit'), validate(schemas.updateLeadStage), updateLeadStage);
+router.post('/:id/activities', checkPermission('leads.edit'), addActivity);
+router.post('/:id/convert', checkPermission('leads.edit'), checkPermission('clients.create'), convertToClient);
 
 module.exports = router;
