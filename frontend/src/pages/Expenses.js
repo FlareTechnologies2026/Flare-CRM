@@ -6,7 +6,6 @@ import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Paginati
 import Modal from '../components/common/Modal';
 import { expenseAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { useCurrency } from '../context/CurrencyContext';
 import { format } from 'date-fns';
 import { formatDate } from '../utils/dateUtils';
 import toast from 'react-hot-toast';
@@ -25,7 +24,6 @@ const categoryColors = {
 const Expenses = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { formatCurrency } = useCurrency();
   const [expenses, setExpenses] = useState([]);
   const [settlement, setSettlement] = useState([]);
   const [users, setUsers] = useState([]);
@@ -180,7 +178,7 @@ const Expenses = () => {
   const getUserName = (user) => `${user.firstName} ${user.lastName}`;
 
   const formatAmount = (amount) => {
-    return formatCurrency(amount || 0);
+    return '₹' + Math.round(amount || 0).toLocaleString('en-IN');
   };
 
   return (
