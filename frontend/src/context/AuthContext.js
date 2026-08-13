@@ -36,11 +36,16 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const response = await api.post('/auth/login', { email, password });
-    const { token, data } = response.data;
+    const { token } = response.data;
     localStorage.setItem('token', token);
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    setUser(data);
-    return data;
+    // sendTokenResponse now returns the full user (see authController.js), but
+    // fetch /auth/me explicitly rather than depending on that shape staying
+    // exactly in sync — this is the same call checkAuth() already makes on
+    // app load, so it's a known-good source of truth either way.
+    const meResponse = await api.get('/auth/me');
+    setUser(meResponse.data.data);
+    return meResponse.data.data;
   };
 
   const logout = async () => {

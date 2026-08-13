@@ -84,7 +84,15 @@ const userSchema = new mongoose.Schema({
   resetPasswordExpire: Date
 }, {
   timestamps: true,
-  toJSON: { virtuals: true },
+  toJSON: {
+    virtuals: true,
+    transform: (doc, ret) => {
+      delete ret.password;
+      delete ret.resetPasswordToken;
+      delete ret.resetPasswordExpire;
+      return ret;
+    }
+  },
   toObject: { virtuals: true }
 });
 

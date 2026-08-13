@@ -193,20 +193,16 @@ exports.logout = asyncHandler(async (req, res, next) => {
   });
 });
 
-// Helper to get token, create cookie and send response
+// Helper to get token, create cookie and send response.
+// Returns the full user document (permissions included) — safe to do because
+// the schema's toJSON transform strips password/reset-token fields on
+// serialization regardless of how the document was queried.
 const sendTokenResponse = (user, statusCode, res) => {
   const token = user.getSignedJwtToken();
 
   res.status(statusCode).json({
     success: true,
     token,
-    data: {
-      _id: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      role: user.role,
-      avatar: user.avatar
-    }
+    data: user
   });
 };
