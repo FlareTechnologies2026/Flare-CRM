@@ -8,7 +8,7 @@ import { invoiceAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const Invoices = () => {
   const navigate = useNavigate();
@@ -125,7 +125,7 @@ const Invoices = () => {
                   <TableCell className={getPaymentStatusColor(invoice)}>
                     {formatCurrency(invoice.paidAmount || 0)}
                   </TableCell>
-                  <TableCell>{format(new Date(invoice.dueDate), 'MMM d, yyyy')}</TableCell>
+                  <TableCell>{formatDate(invoice.dueDate, 'MMM d, yyyy')}</TableCell>
                   {isSuperAdmin && (
                     <TableCell>
                       <button

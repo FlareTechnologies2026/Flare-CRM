@@ -7,7 +7,7 @@ import Modal from '../components/common/Modal';
 import { quoteAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const defaultQuoteMessage = 'Thank you for your interest in our services. Please find attached our quote for your review.';
 
@@ -330,11 +330,11 @@ const QuoteDetails = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Created</span>
-                <span className="font-medium">{format(new Date(quote.createdAt), 'MMM d, yyyy')}</span>
+                <span className="font-medium">{formatDate(quote.createdAt, 'MMM d, yyyy')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Valid Until</span>
-                <span className="font-medium">{format(new Date(quote.validUntil), 'MMM d, yyyy')}</span>
+                <span className="font-medium">{formatDate(quote.validUntil, 'MMM d, yyyy')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Version</span>

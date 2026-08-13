@@ -6,7 +6,7 @@ import { StatusBadge } from '../components/common/Badge';
 import { projectAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const ProjectDetails = () => {
   const { id } = useParams();
@@ -116,8 +116,12 @@ const ProjectDetails = () => {
             />
           </div>
           <div className="flex justify-between mt-2 text-xs text-gray-500">
-            <span>{format(new Date(project.startDate), 'MMM d, yyyy')}</span>
-            <span>{format(new Date(project.estimatedEndDate), 'MMM d, yyyy')}</span>
+            <span>Start: {formatDate(project.startDate, 'MMM d, yyyy')}</span>
+            <span>
+              {project.actualEndDate
+                ? `Ended: ${formatDate(project.actualEndDate, 'MMM d, yyyy')}`
+                : 'In progress'}
+            </span>
           </div>
         </CardBody>
       </Card>
@@ -136,7 +140,7 @@ const ProjectDetails = () => {
                     <div key={index} className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                       <div>
                         <p className="font-medium text-gray-900 dark:text-white">{milestone.name}</p>
-                        <p className="text-sm text-gray-500">Due: {format(new Date(milestone.dueDate), 'MMM d, yyyy')}</p>
+                        <p className="text-sm text-gray-500">Due: {formatDate(milestone.dueDate, 'MMM d, yyyy')}</p>
                       </div>
                       <StatusBadge status={milestone.status} />
                     </div>
@@ -186,25 +190,22 @@ const ProjectDetails = () => {
             </CardHeader>
             <CardBody className="space-y-4">
               <div>
-                <dt className="text-sm text-gray-500">Estimated</dt>
-                <dd className="text-2xl font-bold text-primary-900 dark:text-white">
-                  {formatCurrency(project.budget?.estimated || 0)}
-                </dd>
-              </div>
-              <div>
                 <dt className="text-sm text-gray-500">Actual Spent</dt>
-                <dd className="text-xl font-medium">
+                <dd className="text-2xl font-bold text-primary-900 dark:text-white">
                   {formatCurrency(project.budget?.actual || 0)}
                 </dd>
               </div>
-              <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-                <dt className="text-sm text-gray-500">Remaining</dt>
-                <dd className={`text-lg font-medium ${
-                  (project.budget?.estimated - project.budget?.actual) < 0 ? 'text-red-500' : 'text-green-500'
-                }`}>
-                  {formatCurrency((project.budget?.estimated || 0) - (project.budget?.actual || 0))}
-                </dd>
-              </div>
+              {project.budget?.breakdown?.length > 0 && (
+                <div className="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
+                  <dt className="text-sm text-gray-500">Breakdown</dt>
+                  {project.budget.breakdown.map((item, index) => (
+                    <div key={index} className="flex justify-between text-sm">
+                      <span className="capitalize text-gray-600 dark:text-gray-300">{item.category}</span>
+                      <span>{formatCurrency(item.actualAmount || 0)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardBody>
           </Card>
 
@@ -213,14 +214,6 @@ const ProjectDetails = () => {
               <h3 className="text-lg font-semibold">Details</h3>
             </CardHeader>
             <CardBody className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Service</span>
-                <span className="font-medium">{project.service?.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Billing Type</span>
-                <span className="font-medium capitalize">{project.billingType}</span>
-              </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Project Manager</span>
                 <span className="font-medium">
@@ -249,21 +242,6 @@ const ProjectDetails = () => {
               </div>
             </CardBody>
           </Card>
-
-          {project.technologies?.length > 0 && (
-            <Card>
-              <CardHeader>
-                <h3 className="text-lg font-semibold">Technologies</h3>
-              </CardHeader>
-              <CardBody>
-                <div className="flex flex-wrap gap-2">
-                  {project.technologies.map((tech, index) => (
-                    <span key={index} className="badge badge-primary">{tech}</span>
-                  ))}
-                </div>
-              </CardBody>
-            </Card>
-          )}
         </div>
       </div>
     </div>

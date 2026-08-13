@@ -270,9 +270,6 @@ exports.convertToProject = asyncHandler(async (req, res, next) => {
     return next(new AppError('Quote is already converted to a project', 400));
   }
 
-  // Get the primary service from line items
-  const primaryService = quote.lineItems[0]?.service;
-
   // Generate project code
   const projectCode = generateCode('PRJ', 6);
 
@@ -281,14 +278,11 @@ exports.convertToProject = asyncHandler(async (req, res, next) => {
     name: req.body.name || quote.title,
     code: projectCode,
     description: quote.description,
-    service: primaryService?._id || req.body.service,
     client: quote.client,
     quote: quote._id,
     startDate: req.body.startDate || quote.estimatedStartDate || new Date(),
-    estimatedEndDate: req.body.estimatedEndDate || new Date(Date.now() + (quote.estimatedDuration?.value || 30) * 24 * 60 * 60 * 1000),
     budget: {
-      estimated: quote.totalAmount,
-      currency: quote.currency
+      currency: quote.currency || 'USD'
     },
     projectManager: req.body.projectManager,
     status: 'planning'

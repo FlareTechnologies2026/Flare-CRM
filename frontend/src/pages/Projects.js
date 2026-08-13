@@ -7,7 +7,7 @@ import { StatusBadge } from '../components/common/Badge';
 import { projectAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const Projects = () => {
   const navigate = useNavigate();
@@ -88,24 +88,23 @@ const Projects = () => {
             <TableRow>
               <TableHeader>Project</TableHeader>
               <TableHeader>Client</TableHeader>
-              <TableHeader>Service</TableHeader>
               <TableHeader>Status</TableHeader>
               <TableHeader>Health</TableHeader>
               <TableHeader>Progress</TableHeader>
-              <TableHeader>End Date</TableHeader>
+              <TableHeader>Start Date</TableHeader>
               {isSuperAdmin && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8">
+                <TableCell colSpan={isSuperAdmin ? 7 : 6} className="text-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900 mx-auto"></div>
                 </TableCell>
               </TableRow>
             ) : projects.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-gray-500">No projects found</TableCell>
+                <TableCell colSpan={isSuperAdmin ? 7 : 6} className="text-center py-8 text-gray-500">No projects found</TableCell>
               </TableRow>
             ) : (
               projects.map((project) => (
@@ -117,11 +116,6 @@ const Projects = () => {
                     </div>
                   </TableCell>
                   <TableCell>{project.client?.companyName}</TableCell>
-                  <TableCell>
-                    <span className="badge" style={{ backgroundColor: project.service?.color + '20', color: project.service?.color }}>
-                      {project.service?.name}
-                    </span>
-                  </TableCell>
                   <TableCell><StatusBadge status={project.status} /></TableCell>
                   <TableCell><StatusBadge status={project.health} /></TableCell>
                   <TableCell>
@@ -135,7 +129,9 @@ const Projects = () => {
                       <span className="text-sm">{project.completionPercentage || 0}%</span>
                     </div>
                   </TableCell>
-                  <TableCell>{format(new Date(project.estimatedEndDate), 'MMM d, yyyy')}</TableCell>
+                  <TableCell>
+                    {formatDate(project.startDate, 'MMM d, yyyy')}
+                  </TableCell>
                   {isSuperAdmin && (
                     <TableCell>
                       <button

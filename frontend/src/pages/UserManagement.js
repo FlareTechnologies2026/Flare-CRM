@@ -17,7 +17,7 @@ import Modal from '../components/common/Modal';
 import { adminAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const AVAILABLE_PERMISSIONS = [
   { group: 'Leads',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
@@ -369,7 +369,7 @@ const UserManagement = () => {
                   <div>
                     <p className="text-slate-400 font-medium">Last Login</p>
                     <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">
-                      {u.lastLogin ? format(new Date(u.lastLogin), 'MMM d, h:mm a') : 'Never'}
+                      {formatDate(u.lastLogin, 'MMM d, h:mm a', 'Never')}
                     </p>
                   </div>
                   <div>

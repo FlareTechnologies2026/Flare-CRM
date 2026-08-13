@@ -6,6 +6,19 @@ const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope')
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
 
+const stripRemovedProjectFields = (body = {}) => {
+  const cleaned = { ...body };
+  delete cleaned.service;
+  delete cleaned.billingType;
+  delete cleaned.technologies;
+  delete cleaned.estimatedEndDate;
+  if (cleaned.budget && typeof cleaned.budget === 'object') {
+    const { estimated, ...restBudget } = cleaned.budget;
+    cleaned.budget = restBudget;
+  }
+  return cleaned;
+};
+
 // @desc    Get all projects
 // @route   GET /api/projects
 // @access  Private
@@ -17,7 +30,6 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
   const filter = { isActive: true, ...buildScopeFilter(req.user, PROJECT_OWNERSHIP_FIELDS) };
 
   if (req.query.status) filter.status = req.query.status;
-  if (req.query.service) filter.service = req.query.service;
   if (req.query.client) filter.client = req.query.client;
   if (req.query.projectManager) filter.projectManager = req.query.projectManager;
   if (req.query.priority) filter.priority = req.query.priority;
@@ -37,7 +49,6 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
 
   const [projects, total] = await Promise.all([
     Project.find(filter)
-      .populate('service', 'name code color')
       .populate('client', 'companyName')
       .populate('projectManager', 'firstName lastName avatar')
       .sort(sort)
@@ -57,7 +68,6 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.getProject = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id)
-    .populate('service', 'name code description color')
     .populate('client', 'companyName contacts')
     .populate('quote', 'quoteNumber title totalAmount')
     .populate('projectManager', 'firstName lastName email avatar phone')
@@ -83,12 +93,14 @@ exports.getProject = asyncHandler(async (req, res, next) => {
 // @route   POST /api/projects
 // @access  Private
 exports.createProject = asyncHandler(async (req, res, next) => {
+  const payload = stripRemovedProjectFields(req.body);
+
   // Non-admins can only create projects with themselves as project manager
   if (!isAdmin(req.user)) {
-    req.body.projectManager = req.user._id;
+    payload.projectManager = req.user._id;
   }
 
-  const project = await Project.create(req.body);
+  const project = await Project.create(payload);
 
   // Update client's project count
   if (project.client) {
@@ -126,24 +138,25 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
   }
 
   const previousStatus = project.status;
+  const payload = stripRemovedProjectFields(req.body);
 
-  project = await Project.findByIdAndUpdate(req.params.id, req.body, {
+  project = await Project.findByIdAndUpdate(req.params.id, payload, {
     new: true,
     runValidators: true
   });
 
   // Track status change
-  if (req.body.status && req.body.status !== previousStatus) {
+  if (payload.status && payload.status !== previousStatus) {
     project.activities.push({
       type: 'status_change',
-      description: `Status changed from ${previousStatus} to ${req.body.status}`,
+      description: `Status changed from ${previousStatus} to ${payload.status}`,
       user: req.user._id,
-      metadata: { previousStatus, newStatus: req.body.status }
+      metadata: { previousStatus, newStatus: payload.status }
     });
 
     // Update client's active project count
     if (project.client) {
-      if (req.body.status === 'completed' || req.body.status === 'cancelled') {
+      if (payload.status === 'completed' || payload.status === 'cancelled') {
         await Client.findByIdAndUpdate(project.client, {
           $inc: { activeProjectsCount: -1 }
         });
@@ -450,19 +463,7 @@ exports.getProjectStats = asyncHandler(async (req, res, next) => {
       $group: {
         _id: '$status',
         count: { $sum: 1 },
-        totalBudget: { $sum: '$budget.estimated' },
         totalActual: { $sum: '$budget.actual' }
-      }
-    }
-  ]);
-
-  const serviceStats = await Project.aggregate([
-    { $match: baseMatch },
-    {
-      $group: {
-        _id: '$service',
-        count: { $sum: 1 },
-        totalBudget: { $sum: '$budget.estimated' }
       }
     }
   ]);
@@ -481,7 +482,6 @@ exports.getProjectStats = asyncHandler(async (req, res, next) => {
     success: true,
     data: {
       byStatus: stats,
-      byService: serviceStats,
       byHealth: healthStats
     }
   });
@@ -492,7 +492,7 @@ exports.getProjectStats = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.getProjectTimeline = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id)
-    .select('name startDate estimatedEndDate milestones projectManager team');
+    .select('name startDate actualEndDate milestones projectManager team');
 
   if (!project) {
     return next(new AppError('Project not found', 404));
@@ -507,7 +507,7 @@ exports.getProjectTimeline = asyncHandler(async (req, res, next) => {
       id: project._id,
       name: project.name,
       start: project.startDate,
-      end: project.estimatedEndDate
+      end: project.actualEndDate || null
     },
     milestones: project.milestones.map(m => ({
       id: m._id,

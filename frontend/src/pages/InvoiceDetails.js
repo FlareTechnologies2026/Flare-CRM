@@ -7,7 +7,7 @@ import Modal from '../components/common/Modal';
 import { invoiceAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const InvoiceDetails = () => {
   const { id } = useParams();
@@ -204,7 +204,7 @@ const InvoiceDetails = () => {
                           {formatCurrency(payment.amount)}
                         </p>
                         <p className="text-sm text-gray-500">
-                          {format(new Date(payment.date), 'MMM d, yyyy')} • {payment.method?.replace('_', ' ')}
+                          {formatDate(payment.date, 'MMM d, yyyy')} • {payment.method?.replace('_', ' ')}
                         </p>
                         {payment.reference && (
                           <p className="text-sm text-gray-400">Ref: {payment.reference}</p>
@@ -231,11 +231,11 @@ const InvoiceDetails = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Issue Date</span>
-                <span className="font-medium">{format(new Date(invoice.issueDate), 'MMM d, yyyy')}</span>
+                <span className="font-medium">{formatDate(invoice.issueDate, 'MMM d, yyyy')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Due Date</span>
-                <span className="font-medium">{format(new Date(invoice.dueDate), 'MMM d, yyyy')}</span>
+                <span className="font-medium">{formatDate(invoice.dueDate, 'MMM d, yyyy')}</span>
               </div>
               {invoice.project && (
                 <div className="flex justify-between">

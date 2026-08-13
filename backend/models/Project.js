@@ -176,13 +176,6 @@ const projectSchema = new mongoose.Schema({
     trim: true
   },
 
-  // Service Type
-  service: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Service',
-    required: [true, 'Service type is required']
-  },
-
   // Client
   client: {
     type: mongoose.Schema.Types.ObjectId,
@@ -214,10 +207,6 @@ const projectSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Start date is required']
   },
-  estimatedEndDate: {
-    type: Date,
-    required: [true, 'Estimated end date is required']
-  },
   actualEndDate: {
     type: Date
   },
@@ -244,10 +233,6 @@ const projectSchema = new mongoose.Schema({
 
   // Budget
   budget: {
-    estimated: {
-      type: Number,
-      required: [true, 'Estimated budget is required']
-    },
     actual: {
       type: Number,
       default: 0
@@ -259,12 +244,7 @@ const projectSchema = new mongoose.Schema({
     breakdown: [budgetItemSchema]
   },
 
-  // Billing
-  billingType: {
-    type: String,
-    enum: ['fixed', 'hourly', 'milestone', 'retainer'],
-    default: 'fixed'
-  },
+  // Billing rates (no project-level billingType)
   hourlyRate: {
     type: Number
   },
@@ -292,12 +272,6 @@ const projectSchema = new mongoose.Schema({
     trim: true
   }],
 
-  // Tech Stack
-  technologies: [{
-    type: String,
-    trim: true
-  }],
-
   // Repository
   repository: {
     type: { type: String, enum: ['github', 'gitlab', 'bitbucket', 'other'] },
@@ -310,7 +284,7 @@ const projectSchema = new mongoose.Schema({
     trim: true
   },
 
-  // Health Metrics
+  // Health Metrics (stored value; no auto-calculation in this build)
   health: {
     type: String,
     enum: ['on_track', 'at_risk', 'delayed', 'critical'],
@@ -344,12 +318,6 @@ projectSchema.virtual('totalHoursLogged').get(function() {
 // Virtual for billable hours
 projectSchema.virtual('billableHours').get(function() {
   return this.timeEntries?.filter(e => e.billable).reduce((sum, entry) => sum + entry.hours, 0) || 0;
-});
-
-// Virtual for budget utilization
-projectSchema.virtual('budgetUtilization').get(function() {
-  if (!this.budget?.estimated || this.budget.estimated === 0) return 0;
-  return Math.round((this.budget.actual / this.budget.estimated) * 100);
 });
 
 // Index for search
@@ -395,35 +363,9 @@ projectSchema.methods.updateActualBudget = function() {
     actual += item.actualAmount || 0;
   });
 
+  if (!this.budget) this.budget = {};
   this.budget.actual = actual;
   return actual;
-};
-
-// Method to calculate project health
-projectSchema.methods.calculateHealth = function() {
-  const now = new Date();
-  const endDate = new Date(this.estimatedEndDate);
-  const startDate = new Date(this.startDate);
-
-  const totalDuration = endDate - startDate;
-  const elapsed = now - startDate;
-  const timeProgress = (elapsed / totalDuration) * 100;
-
-  const budgetProgress = this.budgetUtilization;
-  const completionProgress = this.completionPercentage;
-
-  // Determine health based on progress vs time
-  if (completionProgress >= timeProgress - 10 && budgetProgress <= timeProgress + 10) {
-    this.health = 'on_track';
-  } else if (completionProgress >= timeProgress - 20 && budgetProgress <= timeProgress + 20) {
-    this.health = 'at_risk';
-  } else if (completionProgress >= timeProgress - 30) {
-    this.health = 'delayed';
-  } else {
-    this.health = 'critical';
-  }
-
-  return this.health;
 };
 
 module.exports = mongoose.model('Project', projectSchema);

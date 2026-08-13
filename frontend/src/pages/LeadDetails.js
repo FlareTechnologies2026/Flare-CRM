@@ -8,7 +8,7 @@ import ElementBackground from '../components/ElementBackground';
 import { leadAPI, userAPI, serviceAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const LeadDetails = () => {
   const { id } = useParams();
@@ -692,7 +692,7 @@ const LeadDetails = () => {
                     <div className="ml-4">
                       <p className="text-sm text-gray-900 dark:text-white">{activity.description}</p>
                       <p className="text-xs text-gray-500 mt-1">
-                        {activity.user?.firstName} {activity.user?.lastName} • {format(new Date(activity.createdAt), 'MMM d, h:mm a')}
+                        {activity.user?.firstName} {activity.user?.lastName} • {formatDate(activity.createdAt, 'MMM d, h:mm a')}
                       </p>
                     </div>
                   </div>
@@ -758,7 +758,7 @@ const LeadDetails = () => {
               </div>
               <div>
                 <dt className="text-sm text-gray-500 dark:text-gray-400">Created</dt>
-                <dd className="mt-1">{format(new Date(lead.createdAt), 'MMM d, yyyy')}</dd>
+                <dd className="mt-1">{formatDate(lead.createdAt, 'MMM d, yyyy')}</dd>
               </div>
             </CardBody>
           </Card>

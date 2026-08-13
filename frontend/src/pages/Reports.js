@@ -116,22 +116,12 @@ const Reports = () => {
   };
 
   const profitabilityChartData = {
-    labels: projectProfitability?.projects?.map(p => p.name) || [],
+    labels: projectProfitability?.projects?.map(p => p.project?.name || p.name) || [],
     datasets: [
       {
-        label: 'Revenue',
-        data: projectProfitability?.projects?.map(p => p.revenue) || [],
+        label: 'Actual Spend',
+        data: projectProfitability?.projects?.map(p => p.actual || 0) || [],
         backgroundColor: 'rgba(10, 31, 63, 0.8)'
-      },
-      {
-        label: 'Cost',
-        data: projectProfitability?.projects?.map(p => p.cost) || [],
-        backgroundColor: 'rgba(220, 38, 38, 0.8)'
-      },
-      {
-        label: 'Profit',
-        data: projectProfitability?.projects?.map(p => p.profit) || [],
-        backgroundColor: 'rgba(5, 150, 105, 0.8)'
       }
     ]
   };

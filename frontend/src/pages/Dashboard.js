@@ -13,7 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import { getTheme } from '../theme/roleThemes';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler } from 'chart.js';
 import { Doughnut, Bar, Line } from 'react-chartjs-2';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
 
@@ -152,7 +152,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate" style={{ color: theme.textPrimary }}>{a.description}</p>
-                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{a.user?.firstName} • {format(new Date(a.createdAt),'MMM d, h:mm a')}</p>
+                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{a.user?.firstName} • {formatDate(a.createdAt,'MMM d, h:mm a')}</p>
               </div>
             </div>
           ))}
@@ -238,7 +238,7 @@ const SalesDashboard = ({ data, pipeline, theme, user }) => {
                   <CheckCircleIcon className="h-3.5 w-3.5" style={{ color:theme.accent }} />
                 </div>
                 <div><p className="text-sm truncate" style={{ color: theme.textPrimary }}>{a.description}</p>
-                  <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{format(new Date(a.createdAt),'MMM d, h:mm a')}</p></div>
+                  <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{formatDate(a.createdAt,'MMM d, h:mm a')}</p></div>
               </div>
             ))}
             {(!data?.recentActivities||data.recentActivities.length===0) && (
@@ -289,7 +289,7 @@ const DevDashboard = ({ data, theme, user }) => {
                 <CheckCircleIcon className="h-3.5 w-3.5" style={{ color:theme.accent }} />
               </div>
               <div><p className="text-sm truncate" style={{ color: theme.textPrimary }}>{a.description}</p>
-                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{format(new Date(a.createdAt),'MMM d, h:mm a')}</p></div>
+                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{formatDate(a.createdAt,'MMM d, h:mm a')}</p></div>
             </div>
           ))}
           {(!data?.recentActivities||data.recentActivities.length===0) && (
@@ -337,7 +337,7 @@ const InternDashboard = ({ data, theme, user }) => {
                 <CheckCircleIcon className="h-3.5 w-3.5" style={{ color:theme.accent }} />
               </div>
               <div><p className="text-sm truncate" style={{ color: theme.textPrimary }}>{a.description}</p>
-                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{format(new Date(a.createdAt),'MMM d, h:mm a')}</p></div>
+                <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>{formatDate(a.createdAt,'MMM d, h:mm a')}</p></div>
             </div>
           ))}
           {(!data?.recentActivities||data.recentActivities.length===0) && (

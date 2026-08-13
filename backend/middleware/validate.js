@@ -203,21 +203,18 @@ const schemas = {
     name: Joi.string().required(),
     code: Joi.string().required().uppercase(),
     description: Joi.string().allow(''),
-    service: Joi.string().required(),
     client: Joi.string().required(),
     quote: Joi.string().allow(null),
     startDate: Joi.date().required(),
-    estimatedEndDate: Joi.date().required(),
     priority: Joi.string().valid('low', 'medium', 'high', 'critical'),
     projectManager: Joi.string().allow(null),
     budget: Joi.object({
-      estimated: Joi.number().required(),
-      currency: Joi.string()
+      currency: Joi.string(),
+      actual: Joi.number().min(0),
+      breakdown: Joi.array()
     }),
-    billingType: Joi.string().valid('fixed', 'hourly', 'milestone', 'retainer'),
     hourlyRate: Joi.number().min(0),
     tags: Joi.array().items(Joi.string()),
-    technologies: Joi.array().items(Joi.string()),
     notes: Joi.string().allow('')
   }),
 

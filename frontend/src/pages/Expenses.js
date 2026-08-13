@@ -8,6 +8,7 @@ import { expenseAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = ['Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'];
@@ -98,7 +99,7 @@ const Expenses = () => {
         remarks: expense.remarks || '',
         paidBy: expense.paidBy._id,
         splitBetween: expense.splitBetween.map(u => u._id),
-        date: format(new Date(expense.date), 'yyyy-MM-dd'),
+        date: formatDate(expense.date, 'yyyy-MM-dd'),
       });
     } else {
       setEditingExpense(null);
@@ -353,7 +354,7 @@ const Expenses = () => {
               expenses.map((expense) => (
                 <TableRow key={expense._id}>
                   <TableCell className="whitespace-nowrap">
-                    {format(new Date(expense.date), 'MMM d, yyyy')}
+                    {formatDate(expense.date, 'MMM d, yyyy')}
                   </TableCell>
                   <TableCell className="font-medium max-w-[200px] truncate">
                     {expense.description}

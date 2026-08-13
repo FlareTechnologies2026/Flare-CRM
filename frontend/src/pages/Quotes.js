@@ -8,7 +8,7 @@ import { quoteAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const Quotes = () => {
   const navigate = useNavigate();
@@ -98,7 +98,7 @@ const Quotes = () => {
                   <TableCell>{quote.client?.companyName || quote.lead?.company}</TableCell>
                   <TableCell><StatusBadge status={quote.status} /></TableCell>
                   <TableCell className="font-medium">{formatCurrency(quote.totalAmount)}</TableCell>
-                  <TableCell>{format(new Date(quote.validUntil), 'MMM d, yyyy')}</TableCell>
+                  <TableCell>{formatDate(quote.validUntil, 'MMM d, yyyy')}</TableCell>
                   {isSuperAdmin && (
                     <TableCell>
                       <button

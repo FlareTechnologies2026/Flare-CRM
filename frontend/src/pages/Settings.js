@@ -9,7 +9,7 @@ import { adminAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState(0);
@@ -736,7 +736,7 @@ const AuditLogsPanel = () => {
             logs.map((log) => (
               <TableRow key={log._id}>
                 <TableCell className="text-sm">
-                  {format(new Date(log.createdAt), 'MMM d, yyyy HH:mm:ss')}
+                  {formatDate(log.createdAt, 'MMM d, yyyy HH:mm:ss')}
                 </TableCell>
                 <TableCell>
                   {log.user?.firstName} {log.user?.lastName}
@@ -1082,7 +1082,7 @@ const UsersPanel = () => {
                     </span>
                   </TableCell>
                   <TableCell className="text-sm text-gray-500">
-                    {u.lastLogin ? format(new Date(u.lastLogin), 'MMM d, yyyy') : 'Never'}
+                    {formatDate(u.lastLogin, 'MMM d, yyyy', 'Never')}
                   </TableCell>
                   {isSuperAdmin && (
                     <TableCell>

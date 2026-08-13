@@ -18,7 +18,7 @@ import Modal from '../components/common/Modal';
 import { leadAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
+import { formatDate } from '../utils/dateUtils';
 
 const Leads = () => {
   const navigate = useNavigate();
@@ -416,8 +416,8 @@ const Leads = () => {
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      <p className="text-sm text-gray-900 dark:text-white">{format(new Date(lead.createdAt), 'MMM d, yyyy')}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{format(new Date(lead.createdAt), 'h:mm a')}</p>
+                      <p className="text-sm text-gray-900 dark:text-white">{formatDate(lead.createdAt, 'MMM d, yyyy')}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(lead.createdAt, 'h:mm a')}</p>
                     </td>
                     {isSuperAdmin && (
                       <td className="px-6 py-4">

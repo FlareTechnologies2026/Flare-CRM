@@ -162,15 +162,11 @@ exports.getProjectProfitabilityReport = asyncHandler(async (req, res, next) => {
     status: { $in: ['completed', 'in_progress', 'review'] },
     ...buildScopeFilter(req.user, PROJECT_FIELDS)
   })
-    .populate('service', 'name code')
     .populate('client', 'companyName')
     .select('name code budget status completionPercentage');
 
   const profitability = projects.map(project => {
-    const estimated = project.budget?.estimated || 0;
     const actual = project.budget?.actual || 0;
-    const variance = estimated - actual;
-    const profitMargin = estimated > 0 ? (variance / estimated) * 100 : 0;
 
     return {
       project: {
@@ -179,31 +175,22 @@ exports.getProjectProfitabilityReport = asyncHandler(async (req, res, next) => {
         code: project.code,
         status: project.status
       },
-      service: project.service,
       client: project.client,
-      estimated,
       actual,
-      variance,
-      profitMargin: Math.round(profitMargin * 100) / 100,
       completionPercentage: project.completionPercentage
     };
   });
 
   // Summary
   const summary = {
-    totalEstimated: profitability.reduce((sum, p) => sum + p.estimated, 0),
     totalActual: profitability.reduce((sum, p) => sum + p.actual, 0),
-    avgProfitMargin: profitability.length > 0
-      ? profitability.reduce((sum, p) => sum + p.profitMargin, 0) / profitability.length
-      : 0,
-    profitableProjects: profitability.filter(p => p.variance >= 0).length,
-    unprofitableProjects: profitability.filter(p => p.variance < 0).length
+    projectCount: profitability.length
   };
 
   res.status(200).json({
     success: true,
     data: {
-      projects: profitability.sort((a, b) => b.profitMargin - a.profitMargin),
+      projects: profitability.sort((a, b) => b.actual - a.actual),
       summary
     }
   });
@@ -438,18 +425,16 @@ exports.exportReport = asyncHandler(async (req, res, next) => {
 
     case 'projects':
       data = await Project.find({ isActive: true, ...buildScopeFilter(req.user, PROJECT_FIELDS) })
-        .populate('service', 'name')
         .populate('client', 'companyName')
         .lean();
       headers = [
         { label: 'Name', key: 'name' },
         { label: 'Code', key: 'code' },
         { label: 'Client', key: 'client.companyName' },
-        { label: 'Service', key: 'service.name' },
         { label: 'Status', key: 'status' },
-        { label: 'Budget', key: 'budget.estimated' },
+        { label: 'Actual Budget', key: 'budget.actual' },
         { label: 'Start Date', key: 'startDate' },
-        { label: 'End Date', key: 'estimatedEndDate' }
+        { label: 'Actual End Date', key: 'actualEndDate' }
       ];
       break;
 

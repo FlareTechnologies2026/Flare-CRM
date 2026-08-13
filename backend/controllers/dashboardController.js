@@ -315,10 +315,9 @@ exports.getProjectHealth = asyncHandler(async (req, res, next) => {
     status: { $in: ['planning', 'in_progress', 'review'] },
     ...buildScopeFilter(req.user, PROJECT_FIELDS)
   })
-    .populate('service', 'name')
     .populate('client', 'companyName')
     .populate('projectManager', 'firstName lastName')
-    .select('name code status health budget completionPercentage estimatedEndDate');
+    .select('name code status health budget completionPercentage');
 
   const healthSummary = {
     on_track: [],
@@ -328,8 +327,11 @@ exports.getProjectHealth = asyncHandler(async (req, res, next) => {
   };
 
   projects.forEach(project => {
-    project.calculateHealth();
-    healthSummary[project.health].push(project);
+    // Use stored health field (calculateHealth removed with estimatedEndDate / budget.estimated)
+    const key = project.health || 'on_track';
+    if (healthSummary[key]) {
+      healthSummary[key].push(project);
+    }
   });
 
   res.status(200).json({

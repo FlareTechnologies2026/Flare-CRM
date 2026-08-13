@@ -2,41 +2,33 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
-import { projectAPI, clientAPI, serviceAPI, userAPI } from '../services/api';
+import { projectAPI, clientAPI, userAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const ProjectCreate = () => {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [clients, setClients] = useState([]);
-  const [services, setServices] = useState([]);
   const [users, setUsers] = useState([]);
   const [formData, setFormData] = useState({
     name: '',
     code: '',
     description: '',
-    service: '',
     client: '',
     projectManager: '',
     startDate: '',
-    estimatedEndDate: '',
     priority: 'medium',
-    billingType: 'fixed',
-    budget: { estimated: '' },
-    technologies: '',
     notes: ''
   });
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [clientRes, serviceRes, userRes] = await Promise.all([
+        const [clientRes, userRes] = await Promise.all([
           clientAPI.getAll({ limit: 100 }),
-          serviceAPI.getActive(),
           userAPI.getAll({ limit: 100 })
         ]);
         setClients(clientRes.data.data);
-        setServices(serviceRes.data.data);
         setUsers(userRes.data.data);
       } catch (error) {
         console.error('Error loading form data:', error);
@@ -47,11 +39,7 @@ const ProjectCreate = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === 'budget.estimated') {
-      setFormData(prev => ({ ...prev, budget: { ...prev.budget, estimated: value } }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
@@ -59,10 +47,14 @@ const ProjectCreate = () => {
     setSaving(true);
     try {
       const payload = {
-        ...formData,
+        name: formData.name,
         code: formData.code.toUpperCase(),
-        budget: { estimated: parseFloat(formData.budget.estimated) || 0 },
-        technologies: formData.technologies ? formData.technologies.split(',').map(t => t.trim()) : []
+        description: formData.description,
+        client: formData.client,
+        projectManager: formData.projectManager || null,
+        startDate: formData.startDate,
+        priority: formData.priority,
+        notes: formData.notes
       };
       const response = await projectAPI.create(payload);
       toast.success('Project created successfully');
@@ -110,41 +102,24 @@ const ProjectCreate = () => {
                   {clients.map(c => <option key={c._id} value={c._id}>{c.companyName}</option>)}
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Service *</label>
-                <select name="service" value={formData.service} onChange={handleChange} className="input" required>
-                  <option value="">Select Service</option>
-                  {services.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Technologies</label>
-                <input type="text" name="technologies" value={formData.technologies} onChange={handleChange} className="input" placeholder="React, Node.js, MongoDB (comma-separated)" />
-              </div>
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader><h3 className="text-lg font-semibold">Schedule & Budget</h3></CardHeader>
+            <CardHeader><h3 className="text-lg font-semibold">Schedule</h3></CardHeader>
             <CardBody className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Project Manager</label>
                 <select name="projectManager" value={formData.projectManager} onChange={handleChange} className="input">
                   <option value="">Select Manager</option>
-                  {users.filter(u => ['admin', 'project_manager'].includes(u.role)).map(u => (
+                  {users.filter(u => ['admin', 'project_manager', 'superadmin'].includes(u.role)).map(u => (
                     <option key={u._id} value={u._id}>{u.firstName} {u.lastName}</option>
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Date *</label>
-                  <input type="date" name="startDate" value={formData.startDate} onChange={handleChange} className="input" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End Date *</label>
-                  <input type="date" name="estimatedEndDate" value={formData.estimatedEndDate} onChange={handleChange} className="input" required />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Date *</label>
+                <input type="date" name="startDate" value={formData.startDate} onChange={handleChange} className="input" required />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priority</label>
@@ -154,19 +129,6 @@ const ProjectCreate = () => {
                   <option value="high">High</option>
                   <option value="critical">Critical</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Billing Type</label>
-                <select name="billingType" value={formData.billingType} onChange={handleChange} className="input">
-                  <option value="fixed">Fixed Price</option>
-                  <option value="hourly">Hourly</option>
-                  <option value="milestone">Milestone</option>
-                  <option value="retainer">Retainer</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Estimated Budget *</label>
-                <input type="number" name="budget.estimated" value={formData.budget.estimated} onChange={handleChange} className="input" min="0" step="0.01" required />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes</label>

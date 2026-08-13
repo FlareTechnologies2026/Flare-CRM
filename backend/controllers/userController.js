@@ -150,9 +150,8 @@ exports.getUserProjects = asyncHandler(async (req, res, next) => {
     ],
     isActive: true
   })
-    .populate('service', 'name code')
     .populate('client', 'companyName')
-    .select('name code status startDate estimatedEndDate health')
+    .select('name code status startDate actualEndDate health')
     .sort({ updatedAt: -1 });
 
   res.status(200).json({
@@ -176,7 +175,7 @@ exports.getUserAvailability = asyncHandler(async (req, res, next) => {
     'team.user': req.params.id,
     'team.isActive': true,
     status: { $in: ['planning', 'in_progress', 'review'] }
-  }).select('name team startDate estimatedEndDate');
+  }).select('name team startDate actualEndDate');
 
   const allocations = projects.map(project => {
     const teamMember = project.team.find(m => m.user.toString() === req.params.id);
@@ -185,7 +184,7 @@ exports.getUserAvailability = asyncHandler(async (req, res, next) => {
       projectName: project.name,
       allocation: teamMember?.allocation || 0,
       startDate: teamMember?.startDate || project.startDate,
-      endDate: teamMember?.endDate || project.estimatedEndDate
+      endDate: teamMember?.endDate || project.actualEndDate || null
     };
   });
 
