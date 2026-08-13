@@ -244,15 +244,6 @@ const projectSchema = new mongoose.Schema({
     breakdown: [budgetItemSchema]
   },
 
-  // Billing rates (no project-level billingType)
-  hourlyRate: {
-    type: Number
-  },
-  retainerDetails: {
-    monthlyHours: Number,
-    monthlyRate: Number
-  },
-
   // Documents
   documents: [{
     name: { type: String, trim: true },

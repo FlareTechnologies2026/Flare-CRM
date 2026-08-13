@@ -213,7 +213,6 @@ const schemas = {
       actual: Joi.number().min(0),
       breakdown: Joi.array()
     }),
-    hourlyRate: Joi.number().min(0),
     tags: Joi.array().items(Joi.string()),
     notes: Joi.string().allow('')
   }),
