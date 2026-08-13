@@ -102,7 +102,7 @@ const schemas = {
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string()),
     priority: Joi.string().valid('low', 'medium', 'high', 'urgent'),
-    assignedTo: Joi.string().allow(null)
+    assignedTo: Joi.string().allow(null, '')
   }),
 
   updateLeadStage: Joi.object({
@@ -146,9 +146,9 @@ const schemas = {
       department: Joi.string().allow(''),
       notes: Joi.string().allow('')
     })),
-    accountManager: Joi.string().allow(null),
+    accountManager: Joi.string().allow(null, ''),
     tier: Joi.string().valid('standard', 'premium', 'enterprise'),
-    allocatedBudget: Joi.number().min(0).allow(null),
+    allocatedBudget: Joi.number().min(0).allow(null, ''),
     creditLimit: Joi.number().min(0),
     paymentTerms: Joi.number().min(0),
     taxId: Joi.string().allow(''),
@@ -187,10 +187,10 @@ const schemas = {
       department: Joi.string().allow(''),
       notes: Joi.string().allow('')
     })),
-    accountManager: Joi.string().allow(null),
+    accountManager: Joi.string().allow(null, ''),
     tier: Joi.string().valid('standard', 'premium', 'enterprise'),
     status: Joi.string().valid('prospect', 'active', 'inactive', 'churned'),
-    allocatedBudget: Joi.number().min(0).allow(null),
+    allocatedBudget: Joi.number().min(0).allow(null, ''),
     creditLimit: Joi.number().min(0),
     paymentTerms: Joi.number().min(0),
     taxId: Joi.string().allow(''),
@@ -204,10 +204,10 @@ const schemas = {
     code: Joi.string().required().uppercase(),
     description: Joi.string().allow(''),
     client: Joi.string().required(),
-    quote: Joi.string().allow(null),
+    quote: Joi.string().allow(null, ''),
     startDate: Joi.date().required(),
     priority: Joi.string().valid('low', 'medium', 'high', 'critical'),
-    projectManager: Joi.string().allow(null),
+    projectManager: Joi.string().allow(null, ''),
     budget: Joi.object({
       currency: Joi.string(),
       actual: Joi.number().min(0),
@@ -240,12 +240,12 @@ const schemas = {
 
   // Quote schemas
   createQuote: Joi.object({
-    lead: Joi.string().allow(null),
-    client: Joi.string().allow(null),
+    lead: Joi.string().allow(null, ''),
+    client: Joi.string().allow(null, ''),
     title: Joi.string().required(),
     description: Joi.string().allow(''),
     lineItems: Joi.array().items(Joi.object({
-      service: Joi.string().allow(null),
+      service: Joi.string().allow(null, ''),
       description: Joi.string().required(),
       quantity: Joi.number().min(0).required(),
       unit: Joi.string().valid('hours', 'days', 'units', 'months', 'project'),
@@ -278,8 +278,8 @@ const schemas = {
   // Invoice schemas
   createInvoice: Joi.object({
     client: Joi.string().required(),
-    project: Joi.string().allow(null),
-    quote: Joi.string().allow(null),
+    project: Joi.string().allow(null, ''),
+    quote: Joi.string().allow(null, ''),
     title: Joi.string().allow(''),
     description: Joi.string().allow(''),
     type: Joi.string().valid('standard', 'recurring', 'milestone', 'final'),
@@ -290,7 +290,7 @@ const schemas = {
     }),
     lineItems: Joi.array().items(Joi.object({
       description: Joi.string().required(),
-      service: Joi.string().allow(null),
+      service: Joi.string().allow(null, ''),
       quantity: Joi.number().min(0).required(),
       unit: Joi.string().valid('hours', 'days', 'units', 'months', 'project'),
       unitPrice: Joi.number().min(0).required(),

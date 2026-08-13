@@ -59,7 +59,7 @@ const Expenses = () => {
 
   const fetchUsers = async () => {
     try {
-      const response = await userAPI.getAll({ limit: 100 });
+      const response = await userAPI.getAssignable();
       setUsers(response.data.data);
     } catch (error) {
       console.error('Error fetching users:', error);

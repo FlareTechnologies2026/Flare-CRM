@@ -69,7 +69,7 @@ const Leads = () => {
 
   const fetchSalesReps = async () => {
     try {
-      const response = await userAPI.getAll({ isActive: 'true' });
+      const response = await userAPI.getAssignable();
       setSalesReps(response.data.data || []);
     } catch (error) {
       console.error('Error fetching team members:', error);

@@ -26,7 +26,7 @@ const ProjectCreate = () => {
       try {
         const [clientRes, userRes] = await Promise.all([
           clientAPI.getAll({ limit: 100 }),
-          userAPI.getAll({ limit: 100 })
+          userAPI.getAssignable()
         ]);
         setClients(clientRes.data.data);
         setUsers(userRes.data.data);
