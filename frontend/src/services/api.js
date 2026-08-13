@@ -95,16 +95,19 @@ export const projectAPI = {
   getOne: (id) => api.get(`/projects/${id}`),
   create: (data) => api.post('/projects', data),
   update: (id, data) => api.put(`/projects/${id}`, data),
-  addMilestone: (id, data) => api.post(`/projects/${id}/milestones`, data),
-  updateMilestone: (id, milestoneId, data) => api.put(`/projects/${id}/milestones/${milestoneId}`, data),
-  deleteMilestone: (id, milestoneId) => api.delete(`/projects/${id}/milestones/${milestoneId}`),
   addTeamMember: (id, data) => api.post(`/projects/${id}/team`, data),
   updateTeamMember: (id, memberId, data) => api.put(`/projects/${id}/team/${memberId}`, data),
   removeTeamMember: (id, memberId) => api.delete(`/projects/${id}/team/${memberId}`),
   addTimeEntry: (id, data) => api.post(`/projects/${id}/time-entries`, data),
   delete: (id) => api.delete(`/projects/${id}`),
-  getStats: () => api.get('/projects/stats'),
-  getTimeline: (id) => api.get(`/projects/${id}/timeline`)
+  getStats: () => api.get('/projects/stats')
+};
+
+export const cardAPI = {
+  getAll: (projectId) => api.get(`/projects/${projectId}/cards`),
+  create: (projectId, data) => api.post(`/projects/${projectId}/cards`, data),
+  update: (projectId, cardId, data) => api.put(`/projects/${projectId}/cards/${cardId}`, data),
+  delete: (projectId, cardId) => api.delete(`/projects/${projectId}/cards/${cardId}`)
 };
 
 export const quoteAPI = {
@@ -165,6 +168,7 @@ export const userAPI = {
   updateAvailability: (id, data) => api.put(`/users/${id}/availability`, data),
   getByRole: (role) => api.get(`/users/by-role/${role}`),
   getAvailable: (params) => api.get('/users/available', { params }),
+  getAssignable: (params) => api.get('/users/assignable', { params }),
   getStats: () => api.get('/users/stats')
 };
 

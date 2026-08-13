@@ -1,47 +1,5 @@
 const mongoose = require('mongoose');
 
-const milestoneSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true
-  },
-  description: {
-    type: String,
-    trim: true
-  },
-  dueDate: {
-    type: Date,
-    required: true
-  },
-  completedDate: {
-    type: Date
-  },
-  status: {
-    type: String,
-    enum: ['pending', 'in_progress', 'completed', 'delayed'],
-    default: 'pending'
-  },
-  deliverables: [{
-    name: { type: String, trim: true },
-    status: { type: String, enum: ['pending', 'submitted', 'approved', 'rejected'], default: 'pending' },
-    submittedAt: Date,
-    approvedAt: Date,
-    file: { name: String, path: String }
-  }],
-  payment: {
-    amount: { type: Number, default: 0 },
-    percentage: { type: Number, default: 0 },
-    invoiced: { type: Boolean, default: false }
-  },
-  order: {
-    type: Number,
-    default: 0
-  }
-}, {
-  timestamps: true
-});
-
 const teamMemberSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
@@ -101,9 +59,6 @@ const timeEntrySchema = new mongoose.Schema({
     type: String,
     trim: true
   },
-  milestone: {
-    type: mongoose.Schema.Types.ObjectId
-  },
   billable: {
     type: Boolean,
     default: true
@@ -139,7 +94,7 @@ const budgetItemSchema = new mongoose.Schema({
 const activitySchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ['status_change', 'team_change', 'milestone_update', 'note', 'file_upload', 'time_entry'],
+    enum: ['status_change', 'team_change', 'note', 'file_upload', 'time_entry'],
     required: true
   },
   description: {
@@ -218,9 +173,6 @@ const projectSchema = new mongoose.Schema({
     default: 'medium'
   },
 
-  // Milestones & Deliverables
-  milestones: [milestoneSchema],
-
   // Team
   projectManager: {
     type: mongoose.Schema.Types.ObjectId,
@@ -282,7 +234,9 @@ const projectSchema = new mongoose.Schema({
     default: 'on_track'
   },
 
-  // Completion
+  // Completion (stored value; no auto-calculation in this build — was
+  // milestone-derived, milestones are removed, no replacement calculation
+  // has been decided yet)
   completionPercentage: {
     type: Number,
     default: 0,
@@ -326,12 +280,6 @@ projectSchema.pre('save', function(next) {
       status: this.status,
       changedAt: new Date()
     });
-  }
-
-  // Calculate completion percentage based on milestones
-  if (this.milestones?.length > 0) {
-    const completed = this.milestones.filter(m => m.status === 'completed').length;
-    this.completionPercentage = Math.round((completed / this.milestones.length) * 100);
   }
 
   next();

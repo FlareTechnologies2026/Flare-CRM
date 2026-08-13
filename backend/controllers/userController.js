@@ -246,6 +246,32 @@ exports.getUsersByRole = asyncHandler(async (req, res, next) => {
   });
 });
 
+// @desc    Get a minimal, searchable user list for tagging/assignment pickers
+//        (e.g. Card assignees). Deliberately NOT gated behind users.view —
+//        any authenticated user needs to be able to search colleagues to
+//        tag them, and non-admin roles have no permissions array by
+//        default in this app.
+// @route   GET /api/users/assignable
+// @access  Private (any authenticated user)
+exports.getAssignableUsers = asyncHandler(async (req, res, next) => {
+  const filter = { isActive: true };
+
+  if (req.query.search) {
+    const searchQuery = buildSearchQuery(req.query.search, ['firstName', 'lastName', 'email']);
+    Object.assign(filter, searchQuery);
+  }
+
+  const users = await User.find(filter)
+    .select('firstName lastName email avatar role department')
+    .sort({ firstName: 1 })
+    .limit(50);
+
+  res.status(200).json({
+    success: true,
+    data: users
+  });
+});
+
 // @desc    Get available team members
 // @route   GET /api/users/available
 // @access  Private

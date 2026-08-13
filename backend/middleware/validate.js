@@ -217,22 +217,24 @@ const schemas = {
     notes: Joi.string().allow('')
   }),
 
-  addMilestone: Joi.object({
-    name: Joi.string().required(),
+  createCard: Joi.object({
+    title: Joi.string().required(),
     description: Joi.string().allow(''),
-    dueDate: Joi.date().required(),
-    payment: Joi.object({
-      amount: Joi.number().min(0),
-      percentage: Joi.number().min(0).max(100)
-    }),
-    order: Joi.number()
+    status: Joi.string().valid('todo', 'in_progress', 'done'),
+    assignees: Joi.array().items(Joi.string())
+  }),
+
+  updateCard: Joi.object({
+    title: Joi.string(),
+    description: Joi.string().allow(''),
+    status: Joi.string().valid('todo', 'in_progress', 'done'),
+    assignees: Joi.array().items(Joi.string())
   }),
 
   addTimeEntry: Joi.object({
     date: Joi.date().required(),
     hours: Joi.number().min(0.25).max(24).required(),
     description: Joi.string().allow(''),
-    milestone: Joi.string().allow(null),
     billable: Joi.boolean()
   }),
 

@@ -1,8 +1,10 @@
 const Project = require('../models/Project');
 const Client = require('../models/Client');
+const Card = require('../models/Card');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
+const { notifyCardAssignment } = require('../utils/notifications');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
 
@@ -176,10 +178,10 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Add milestone
-// @route   POST /api/projects/:id/milestones
+// @desc    Get all cards for a project
+// @route   GET /api/projects/:id/cards
 // @access  Private
-exports.addMilestone = asyncHandler(async (req, res, next) => {
+exports.getCards = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id);
 
   if (!project) {
@@ -187,30 +189,25 @@ exports.addMilestone = asyncHandler(async (req, res, next) => {
   }
 
   if (!canAccessRecord(req.user, project, PROJECT_OWNERSHIP_FIELDS)) {
-    return next(new AppError('Not authorized to modify this project', 403));
+    return next(new AppError('Not authorized to access this project', 403));
   }
 
-  const order = project.milestones.length;
-  project.milestones.push({ ...req.body, order });
-
-  project.activities.push({
-    type: 'milestone_update',
-    description: `Milestone added: ${req.body.name}`,
-    user: req.user._id
-  });
-
-  await project.save();
+  const cards = await Card.find({ project: req.params.id })
+    .populate('assignees', 'firstName lastName email avatar')
+    .populate('createdBy', 'firstName lastName')
+    .sort({ createdAt: 1 });
 
   res.status(200).json({
     success: true,
-    data: project
+    count: cards.length,
+    data: cards
   });
 });
 
-// @desc    Update milestone
-// @route   PUT /api/projects/:id/milestones/:milestoneId
+// @desc    Create a card
+// @route   POST /api/projects/:id/cards
 // @access  Private
-exports.updateMilestone = asyncHandler(async (req, res, next) => {
+exports.createCard = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id);
 
   if (!project) {
@@ -221,36 +218,33 @@ exports.updateMilestone = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to modify this project', 403));
   }
 
-  const milestone = project.milestones.id(req.params.milestoneId);
-  if (!milestone) {
-    return next(new AppError('Milestone not found', 404));
-  }
-
-  const previousStatus = milestone.status;
-  Object.assign(milestone, req.body);
-
-  if (req.body.status === 'completed' && previousStatus !== 'completed') {
-    milestone.completedDate = new Date();
-  }
-
-  project.activities.push({
-    type: 'milestone_update',
-    description: `Milestone updated: ${milestone.name}`,
-    user: req.user._id
+  const card = await Card.create({
+    title: req.body.title,
+    description: req.body.description,
+    status: req.body.status || 'todo',
+    assignees: req.body.assignees || [],
+    project: req.params.id,
+    createdBy: req.user._id
   });
 
-  await project.save();
+  card.assignees.forEach(userId => {
+    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id });
+  });
 
-  res.status(200).json({
+  const populated = await Card.findById(card._id)
+    .populate('assignees', 'firstName lastName email avatar')
+    .populate('createdBy', 'firstName lastName');
+
+  res.status(201).json({
     success: true,
-    data: project
+    data: populated
   });
 });
 
-// @desc    Delete milestone
-// @route   DELETE /api/projects/:id/milestones/:milestoneId
+// @desc    Update a card
+// @route   PUT /api/projects/:id/cards/:cardId
 // @access  Private
-exports.deleteMilestone = asyncHandler(async (req, res, next) => {
+exports.updateCard = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id);
 
   if (!project) {
@@ -261,17 +255,61 @@ exports.deleteMilestone = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to modify this project', 403));
   }
 
-  const milestone = project.milestones.id(req.params.milestoneId);
-  if (!milestone) {
-    return next(new AppError('Milestone not found', 404));
+  const card = await Card.findOne({ _id: req.params.cardId, project: req.params.id });
+  if (!card) {
+    return next(new AppError('Card not found', 404));
   }
 
-  milestone.deleteOne();
-  await project.save();
+  const previousAssignees = card.assignees.map(id => id.toString());
+
+  if (req.body.title !== undefined) card.title = req.body.title;
+  if (req.body.description !== undefined) card.description = req.body.description;
+  if (req.body.status !== undefined) card.status = req.body.status;
+  if (req.body.assignees !== undefined) card.assignees = req.body.assignees;
+
+  await card.save();
+
+  // Notify only newly-added assignees, not everyone on every save
+  const newAssignees = card.assignees
+    .map(id => id.toString())
+    .filter(id => !previousAssignees.includes(id));
+
+  newAssignees.forEach(userId => {
+    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id });
+  });
+
+  const populated = await Card.findById(card._id)
+    .populate('assignees', 'firstName lastName email avatar')
+    .populate('createdBy', 'firstName lastName');
 
   res.status(200).json({
     success: true,
-    data: project
+    data: populated
+  });
+});
+
+// @desc    Delete a card
+// @route   DELETE /api/projects/:id/cards/:cardId
+// @access  Private
+exports.deleteCard = asyncHandler(async (req, res, next) => {
+  const project = await Project.findById(req.params.id);
+
+  if (!project) {
+    return next(new AppError('Project not found', 404));
+  }
+
+  if (!canAccessRecord(req.user, project, PROJECT_OWNERSHIP_FIELDS)) {
+    return next(new AppError('Not authorized to modify this project', 403));
+  }
+
+  const card = await Card.findOneAndDelete({ _id: req.params.cardId, project: req.params.id });
+  if (!card) {
+    return next(new AppError('Card not found', 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {}
   });
 });
 
@@ -484,43 +522,5 @@ exports.getProjectStats = asyncHandler(async (req, res, next) => {
       byStatus: stats,
       byHealth: healthStats
     }
-  });
-});
-
-// @desc    Get project timeline (Gantt data)
-// @route   GET /api/projects/:id/timeline
-// @access  Private
-exports.getProjectTimeline = asyncHandler(async (req, res, next) => {
-  const project = await Project.findById(req.params.id)
-    .select('name startDate actualEndDate milestones projectManager team');
-
-  if (!project) {
-    return next(new AppError('Project not found', 404));
-  }
-
-  if (!canAccessRecord(req.user, project, PROJECT_OWNERSHIP_FIELDS)) {
-    return next(new AppError('Not authorized to access this project', 403));
-  }
-
-  const timeline = {
-    project: {
-      id: project._id,
-      name: project.name,
-      start: project.startDate,
-      end: project.actualEndDate || null
-    },
-    milestones: project.milestones.map(m => ({
-      id: m._id,
-      name: m.name,
-      start: project.startDate,
-      end: m.dueDate,
-      status: m.status,
-      progress: m.status === 'completed' ? 100 : m.status === 'in_progress' ? 50 : 0
-    }))
-  };
-
-  res.status(200).json({
-    success: true,
-    data: timeline
   });
 });

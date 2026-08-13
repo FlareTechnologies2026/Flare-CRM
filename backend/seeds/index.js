@@ -390,13 +390,6 @@ const seedDatabase = async () => {
           { user: devUsers[1]._id, role: 'developer', allocation: 100, hourlyRate: 90 }
         ],
         budget: { actual: 125000, currency: 'USD' },
-        milestones: [
-          { name: 'Discovery & Planning', dueDate: new Date('2024-02-01'), status: 'completed', payment: { percentage: 20, amount: 50000 } },
-          { name: 'Architecture Design', dueDate: new Date('2024-03-01'), status: 'completed', payment: { percentage: 20, amount: 50000 } },
-          { name: 'Development Phase 1', dueDate: new Date('2024-04-15'), status: 'in_progress', payment: { percentage: 25, amount: 62500 } },
-          { name: 'Development Phase 2', dueDate: new Date('2024-05-31'), status: 'pending', payment: { percentage: 25, amount: 62500 } },
-          { name: 'Deployment & Training', dueDate: new Date('2024-06-30'), status: 'pending', payment: { percentage: 10, amount: 25000 } }
-        ],
         health: 'on_track',
         completionPercentage: 45,
         tags: ['modernization', 'cloud', 'enterprise']
@@ -416,12 +409,6 @@ const seedDatabase = async () => {
           { user: devUsers[2]._id, role: 'qa', allocation: 50, hourlyRate: 70 }
         ],
         budget: { actual: 45000, currency: 'USD' },
-        milestones: [
-          { name: 'Requirements & Design', dueDate: new Date('2024-02-28'), status: 'completed', payment: { percentage: 25, amount: 30000 } },
-          { name: 'Core Development', dueDate: new Date('2024-04-15'), status: 'in_progress', payment: { percentage: 40, amount: 48000 } },
-          { name: 'Testing & Compliance', dueDate: new Date('2024-05-15'), status: 'pending', payment: { percentage: 25, amount: 30000 } },
-          { name: 'Go-Live', dueDate: new Date('2024-05-31'), status: 'pending', payment: { percentage: 10, amount: 12000 } }
-        ],
         health: 'at_risk',
         completionPercentage: 35,
         tags: ['healthcare', 'compliance', 'portal']

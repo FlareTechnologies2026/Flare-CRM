@@ -7,16 +7,16 @@ const {
   getProject,
   createProject,
   updateProject,
-  addMilestone,
-  updateMilestone,
-  deleteMilestone,
+  getCards,
+  createCard,
+  updateCard,
+  deleteCard,
   addTeamMember,
   updateTeamMember,
   removeTeamMember,
   addTimeEntry,
   deleteProject,
-  getProjectStats,
-  getProjectTimeline
+  getProjectStats
 } = require('../controllers/projectController');
 
 router.use(protect);
@@ -32,12 +32,11 @@ router.route('/:id')
   .put(checkPermission('projects.edit'), updateProject)
   .delete(superadminOnly, deleteProject);
 
-router.get('/:id/timeline', checkPermission('projects.view'), getProjectTimeline);
-
-// Milestones
-router.post('/:id/milestones', checkPermission('projects.edit'), validate(schemas.addMilestone), addMilestone);
-router.put('/:id/milestones/:milestoneId', checkPermission('projects.edit'), updateMilestone);
-router.delete('/:id/milestones/:milestoneId', checkPermission('projects.delete'), deleteMilestone);
+// Cards
+router.get('/:id/cards', checkPermission('projects.view'), getCards);
+router.post('/:id/cards', checkPermission('projects.edit'), validate(schemas.createCard), createCard);
+router.put('/:id/cards/:cardId', checkPermission('projects.edit'), validate(schemas.updateCard), updateCard);
+router.delete('/:id/cards/:cardId', checkPermission('projects.delete'), deleteCard);
 
 // Team
 router.post('/:id/team', checkPermission('projects.edit'), addTeamMember);

@@ -13,10 +13,14 @@ const {
   updateAvailability,
   getUsersByRole,
   getAvailableUsers,
+  getAssignableUsers,
   getUserStats
 } = require('../controllers/userController');
 
 router.use(protect);
+
+// Deliberately no checkPermission here — see comment on the controller function
+router.get('/assignable', getAssignableUsers);
 
 router.get('/available', checkPermission('users.view'), getAvailableUsers);
 router.get('/stats', checkPermission('users.view'), getUserStats);

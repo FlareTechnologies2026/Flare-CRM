@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
-import { projectAPI } from '../services/api';
+import Modal from '../components/common/Modal';
+import EmployeePicker from '../components/common/EmployeePicker';
+import { projectAPI, cardAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
@@ -15,9 +17,15 @@ const ProjectDetails = () => {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingField, setUpdatingField] = useState(null);
+  const [cards, setCards] = useState([]);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState(null);
+  const [cardForm, setCardForm] = useState({ title: '', description: '', status: 'todo', assignees: [] });
+  const [savingCard, setSavingCard] = useState(false);
 
   useEffect(() => {
     fetchProject();
+    fetchCards();
   }, [id]);
 
   const fetchProject = async () => {
@@ -29,6 +37,15 @@ const ProjectDetails = () => {
       navigate('/projects');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCards = async () => {
+    try {
+      const response = await cardAPI.getAll(id);
+      setCards(response.data.data);
+    } catch (error) {
+      toast.error('Failed to load cards');
     }
   };
 
@@ -57,6 +74,72 @@ const ProjectDetails = () => {
       toast.error(error.response?.data?.message || 'Failed to update priority');
     } finally {
       setUpdatingField(null);
+    }
+  };
+
+  const openNewCardModal = () => {
+    setEditingCard(null);
+    setCardForm({ title: '', description: '', status: 'todo', assignees: [] });
+    setCardModalOpen(true);
+  };
+
+  const openEditCardModal = (card) => {
+    setEditingCard(card);
+    setCardForm({
+      title: card.title,
+      description: card.description || '',
+      status: card.status,
+      assignees: card.assignees || []
+    });
+    setCardModalOpen(true);
+  };
+
+  const handleSaveCard = async () => {
+    if (!cardForm.title.trim()) {
+      toast.error('Title is required');
+      return;
+    }
+    setSavingCard(true);
+    try {
+      const payload = {
+        title: cardForm.title,
+        description: cardForm.description,
+        status: cardForm.status,
+        assignees: cardForm.assignees.map(u => u._id)
+      };
+      if (editingCard) {
+        await cardAPI.update(id, editingCard._id, payload);
+        toast.success('Card updated');
+      } else {
+        await cardAPI.create(id, payload);
+        toast.success('Card created');
+      }
+      setCardModalOpen(false);
+      await fetchCards();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to save card');
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  const handleCardStatusChange = async (card, newStatus) => {
+    try {
+      await cardAPI.update(id, card._id, { status: newStatus });
+      await fetchCards();
+    } catch (error) {
+      toast.error('Failed to update card status');
+    }
+  };
+
+  const handleDeleteCard = async (card) => {
+    if (!window.confirm(`Delete card "${card.title}"?`)) return;
+    try {
+      await cardAPI.delete(id, card._id);
+      toast.success('Card deleted');
+      await fetchCards();
+    } catch (error) {
+      toast.error('Failed to delete card');
     }
   };
 
@@ -128,26 +211,76 @@ const ProjectDetails = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          {/* Milestones */}
+          {/* Cards */}
           <Card>
-            <CardHeader>
-              <h3 className="text-lg font-semibold">Milestones</h3>
+            <CardHeader action={
+              <button onClick={openNewCardModal} className="btn-primary flex items-center gap-1 text-sm">
+                <PlusIcon className="h-4 w-4" /> Add Card
+              </button>
+            }>
+              <h3 className="text-lg font-semibold">Cards</h3>
             </CardHeader>
             <CardBody>
-              {project.milestones?.length > 0 ? (
-                <div className="space-y-4">
-                  {project.milestones.map((milestone, index) => (
-                    <div key={index} className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-                      <div>
-                        <p className="font-medium text-gray-900 dark:text-white">{milestone.name}</p>
-                        <p className="text-sm text-gray-500">Due: {formatDate(milestone.dueDate, 'MMM d, yyyy')}</p>
+              {cards.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {['todo', 'in_progress', 'done'].map(status => (
+                    <div key={status}>
+                      <div className="flex items-center justify-between mb-2">
+                        <StatusBadge status={status} />
+                        <span className="text-xs text-gray-400">
+                          {cards.filter(c => c.status === status).length}
+                        </span>
                       </div>
-                      <StatusBadge status={milestone.status} />
+                      <div className="space-y-2">
+                        {cards.filter(c => c.status === status).map(card => (
+                          <div
+                            key={card._id}
+                            className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
+                                <p className="font-medium text-gray-900 dark:text-white">{card.title}</p>
+                                {card.description && (
+                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{card.description}</p>
+                                )}
+                              </button>
+                              <button onClick={() => handleDeleteCard(card)} className="text-gray-400 hover:text-red-500">
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
+                            </div>
+                            {card.assignees?.length > 0 && (
+                              <div className="flex -space-x-1.5 mt-2">
+                                {card.assignees.map(u => (
+                                  <div
+                                    key={u._id}
+                                    title={`${u.firstName} ${u.lastName}`}
+                                    className="h-6 w-6 rounded-full bg-primary-100 dark:bg-primary-800 flex items-center justify-center ring-2 ring-white dark:ring-gray-800"
+                                  >
+                                    <span className="text-[10px] font-medium text-primary-900 dark:text-white">
+                                      {u.firstName?.[0]}{u.lastName?.[0]}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <select
+                              value={card.status}
+                              onChange={(e) => handleCardStatusChange(card, e.target.value)}
+                              className="input w-full text-xs py-1 mt-2"
+                              aria-label="Card status"
+                            >
+                              <option value="todo">To Do</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="done">Done</option>
+                            </select>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 text-center py-4">No milestones defined</p>
+                <p className="text-gray-500 text-center py-4">No cards yet</p>
               )}
             </CardBody>
           </Card>
@@ -244,6 +377,55 @@ const ProjectDetails = () => {
           </Card>
         </div>
       </div>
+
+      <Modal
+        isOpen={cardModalOpen}
+        onClose={() => setCardModalOpen(false)}
+        title={editingCard ? 'Edit Card' : 'Add Card'}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
+            <input
+              type="text"
+              className="input"
+              value={cardForm.title}
+              onChange={(e) => setCardForm({ ...cardForm, title: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+            <textarea
+              className="input"
+              rows={3}
+              value={cardForm.description}
+              onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
+            <select
+              className="input"
+              value={cardForm.status}
+              onChange={(e) => setCardForm({ ...cardForm, status: e.target.value })}
+            >
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+          <EmployeePicker
+            value={cardForm.assignees}
+            onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <button onClick={() => setCardModalOpen(false)} className="btn-secondary">Cancel</button>
+            <button onClick={handleSaveCard} disabled={savingCard} className="btn-primary">
+              {savingCard ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

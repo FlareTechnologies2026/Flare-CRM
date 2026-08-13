@@ -3,6 +3,7 @@ const Service = require('./Service');
 const Lead = require('./Lead');
 const Client = require('./Client');
 const Project = require('./Project');
+const Card = require('./Card');
 const Quote = require('./Quote');
 const Invoice = require('./Invoice');
 const AuditLog = require('./AuditLog');
@@ -16,6 +17,7 @@ module.exports = {
   Lead,
   Client,
   Project,
+  Card,
   Quote,
   Invoice,
   AuditLog,

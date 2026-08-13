@@ -43,6 +43,10 @@ export const StatusBadge = ({ status }) => {
     completed: { label: 'Completed', variant: 'success' },
     cancelled: { label: 'Cancelled', variant: 'danger' },
 
+    // Card statuses
+    todo: { label: 'To Do', variant: 'gray' },
+    done: { label: 'Done', variant: 'success' },
+
     // Invoice statuses
     draft: { label: 'Draft', variant: 'gray' },
     sent: { label: 'Sent', variant: 'info' },
