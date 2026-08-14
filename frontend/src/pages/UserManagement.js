@@ -33,10 +33,10 @@ const AVAILABLE_PERMISSIONS = [
 ];
 
 const ROLES = [
-  { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', description: 'Full system access with delete privileges and user management' },
-  { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', description: 'Full CRUD on every module except User Management and Settings' },
-  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', description: 'Leads, clients, projects, and expenses' },
-  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', description: 'Leads, clients, and projects — permissions can be fine-tuned afterward' }
+  { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', selected: 'border-red-500 bg-red-50/50 dark:bg-red-900/10', description: 'Full system access with delete privileges and user management' },
+  { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', selected: 'border-purple-500 bg-purple-50/50 dark:bg-purple-900/10', description: 'Full CRUD on every module except User Management and Settings (editable)' },
+  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', selected: 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10', description: 'Leads, clients, projects, and expenses (editable)' },
+  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', selected: 'border-slate-500 bg-slate-50/50 dark:bg-slate-900/10', description: 'Leads, clients, and projects — permissions can be fine-tuned afterward (editable)' }
 ];
 
 const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[2];
@@ -496,7 +496,7 @@ const UserManagement = () => {
                 {ROLES.map(role => (
                   <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
-                      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/10 shadow-sm'
+                      ? `${role.selected} shadow-sm`
                       : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}>
                     <input type="radio" name="role" value={role.value} checked={formData.role === role.value} onChange={(e) => setFormData(p => ({ ...p, role: e.target.value }))} className="sr-only" />
@@ -604,7 +604,7 @@ const UserManagement = () => {
           <input type="password" name="fake-password" autoComplete="current-password" tabIndex={-1} aria-hidden="true" className="hidden" />
           <div className="space-y-4">
             <div className="flex items-center gap-4 p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
-              <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${getRoleConfig(editingUser?.role).color} flex items-center justify-center`}>
+              <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${getRoleConfig(formData.role).color} flex items-center justify-center`}>
                 <span className="text-white font-bold">{editingUser?.firstName?.[0]}{editingUser?.lastName?.[0]}</span>
               </div>
               <div>
@@ -643,16 +643,24 @@ const UserManagement = () => {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
                 {ROLES.map(role => (
-                  <label key={role.value} className={`flex items-center p-2.5 rounded-xl border-2 cursor-pointer transition-all ${
-                    formData.role === role.value ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/10' : 'border-slate-200 dark:border-slate-700'
+                  <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
+                    formData.role === role.value
+                      ? `${role.selected} shadow-sm`
+                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}>
                     <input type="radio" name="editRole" value={role.value} checked={formData.role === role.value} onChange={(e) => setFormData(p => ({ ...p, role: e.target.value }))} className="sr-only" />
-                    <div className={`h-6 w-6 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center mr-2 flex-shrink-0`}>
-                      <ShieldCheckIcon className="h-3 w-3 text-white" />
+                    <div className={`h-8 w-8 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
+                      <ShieldCheckIcon className="h-4 w-4 text-white" />
                     </div>
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{role.label}</span>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{role.label}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{role.description}</p>
+                    </div>
+                    {formData.role === role.value && (
+                      <CheckCircleIcon className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                    )}
                   </label>
                 ))}
               </div>
