@@ -112,7 +112,7 @@ const ProjectCreate = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Project Manager</label>
                 <select name="projectManager" value={formData.projectManager} onChange={handleChange} className="input">
                   <option value="">Select Manager</option>
-                  {users.filter(u => ['admin', 'project_manager', 'superadmin'].includes(u.role)).map(u => (
+                  {users.filter(u => ['admin', 'fte', 'superadmin'].includes(u.role)).map(u => (
                     <option key={u._id} value={u._id}>{u.firstName} {u.lastName}</option>
                   ))}
                 </select>

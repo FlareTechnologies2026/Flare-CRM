@@ -54,6 +54,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   const roleLabel = {
     superadmin: 'CEO · Super Admin',
     admin: 'Admin',
+    fte: user?.title || 'Team Member',
     project_manager: user?.title || 'Project Manager',
     sales: 'Growth & Data Lead',
     developer: user?.title || 'Developer',

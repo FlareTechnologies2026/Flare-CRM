@@ -368,8 +368,8 @@ const Dashboard = () => {
     try {
       const [dashRes, revRes, pipRes] = await Promise.all([
         dashboardAPI.getOverview(),
-        user?.role === 'superadmin' || user?.role === 'sales' ? dashboardAPI.getRevenue() : Promise.resolve({ data: { data: null } }),
-        user?.role === 'superadmin' || user?.role === 'sales' ? dashboardAPI.getPipeline() : Promise.resolve({ data: { data: null } }),
+        user?.role === 'superadmin' ? dashboardAPI.getRevenue() : Promise.resolve({ data: { data: null } }),
+        user?.role === 'superadmin' ? dashboardAPI.getPipeline() : Promise.resolve({ data: { data: null } }),
       ]);
       setData(dashRes.data.data);
       setRevenue(revRes.data.data);
@@ -394,8 +394,11 @@ const Dashboard = () => {
   }
 
   if (user?.role === 'superadmin') return <AdminDashboard data={data} revenue={revenue} pipeline={pipeline} theme={theme} />;
-  if (user?.role === 'sales') return <SalesDashboard data={data} pipeline={pipeline} theme={theme} user={user} />;
-  if (user?.role === 'developer') return <DevDashboard data={data} theme={theme} user={user} />;
+  // Disconnected: no role can be 'sales' after the Access Level migration (buildspec-13).
+  // SalesDashboard is kept below, unreferenced, for easy re-enabling if a dedicated
+  // sales distinction returns.
+  // if (user?.role === 'sales') return <SalesDashboard data={data} pipeline={pipeline} theme={theme} user={user} />;
+  if (user?.role === 'fte') return <DevDashboard data={data} theme={theme} user={user} />;
   return <InternDashboard data={data} theme={theme} user={user} />;
 };
 

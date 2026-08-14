@@ -213,7 +213,7 @@ exports.getLeadPipeline = asyncHandler(async (req, res, next) => {
 exports.getTeamUtilization = asyncHandler(async (req, res, next) => {
   // Non-admins only see their own utilization
   const userFilter = isAdmin(req.user)
-    ? { isActive: true, role: { $in: ['developer', 'project_manager'] } }
+    ? { isActive: true, role: 'fte' }
     : { _id: req.user._id };
 
   const users = await User.find(userFilter).select('firstName lastName role skills availability');

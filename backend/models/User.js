@@ -30,8 +30,8 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['superadmin', 'admin', 'sales', 'project_manager', 'developer', 'intern'],
-    default: 'developer'
+    enum: ['superadmin', 'admin', 'fte', 'intern'],
+    default: 'fte'
   },
   permissions: [{
     type: String,

@@ -265,7 +265,7 @@ exports.getTeamPerformanceReport = asyncHandler(async (req, res, next) => {
       }
     },
     { $unwind: '$user' },
-    { $match: { 'user.role': 'sales' } },
+    { $match: { 'user.department': { $regex: /sales/i } } },
     {
       $project: {
         user: {

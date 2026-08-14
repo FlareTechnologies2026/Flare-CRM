@@ -36,7 +36,7 @@ const Team = () => {
     lastName: '',
     email: '',
     phone: '',
-    role: 'developer',
+    role: 'fte',
     department: '',
     skills: '',
     password: ''
@@ -110,7 +110,7 @@ const Team = () => {
       lastName: '',
       email: '',
       phone: '',
-      role: 'developer',
+      role: 'fte',
       department: '',
       skills: '',
       password: ''
@@ -125,7 +125,7 @@ const Team = () => {
       lastName: user.lastName || '',
       email: user.email || '',
       phone: user.phone || '',
-      role: user.role || 'developer',
+      role: user.role || 'fte',
       department: user.department || '',
       skills: user.skills?.join(', ') || '',
       password: ''
@@ -144,7 +144,7 @@ const Team = () => {
   const stats = {
     total: users.length,
     active: users.filter(u => u.status === 'active').length,
-    developers: users.filter(u => u.role === 'developer').length,
+    developers: users.filter(u => u.role === 'fte').length,
     avgUtilization: users.length > 0
       ? Math.round(users.reduce((sum, u) => sum + (u.utilizationPercentage || 0), 0) / users.length)
       : 0
@@ -153,9 +153,7 @@ const Team = () => {
   const getRoleColor = (role) => {
     const colors = {
       admin: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-      sales: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      project_manager: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-      developer: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+      fte: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
     };
     return colors[role] || 'bg-gray-100 text-gray-800';
   };
@@ -163,9 +161,7 @@ const Team = () => {
   const getRoleBgGradient = (role) => {
     const gradients = {
       admin: 'from-red-500 to-red-600',
-      sales: 'from-blue-500 to-blue-600',
-      project_manager: 'from-purple-500 to-purple-600',
-      developer: 'from-green-500 to-green-600'
+      fte: 'from-green-500 to-green-600'
     };
     return gradients[role] || 'from-gray-500 to-gray-600';
   };
@@ -177,6 +173,7 @@ const Team = () => {
   };
 
   const formatRole = (role) => {
+    if (role === 'fte') return 'Full Time (FTE)';
     return role?.replace('_', ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   };
 
@@ -267,10 +264,9 @@ const Team = () => {
                 className="input w-auto"
               >
                 <option value="">All Roles</option>
+                <option value="fte">Full Time (FTE)</option>
                 <option value="admin">Admin</option>
-                <option value="sales">Sales</option>
-                <option value="project_manager">Project Manager</option>
-                <option value="developer">Developer</option>
+                <option value="intern">Intern</option>
               </select>
               <select
                 value={statusFilter}
@@ -574,23 +570,21 @@ const Team = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Role *
+                Access Level *
               </label>
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                 className="input"
               >
-                <option value="developer">Developer</option>
-                <option value="project_manager">Project Manager</option>
-                <option value="sales">Sales</option>
+                <option value="fte">Full Time (FTE)</option>
                 <option value="admin">Admin</option>
                 <option value="intern">Intern</option>
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Department
+                Role
               </label>
               <input
                 type="text"
@@ -699,23 +693,21 @@ const Team = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Role *
+                Access Level *
               </label>
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                 className="input"
               >
-                <option value="developer">Developer</option>
-                <option value="project_manager">Project Manager</option>
-                <option value="sales">Sales</option>
+                <option value="fte">Full Time (FTE)</option>
                 <option value="admin">Admin</option>
                 <option value="intern">Intern</option>
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Department
+                Role
               </label>
               <input
                 type="text"

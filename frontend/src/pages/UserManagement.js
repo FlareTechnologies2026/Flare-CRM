@@ -34,14 +34,12 @@ const AVAILABLE_PERMISSIONS = [
 
 const ROLES = [
   { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', description: 'Full system access with delete privileges and user management' },
-  { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', description: 'System settings, services, and configuration management' },
-  { value: 'sales', label: 'Sales', color: 'from-blue-500 to-cyan-600', badge: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300', description: 'Leads, quotes, invoices, and client management' },
-  { value: 'project_manager', label: 'Project Manager', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', description: 'Projects, milestones, team, and time tracking' },
-  { value: 'developer', label: 'Developer', color: 'from-amber-500 to-orange-600', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', description: 'Projects, time entries, and assigned tasks' },
-  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', description: 'Limited access — permissions granted manually by an admin' }
+  { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', description: 'Full CRUD on every module except User Management and Settings' },
+  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', description: 'Leads, clients, projects, and expenses' },
+  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', description: 'Leads, clients, and projects — permissions can be fine-tuned afterward' }
 ];
 
-const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[4];
+const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[2];
 
 const UserManagement = () => {
   const { user: currentUser } = useAuth();
@@ -57,7 +55,7 @@ const UserManagement = () => {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: 'developer', phone: '', department: '', permissions: []
+    role: 'fte', phone: '', department: '', permissions: []
   });
 
   useEffect(() => {
@@ -78,7 +76,7 @@ const UserManagement = () => {
   const resetForm = () => {
     setFormData({
       firstName: '', lastName: '', email: '', password: '',
-      role: 'developer', phone: '', department: '', permissions: []
+      role: 'fte', phone: '', department: '', permissions: []
     });
   };
 
@@ -473,12 +471,12 @@ const UserManagement = () => {
                   <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
                   <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                 </div>
               </div>
 
-              <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Role *</h4>
+              <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Access Level *</h4>
               <div className="space-y-2">
                 {ROLES.map(role => (
                   <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
@@ -624,12 +622,12 @@ const UserManagement = () => {
                 <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
                 <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Role</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level</label>
               <div className="grid grid-cols-2 gap-2">
                 {ROLES.map(role => (
                   <label key={role.value} className={`flex items-center p-2.5 rounded-xl border-2 cursor-pointer transition-all ${

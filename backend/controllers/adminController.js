@@ -5,6 +5,7 @@ const Settings = require('../models/Settings');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort } = require('../utils/helpers');
+const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
 
 // ==================== USER MANAGEMENT ====================
 
@@ -45,20 +46,21 @@ exports.updateUserRole = asyncHandler(async (req, res, next) => {
     return next(new AppError('User not found', 404));
   }
 
-  // No-op: role unchanged. Skip the write and the audit log entry.
   if (existing.role === req.body.role) {
     const unchanged = await User.findById(req.params.id).select('-password');
-    return res.status(200).json({
-      success: true,
-      data: unchanged
-    });
+    return res.status(200).json({ success: true, data: unchanged });
   }
 
-  const user = await User.findByIdAndUpdate(
-    req.params.id,
-    { role: req.body.role },
-    { new: true, runValidators: true, context: 'query' }
-  ).select('-password');
+  const update = { role: req.body.role };
+  if (req.body.role !== 'superadmin') {
+    update.permissions = ACCESS_LEVEL_DEFAULTS[req.body.role] || [];
+  }
+
+  const user = await User.findByIdAndUpdate(req.params.id, update, {
+    new: true,
+    runValidators: true,
+    context: 'query'
+  }).select('-password');
 
   if (!user) {
     return next(new AppError('User not found', 404));
@@ -73,10 +75,7 @@ exports.updateUserRole = asyncHandler(async (req, res, next) => {
     ipAddress: req.ip
   });
 
-  res.status(200).json({
-    success: true,
-    data: user
-  });
+  res.status(200).json({ success: true, data: user });
 });
 
 // @desc    Activate/Deactivate user

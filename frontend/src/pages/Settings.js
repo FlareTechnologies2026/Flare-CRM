@@ -783,10 +783,9 @@ const AVAILABLE_PERMISSIONS = [
 
 const ROLES = [
   { value: 'superadmin', label: 'Super Admin', description: 'Full access — can delete and manage users' },
-  { value: 'admin', label: 'Admin', description: 'System settings and management' },
-  { value: 'sales', label: 'Sales', description: 'Leads, quotes, invoices' },
-  { value: 'project_manager', label: 'Project Manager', description: 'Projects, team, milestones' },
-  { value: 'developer', label: 'Developer', description: 'Projects, time tracking' }
+  { value: 'admin', label: 'Admin', description: 'Full CRUD on every module except User Management and Settings' },
+  { value: 'fte', label: 'Full Time (FTE)', description: 'Leads, clients, projects, and expenses' },
+  { value: 'intern', label: 'Intern', description: 'Leads, clients, and projects' }
 ];
 
 const UsersPanel = () => {
@@ -799,7 +798,7 @@ const UsersPanel = () => {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: 'developer', phone: '', department: '', permissions: []
+    role: 'fte', phone: '', department: '', permissions: []
   });
 
   useEffect(() => {
@@ -820,7 +819,7 @@ const UsersPanel = () => {
   const resetForm = () => {
     setFormData({
       firstName: '', lastName: '', email: '', password: '',
-      role: 'developer', phone: '', department: '', permissions: []
+      role: 'fte', phone: '', department: '', permissions: []
     });
   };
 
@@ -861,8 +860,8 @@ const UsersPanel = () => {
     try {
       const payload = { ...formData };
       if (!payload.password) delete payload.password;
-      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
       await userAPI.update(editingUser._id, payload);
+      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
       toast.success('User updated successfully');
       setShowEditModal(false);
       setEditingUser(null);
@@ -943,13 +942,13 @@ const UsersPanel = () => {
           <input type="text" value={formData.phone} onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))} className="input" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
           <input type="text" value={formData.department} onChange={(e) => setFormData(prev => ({ ...prev, department: e.target.value }))} className="input" />
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Role *</label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level *</label>
         <div className="grid grid-cols-1 gap-2">
           {ROLES.filter(r => isSuperAdmin || r.value !== 'superadmin').map(role => (
             <label key={role.value} className={`flex items-center p-3 rounded-lg border cursor-pointer transition-colors ${
