@@ -78,6 +78,38 @@ exports.updateUserRole = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, data: user });
 });
 
+// @desc    Reset a user's permissions to their Access Level's defaults
+// @route   PUT /api/admin/users/:id/reset-permissions
+// @access  Private/Superadmin
+exports.resetUserPermissions = asyncHandler(async (req, res, next) => {
+  const existing = await User.findById(req.params.id).select('role');
+
+  if (!existing) {
+    return next(new AppError('User not found', 404));
+  }
+
+  if (existing.role === 'superadmin') {
+    return next(new AppError('Superadmin permissions cannot be reset — full access is inherent to that Access Level', 400));
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.params.id,
+    { permissions: ACCESS_LEVEL_DEFAULTS[existing.role] || [] },
+    { new: true, runValidators: true, context: 'query' }
+  ).select('-password');
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'update',
+    entity: 'user',
+    entityId: user._id,
+    description: `Reset permissions to ${existing.role} Access Level defaults`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({ success: true, data: user });
+});
+
 // @desc    Activate/Deactivate user
 // @route   PUT /api/admin/users/:id/status
 // @access  Private/Admin

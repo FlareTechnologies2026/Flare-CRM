@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
+const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
 
 // @desc    Get all users
 // @route   GET /api/users
@@ -68,7 +69,11 @@ exports.getUser = asyncHandler(async (req, res, next) => {
 // @route   POST /api/users
 // @access  Private/Admin
 exports.createUser = asyncHandler(async (req, res, next) => {
-  const user = await User.create(req.body);
+  const payload = { ...req.body };
+  if (payload.role && payload.role !== 'superadmin') {
+    payload.permissions = ACCESS_LEVEL_DEFAULTS[payload.role] || [];
+  }
+  const user = await User.create(payload);
 
   res.status(201).json({
     success: true,

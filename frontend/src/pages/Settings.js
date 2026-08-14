@@ -861,7 +861,9 @@ const UsersPanel = () => {
       const payload = { ...formData };
       if (!payload.password) delete payload.password;
       await userAPI.update(editingUser._id, payload);
-      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
+      if (payload.role !== editingUser.role) {
+        await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
+      }
       toast.success('User updated successfully');
       setShowEditModal(false);
       setEditingUser(null);
@@ -869,6 +871,19 @@ const UsersPanel = () => {
       fetchUsers();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetPermissions = async () => {
+    setSaving(true);
+    try {
+      const res = await adminAPI.resetPermissions(editingUser._id);
+      setFormData(prev => ({ ...prev, permissions: res.data.data.permissions }));
+      toast.success('Permissions reset to Access Level defaults');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to reset permissions');
     } finally {
       setSaving(false);
     }
@@ -975,7 +990,14 @@ const UsersPanel = () => {
 
       {formData.role !== 'superadmin' && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Permissions</label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Permissions</label>
+            {isEdit && (
+              <button type="button" onClick={handleResetPermissions} className="text-xs text-emerald-600 hover:text-emerald-800 font-medium">
+                Reset to Defaults
+              </button>
+            )}
+          </div>
           <div className="space-y-3 max-h-60 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-3">
             {AVAILABLE_PERMISSIONS.map(group => (
               <div key={group.group}>

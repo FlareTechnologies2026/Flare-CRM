@@ -145,7 +145,9 @@ const UserManagement = () => {
       // e.g. lastName) so the role-only update below never validates against
       // stale/incomplete data. See buildspec-12.
       await userAPI.update(editingUser._id, payload);
-      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
+      if (payload.role !== editingUser.role) {
+        await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
+      }
       toast.success('User updated successfully');
       setShowEditModal(false);
       setEditingUser(null);
@@ -168,6 +170,19 @@ const UserManagement = () => {
       fetchUsers();
     } catch (error) {
       toast.error('Failed to update permissions');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetPermissions = async () => {
+    setSaving(true);
+    try {
+      const res = await adminAPI.resetPermissions(editingUser._id);
+      setFormData(prev => ({ ...prev, permissions: res.data.data.permissions }));
+      toast.success('Permissions reset to Access Level defaults');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to reset permissions');
     } finally {
       setSaving(false);
     }
@@ -667,6 +682,7 @@ const UserManagement = () => {
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm text-slate-500">{formData.permissions.length} permissions granted</p>
                 <div className="flex gap-2">
+                  <button type="button" onClick={handleResetPermissions} className="text-xs text-emerald-600 hover:text-emerald-800 font-medium px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">Reset to Defaults</button>
                   <button onClick={selectAllPermissions} className="text-xs text-blue-600 hover:text-blue-800 font-medium px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Select All</button>
                   <button onClick={clearAllPermissions} className="text-xs text-slate-500 hover:text-slate-700 font-medium px-3 py-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg">Clear All</button>
                 </div>
