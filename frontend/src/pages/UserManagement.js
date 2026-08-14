@@ -143,8 +143,11 @@ const UserManagement = () => {
     try {
       const payload = { ...formData };
       if (!payload.password) delete payload.password;
-      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
+      // Update the full profile first (includes any newly-entered required fields,
+      // e.g. lastName) so the role-only update below never validates against
+      // stale/incomplete data. See buildspec-12.
       await userAPI.update(editingUser._id, payload);
+      await adminAPI.updateUserRole(editingUser._id, { role: payload.role });
       toast.success('User updated successfully');
       setShowEditModal(false);
       setEditingUser(null);

@@ -39,14 +39,30 @@ exports.getUsers = asyncHandler(async (req, res, next) => {
 // @route   PUT /api/admin/users/:id/role
 // @access  Private/Admin
 exports.updateUserRole = asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.params.id);
+  const existing = await User.findById(req.params.id).select('role');
+
+  if (!existing) {
+    return next(new AppError('User not found', 404));
+  }
+
+  // No-op: role unchanged. Skip the write and the audit log entry.
+  if (existing.role === req.body.role) {
+    const unchanged = await User.findById(req.params.id).select('-password');
+    return res.status(200).json({
+      success: true,
+      data: unchanged
+    });
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.params.id,
+    { role: req.body.role },
+    { new: true, runValidators: true, context: 'query' }
+  ).select('-password');
 
   if (!user) {
     return next(new AppError('User not found', 404));
   }
-
-  user.role = req.body.role;
-  await user.save();
 
   await AuditLog.log({
     user: req.user._id,
