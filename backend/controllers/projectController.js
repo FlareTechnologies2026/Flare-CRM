@@ -5,6 +5,7 @@ const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 const { notifyCardAssignment } = require('../utils/notifications');
+const { calculateDeadlineHealth, MIN_HEALTH } = require('../utils/deadlineHealth');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
 
@@ -200,7 +201,8 @@ exports.getCards = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
     count: cards.length,
-    data: cards
+    data: cards,
+    deadlineHealth: calculateDeadlineHealth(cards)
   });
 });
 
@@ -218,11 +220,17 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to modify this project', 403));
   }
 
+  const existingCards = await Card.find({ project: req.params.id });
+  if (calculateDeadlineHealth(existingCards) <= MIN_HEALTH) {
+    return next(new AppError('Project health is critically low — resolve missed deadlines before creating new cards', 400));
+  }
+
   const card = await Card.create({
     title: req.body.title,
     description: req.body.description,
     status: req.body.status || 'todo',
     assignees: req.body.assignees || [],
+    deadline: req.body.deadline || null,
     project: req.params.id,
     createdBy: req.user._id
   });
@@ -265,6 +273,7 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
   if (req.body.title !== undefined) card.title = req.body.title;
   if (req.body.description !== undefined) card.description = req.body.description;
   if (req.body.status !== undefined) card.status = req.body.status;
+  if (req.body.deadline !== undefined) card.deadline = req.body.deadline;
   if (req.body.assignees !== undefined) card.assignees = req.body.assignees;
 
   await card.save();

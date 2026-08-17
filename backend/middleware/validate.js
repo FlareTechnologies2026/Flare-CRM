@@ -221,14 +221,16 @@ const schemas = {
     title: Joi.string().required(),
     description: Joi.string().allow(''),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
-    assignees: Joi.array().items(Joi.string())
+    assignees: Joi.array().items(Joi.string()),
+    deadline: Joi.date().allow(null)
   }),
 
   updateCard: Joi.object({
     title: Joi.string(),
     description: Joi.string().allow(''),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
-    assignees: Joi.array().items(Joi.string())
+    assignees: Joi.array().items(Joi.string()),
+    deadline: Joi.date().allow(null)
   }),
 
   addTimeEntry: Joi.object({

@@ -20,6 +20,9 @@ const cardSchema = new mongoose.Schema({
     enum: ['todo', 'in_progress', 'done'],
     default: 'todo'
   },
+  deadline: {
+    type: Date
+  },
   assignees: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
