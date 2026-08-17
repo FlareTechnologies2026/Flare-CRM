@@ -276,3 +276,18 @@
 .tooltip-trigger:hover .tooltip {
   @apply visible opacity-100;
 }
+
+@layer utilities {
+  .board-scrollbar::-webkit-scrollbar {
+    height: 6px;
+  }
+  .board-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .board-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-slate-300 dark:bg-slate-600 rounded-full;
+  }
+  .board-scrollbar {
+    scrollbar-width: thin;
+  }
+}

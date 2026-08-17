@@ -1,14 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { Combobox } from '@headlessui/react';
 import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { useFloating, autoUpdate, offset, flip, size, FloatingPortal } from '@floating-ui/react';
 import { userAPI } from '../../services/api';
 
-// value: array of user objects ({ _id, firstName, lastName, email, avatar, role })
-// onChange: receives the updated array
 const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) => {
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  const { refs, floatingStyles } = useFloating({
+    placement: 'bottom-start',
+    whileElementsMounted: autoUpdate,
+    middleware: [
+      offset(4),
+      flip({ padding: 8 }),
+      size({
+        padding: 8,
+        apply({ availableHeight, elements, rects }) {
+          Object.assign(elements.floating.style, {
+            maxHeight: `${Math.min(availableHeight, 240)}px`,
+            minWidth: `${rects.reference.width}px`,
+          });
+        },
+      }),
+    ],
+  });
 
   useEffect(() => {
     let active = true;
@@ -27,7 +44,7 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) =>
     <div>
       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{label}</label>
       <Combobox value={value} onChange={onChange} multiple by="_id">
-        <div className="relative">
+        <div ref={refs.setReference}>
           {value.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-1.5">
               {value.map(u => (
@@ -49,7 +66,13 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) =>
             onChange={(e) => setQuery(e.target.value)}
             displayValue={() => query}
           />
-          <Combobox.Options className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-60 overflow-auto">
+        </div>
+        <FloatingPortal>
+          <Combobox.Options
+            ref={refs.setFloating}
+            style={floatingStyles}
+            className="z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg overflow-auto"
+          >
             {loading && <div className="px-4 py-2 text-sm text-gray-500">Searching...</div>}
             {!loading && options.length === 0 && (
               <div className="px-4 py-2 text-sm text-gray-500">No matches</div>
@@ -70,7 +93,7 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) =>
               </Combobox.Option>
             ))}
           </Combobox.Options>
-        </div>
+        </FloatingPortal>
       </Combobox>
     </div>
   );

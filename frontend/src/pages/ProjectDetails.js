@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
@@ -18,9 +18,10 @@ const ProjectDetails = () => {
   const [loading, setLoading] = useState(true);
   const [updatingField, setUpdatingField] = useState(null);
   const [cards, setCards] = useState([]);
+  const [deadlineHealth, setDeadlineHealth] = useState(100);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState(null);
-  const [cardForm, setCardForm] = useState({ title: '', description: '', status: 'todo', assignees: [] });
+  const [cardForm, setCardForm] = useState({ title: '', description: '', status: 'todo', assignees: [], deadline: '' });
   const [savingCard, setSavingCard] = useState(false);
 
   useEffect(() => {
@@ -44,6 +45,7 @@ const ProjectDetails = () => {
     try {
       const response = await cardAPI.getAll(id);
       setCards(response.data.data);
+      setDeadlineHealth(response.data.deadlineHealth);
     } catch (error) {
       toast.error('Failed to load cards');
     }
@@ -79,7 +81,7 @@ const ProjectDetails = () => {
 
   const openNewCardModal = () => {
     setEditingCard(null);
-    setCardForm({ title: '', description: '', status: 'todo', assignees: [] });
+    setCardForm({ title: '', description: '', status: 'todo', assignees: [], deadline: '' });
     setCardModalOpen(true);
   };
 
@@ -89,7 +91,8 @@ const ProjectDetails = () => {
       title: card.title,
       description: card.description || '',
       status: card.status,
-      assignees: card.assignees || []
+      assignees: card.assignees || [],
+      deadline: card.deadline ? card.deadline.slice(0, 10) : ''
     });
     setCardModalOpen(true);
   };
@@ -105,7 +108,8 @@ const ProjectDetails = () => {
         title: cardForm.title,
         description: cardForm.description,
         status: cardForm.status,
-        assignees: cardForm.assignees.map(u => u._id)
+        assignees: cardForm.assignees.map(u => u._id),
+        deadline: cardForm.deadline || null
       };
       if (editingCard) {
         await cardAPI.update(id, editingCard._id, payload);
@@ -153,6 +157,14 @@ const ProjectDetails = () => {
 
   if (!project) return null;
 
+  const getHealthColor = (health) => {
+    if (health >= 80) return { bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' };
+    if (health >= 50) return { bar: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' };
+    return { bar: 'bg-red-500', text: 'text-red-600 dark:text-red-400' };
+  };
+  const isCardOverdue = (card) =>
+    card.deadline && card.status !== 'done' && new Date(card.deadline) < new Date(new Date().toDateString());
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -185,19 +197,24 @@ const ProjectDetails = () => {
         </div>
       </div>
 
-      {/* Progress Bar */}
+      {/* Project Health */}
       <Card>
         <CardBody>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Progress</span>
-            <span className="text-sm font-medium text-primary-900 dark:text-accent-500">{project.completionPercentage}%</span>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Project Health</span>
+            <span className={`text-sm font-semibold ${getHealthColor(deadlineHealth).text}`}>{deadlineHealth}%</span>
           </div>
-          <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full">
+          <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
             <div
-              className="h-3 rounded-full bg-primary-900"
-              style={{ width: `${project.completionPercentage}%` }}
+              className={`h-3 rounded-full transition-all duration-500 ${getHealthColor(deadlineHealth).bar}`}
+              style={{ width: `${deadlineHealth}%` }}
             />
           </div>
+          {deadlineHealth <= 20 && (
+            <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+              Project health is critically low — resolve missed deadlines before creating new cards.
+            </p>
+          )}
           <div className="flex justify-between mt-2 text-xs text-gray-500">
             <span>Start: {formatDate(project.startDate, 'MMM d, yyyy')}</span>
             <span>
@@ -209,82 +226,93 @@ const ProjectDetails = () => {
         </CardBody>
       </Card>
 
+      {/* Cards board — full width */}
+      <Card>
+        <CardHeader action={
+          <button onClick={openNewCardModal} className="btn btn-primary flex items-center gap-1 text-sm">
+            <PlusIcon className="h-4 w-4" /> Add Card
+          </button>
+        }>
+          <h3 className="text-lg font-semibold">Cards</h3>
+        </CardHeader>
+        <CardBody className="space-y-6">
+          {['todo', 'in_progress', 'done'].map(status => (
+            <div key={status}>
+              <div className="flex items-center gap-2 mb-3">
+                <StatusBadge status={status} />
+                <span className="text-xs text-gray-400">
+                  {cards.filter(c => c.status === status).length}
+                </span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar">
+                {cards.filter(c => c.status === status).length === 0 ? (
+                  <p className="text-sm text-gray-400 py-8">No cards</p>
+                ) : (
+                  cards.filter(c => c.status === status).map(card => (
+                    <div
+                      key={card._id}
+                      className="w-72 flex-shrink-0 snap-start p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
+                          <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
+                          {card.description && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
+                          )}
+                        </button>
+                        <button onClick={() => handleDeleteCard(card)} className="text-gray-400 hover:text-red-500 flex-shrink-0">
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {card.deadline && (
+                        <span className={`inline-flex items-center gap-1 mt-2 px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                          isCardOverdue(card)
+                            ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                            : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+                        }`}>
+                          <CalendarIcon className="h-3 w-3" />
+                          Due {new Date(card.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                      )}
+
+                      {card.assignees?.length > 0 && (
+                        <div className="flex -space-x-1.5 mt-3">
+                          {card.assignees.map(u => (
+                            <div
+                              key={u._id}
+                              title={`${u.firstName} ${u.lastName}`}
+                              className="h-6 w-6 rounded-full bg-primary-100 dark:bg-primary-800 flex items-center justify-center ring-2 ring-white dark:ring-gray-800"
+                            >
+                              <span className="text-[10px] font-medium text-primary-900 dark:text-white">
+                                {u.firstName?.[0]}{u.lastName?.[0]}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <select
+                        value={card.status}
+                        onChange={(e) => handleCardStatusChange(card, e.target.value)}
+                        className="input w-full text-xs py-1.5 mt-3"
+                        aria-label="Card status"
+                      >
+                        <option value="todo">To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="done">Done</option>
+                      </select>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ))}
+        </CardBody>
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          {/* Cards */}
-          <Card>
-            <CardHeader action={
-              <button onClick={openNewCardModal} className="btn-primary flex items-center gap-1 text-sm">
-                <PlusIcon className="h-4 w-4" /> Add Card
-              </button>
-            }>
-              <h3 className="text-lg font-semibold">Cards</h3>
-            </CardHeader>
-            <CardBody>
-              {cards.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {['todo', 'in_progress', 'done'].map(status => (
-                    <div key={status}>
-                      <div className="flex items-center justify-between mb-2">
-                        <StatusBadge status={status} />
-                        <span className="text-xs text-gray-400">
-                          {cards.filter(c => c.status === status).length}
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        {cards.filter(c => c.status === status).map(card => (
-                          <div
-                            key={card._id}
-                            className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
-                                <p className="font-medium text-gray-900 dark:text-white">{card.title}</p>
-                                {card.description && (
-                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{card.description}</p>
-                                )}
-                              </button>
-                              <button onClick={() => handleDeleteCard(card)} className="text-gray-400 hover:text-red-500">
-                                <TrashIcon className="h-4 w-4" />
-                              </button>
-                            </div>
-                            {card.assignees?.length > 0 && (
-                              <div className="flex -space-x-1.5 mt-2">
-                                {card.assignees.map(u => (
-                                  <div
-                                    key={u._id}
-                                    title={`${u.firstName} ${u.lastName}`}
-                                    className="h-6 w-6 rounded-full bg-primary-100 dark:bg-primary-800 flex items-center justify-center ring-2 ring-white dark:ring-gray-800"
-                                  >
-                                    <span className="text-[10px] font-medium text-primary-900 dark:text-white">
-                                      {u.firstName?.[0]}{u.lastName?.[0]}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                            <select
-                              value={card.status}
-                              onChange={(e) => handleCardStatusChange(card, e.target.value)}
-                              className="input w-full text-xs py-1 mt-2"
-                              aria-label="Card status"
-                            >
-                              <option value="todo">To Do</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="done">Done</option>
-                            </select>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 text-center py-4">No cards yet</p>
-              )}
-            </CardBody>
-          </Card>
-
           {/* Team */}
           <Card>
             <CardHeader>
@@ -419,13 +447,22 @@ const ProjectDetails = () => {
               <option value="done">Done</option>
             </select>
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline</label>
+            <input
+              type="date"
+              className="input"
+              value={cardForm.deadline}
+              onChange={(e) => setCardForm({ ...cardForm, deadline: e.target.value })}
+            />
+          </div>
           <EmployeePicker
             value={cardForm.assignees}
             onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
           />
           <div className="flex justify-end gap-2 pt-2">
-            <button onClick={() => setCardModalOpen(false)} className="btn-secondary">Cancel</button>
-            <button onClick={handleSaveCard} disabled={savingCard} className="btn-primary">
+            <button onClick={() => setCardModalOpen(false)} className="btn btn-secondary">Cancel</button>
+            <button onClick={handleSaveCard} disabled={savingCard} className="btn btn-primary">
               {savingCard ? 'Saving...' : 'Save'}
             </button>
           </div>
