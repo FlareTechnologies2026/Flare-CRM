@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { Tab } from '@headlessui/react';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
+import { getHealthConfig } from '../components/common/HealthIndicator';
 import Modal from '../components/common/Modal';
 import EmployeePicker from '../components/common/EmployeePicker';
 import { projectAPI, cardAPI } from '../services/api';
@@ -19,10 +21,13 @@ const ProjectDetails = () => {
   const [updatingField, setUpdatingField] = useState(null);
   const [cards, setCards] = useState([]);
   const [deadlineHealth, setDeadlineHealth] = useState(100);
+  const [healthStatus, setHealthStatus] = useState('perfect');
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState(null);
   const [cardForm, setCardForm] = useState({ title: '', description: '', status: 'todo', assignees: [], deadline: '' });
   const [savingCard, setSavingCard] = useState(false);
+  const [deadlinePromptCard, setDeadlinePromptCard] = useState(null);
+  const [deadlinePromptValue, setDeadlinePromptValue] = useState('');
 
   useEffect(() => {
     fetchProject();
@@ -46,6 +51,7 @@ const ProjectDetails = () => {
       const response = await cardAPI.getAll(id);
       setCards(response.data.data);
       setDeadlineHealth(response.data.deadlineHealth);
+      setHealthStatus(response.data.healthStatus);
     } catch (error) {
       toast.error('Failed to load cards');
     }
@@ -102,6 +108,10 @@ const ProjectDetails = () => {
       toast.error('Title is required');
       return;
     }
+    if (cardForm.status === 'in_progress' && !cardForm.deadline) {
+      toast.error('A deadline is required for an In Progress card');
+      return;
+    }
     setSavingCard(true);
     try {
       const payload = {
@@ -128,11 +138,30 @@ const ProjectDetails = () => {
   };
 
   const handleCardStatusChange = async (card, newStatus) => {
+    if (newStatus === 'in_progress' && card.status === 'todo' && !card.deadline) {
+      setDeadlinePromptCard(card);
+      setDeadlinePromptValue('');
+      return;
+    }
     try {
       await cardAPI.update(id, card._id, { status: newStatus });
       await fetchCards();
     } catch (error) {
-      toast.error('Failed to update card status');
+      toast.error(error.response?.data?.message || 'Failed to update card status');
+    }
+  };
+
+  const handleConfirmDeadlinePrompt = async () => {
+    if (!deadlinePromptValue) {
+      toast.error('Please select a deadline');
+      return;
+    }
+    try {
+      await cardAPI.update(id, deadlinePromptCard._id, { status: 'in_progress', deadline: deadlinePromptValue });
+      setDeadlinePromptCard(null);
+      await fetchCards();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update card status');
     }
   };
 
@@ -157,11 +186,6 @@ const ProjectDetails = () => {
 
   if (!project) return null;
 
-  const getHealthColor = (health) => {
-    if (health >= 80) return { bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' };
-    if (health >= 50) return { bar: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' };
-    return { bar: 'bg-red-500', text: 'text-red-600 dark:text-red-400' };
-  };
   const isCardOverdue = (card) =>
     card.deadline && card.status !== 'done' && new Date(card.deadline) < new Date(new Date().toDateString());
 
@@ -190,7 +214,8 @@ const ProjectDetails = () => {
                 <option value="completed">Completed</option>
                 <option value="cancelled">Cancelled</option>
               </select>
-              <StatusBadge status={project.health} />
+              <StatusBadge status={healthStatus} />
+              <span className="text-lg" aria-hidden="true">{getHealthConfig(healthStatus).emoji}</span>
             </div>
             <p className="text-gray-500 dark:text-gray-400">{project.code} • {project.client?.companyName}</p>
           </div>
@@ -200,13 +225,15 @@ const ProjectDetails = () => {
       {/* Project Health */}
       <Card>
         <CardBody>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Project Health</span>
-            <span className={`text-sm font-semibold ${getHealthColor(deadlineHealth).text}`}>{deadlineHealth}%</span>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Project health: <span className={getHealthConfig(healthStatus).text}>{getHealthConfig(healthStatus).label}</span> {getHealthConfig(healthStatus).emoji}
+            </span>
+            <span className={`text-3xl font-bold ${getHealthConfig(healthStatus).text}`}>{deadlineHealth}%</span>
           </div>
-          <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+          <div className="w-full h-5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
             <div
-              className={`h-3 rounded-full transition-all duration-500 ${getHealthColor(deadlineHealth).bar}`}
+              className={`h-5 rounded-full transition-all duration-500 ${getHealthConfig(healthStatus).bar}`}
               style={{ width: `${deadlineHealth}%` }}
             />
           </div>
@@ -235,31 +262,55 @@ const ProjectDetails = () => {
         }>
           <h3 className="text-lg font-semibold">Cards</h3>
         </CardHeader>
-        <CardBody className="space-y-6">
-          {['todo', 'in_progress', 'done'].map(status => (
-            <div key={status}>
-              <div className="flex items-center gap-2 mb-3">
-                <StatusBadge status={status} />
-                <span className="text-xs text-gray-400">
-                  {cards.filter(c => c.status === status).length}
-                </span>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar">
-                {cards.filter(c => c.status === status).length === 0 ? (
-                  <p className="text-sm text-gray-400 py-8">No cards</p>
-                ) : (
-                  cards.filter(c => c.status === status).map(card => (
+        <CardBody>
+          <Tab.Group>
+            <Tab.List className="flex gap-2 border-b border-gray-200 dark:border-gray-700 mb-4">
+              {['todo', 'in_progress', 'done'].map(status => (
+                <Tab
+                  key={status}
+                  className={({ selected }) =>
+                    `px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                      selected
+                        ? 'border-primary-900 text-primary-900 dark:border-accent-500 dark:text-accent-500'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                    }`
+                  }
+                >
+                  <span className="flex items-center gap-2">
+                    <StatusBadge status={status} />
+                    <span className="text-xs text-gray-400">{cards.filter(c => c.status === status).length}</span>
+                  </span>
+                </Tab>
+              ))}
+            </Tab.List>
+            <Tab.Panels>
+              {['todo', 'in_progress', 'done'].map(status => (
+                <Tab.Panel key={status}>
+                  <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar">
+                    {cards.filter(c => c.status === status).length === 0 ? (
+                      <p className="text-sm text-gray-400 py-8">No cards</p>
+                    ) : (
+                      cards.filter(c => c.status === status).map(card => (
                     <div
                       key={card._id}
                       className="w-72 flex-shrink-0 snap-start p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
-                          <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
-                          {card.description && (
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
-                          )}
-                        </button>
+                        {card.status === 'done' ? (
+                          <div className="flex-1">
+                            <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
+                            {card.description && (
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
+                            <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
+                            {card.description && (
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
+                            )}
+                          </button>
+                        )}
                         <button onClick={() => handleDeleteCard(card)} className="text-gray-400 hover:text-red-500 flex-shrink-0">
                           <TrashIcon className="h-4 w-4" />
                         </button>
@@ -295,7 +346,8 @@ const ProjectDetails = () => {
                       <select
                         value={card.status}
                         onChange={(e) => handleCardStatusChange(card, e.target.value)}
-                        className="input w-full text-xs py-1.5 mt-3"
+                        disabled={card.status === 'done'}
+                        className="input w-full text-xs py-1.5 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
                         aria-label="Card status"
                       >
                         <option value="todo">To Do</option>
@@ -303,11 +355,13 @@ const ProjectDetails = () => {
                         <option value="done">Done</option>
                       </select>
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ))}
+                      ))
+                    )}
+                  </div>
+                </Tab.Panel>
+              ))}
+            </Tab.Panels>
+          </Tab.Group>
         </CardBody>
       </Card>
 
@@ -447,15 +501,17 @@ const ProjectDetails = () => {
               <option value="done">Done</option>
             </select>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline</label>
-            <input
-              type="date"
-              className="input"
-              value={cardForm.deadline}
-              onChange={(e) => setCardForm({ ...cardForm, deadline: e.target.value })}
-            />
-          </div>
+          {cardForm.status === 'in_progress' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline *</label>
+              <input
+                type="date"
+                className="input"
+                value={cardForm.deadline}
+                onChange={(e) => setCardForm({ ...cardForm, deadline: e.target.value })}
+              />
+            </div>
+          )}
           <EmployeePicker
             value={cardForm.assignees}
             onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
@@ -465,6 +521,28 @@ const ProjectDetails = () => {
             <button onClick={handleSaveCard} disabled={savingCard} className="btn btn-primary">
               {savingCard ? 'Saving...' : 'Save'}
             </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal
+        isOpen={!!deadlinePromptCard}
+        onClose={() => setDeadlinePromptCard(null)}
+        title="Set a deadline"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Moving "{deadlinePromptCard?.title}" to In Progress needs a deadline.
+          </p>
+          <input
+            type="date"
+            className="input w-full"
+            value={deadlinePromptValue}
+            onChange={(e) => setDeadlinePromptValue(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setDeadlinePromptCard(null)} className="btn btn-secondary">Cancel</button>
+            <button onClick={handleConfirmDeadlinePrompt} className="btn btn-primary">Confirm</button>
           </div>
         </div>
       </Modal>

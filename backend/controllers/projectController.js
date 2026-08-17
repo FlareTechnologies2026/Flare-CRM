@@ -215,11 +215,13 @@ exports.getCards = asyncHandler(async (req, res, next) => {
     .populate('createdBy', 'firstName lastName')
     .sort({ createdAt: 1 });
 
+  const deadlineHealth = calculateDeadlineHealth(cards);
   res.status(200).json({
     success: true,
     count: cards.length,
     data: cards,
-    deadlineHealth: calculateDeadlineHealth(cards)
+    deadlineHealth,
+    healthStatus: getHealthStatus(deadlineHealth)
   });
 });
 

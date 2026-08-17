@@ -4,6 +4,7 @@ import { PlusIcon, MagnifyingGlassIcon, TrashIcon } from '@heroicons/react/24/ou
 import { Card, CardBody } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import { StatusBadge } from '../components/common/Badge';
+import { HealthCell } from '../components/common/HealthIndicator';
 import { projectAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -90,7 +91,6 @@ const Projects = () => {
               <TableHeader>Client</TableHeader>
               <TableHeader>Status</TableHeader>
               <TableHeader>Health</TableHeader>
-              <TableHeader>Progress</TableHeader>
               <TableHeader>Start Date</TableHeader>
               {isSuperAdmin && <TableHeader>Actions</TableHeader>}
             </TableRow>
@@ -98,13 +98,13 @@ const Projects = () => {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={isSuperAdmin ? 7 : 6} className="text-center py-8">
+                <TableCell colSpan={isSuperAdmin ? 6 : 5} className="text-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900 mx-auto"></div>
                 </TableCell>
               </TableRow>
             ) : projects.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={isSuperAdmin ? 7 : 6} className="text-center py-8 text-gray-500">No projects found</TableCell>
+                <TableCell colSpan={isSuperAdmin ? 6 : 5} className="text-center py-8 text-gray-500">No projects found</TableCell>
               </TableRow>
             ) : (
               projects.map((project) => (
@@ -117,17 +117,8 @@ const Projects = () => {
                   </TableCell>
                   <TableCell>{project.client?.companyName}</TableCell>
                   <TableCell><StatusBadge status={project.status} /></TableCell>
-                  <TableCell><StatusBadge status={project.health} /></TableCell>
                   <TableCell>
-                    <div className="flex items-center">
-                      <div className="w-16 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mr-2">
-                        <div
-                          className="h-2 rounded-full bg-primary-900"
-                          style={{ width: `${project.completionPercentage || 0}%` }}
-                        />
-                      </div>
-                      <span className="text-sm">{project.completionPercentage || 0}%</span>
-                    </div>
+                    <HealthCell percentage={project.deadlineHealth} status={project.healthStatus} />
                   </TableCell>
                   <TableCell>
                     {formatDate(project.startDate, 'MMM d, yyyy')}

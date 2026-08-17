@@ -69,6 +69,9 @@ export const StatusBadge = ({ status }) => {
     churned: { label: 'Churned', variant: 'danger' },
 
     // Health statuses
+    perfect: { label: 'Perfect', variant: 'success' },
+    good: { label: 'Good', variant: 'success' },
+    average: { label: 'Average', variant: 'warning' },
     on_track: { label: 'On Track', variant: 'success' },
     at_risk: { label: 'At Risk', variant: 'warning' },
     delayed: { label: 'Delayed', variant: 'danger' },
