@@ -86,10 +86,10 @@ const schemas = {
     phone: Joi.string().allow(''),
     jobTitle: Joi.string().allow(''),
     company: Joi.string().required(),
-    companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+'),
+    companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+').empty(''),
     industry: Joi.string().allow(''),
     website: Joi.string().allow(''),
-    source: Joi.string().valid('website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other'),
+    source: Joi.string().valid('website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other').empty(''),
     sourceDetails: Joi.string().allow(''),
     servicesInterested: Joi.array().items(Joi.string()),
     estimatedBudget: Joi.object({
@@ -97,11 +97,37 @@ const schemas = {
       max: Joi.number().min(0),
       currency: Joi.string()
     }),
-    expectedTimeline: Joi.string().valid('immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure'),
+    expectedTimeline: Joi.string().valid('immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure').empty(''),
     requirements: Joi.string().allow(''),
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string()),
-    priority: Joi.string().valid('low', 'medium', 'high', 'urgent'),
+    priority: Joi.string().valid('low', 'medium', 'high', 'urgent').empty(''),
+    assignedTo: Joi.string().allow(null, '')
+  }),
+
+  updateLead: Joi.object({
+    firstName: Joi.string(),
+    lastName: Joi.string(),
+    email: Joi.string().email(),
+    phone: Joi.string().allow(''),
+    jobTitle: Joi.string().allow(''),
+    company: Joi.string(),
+    companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+').empty(''),
+    industry: Joi.string().allow(''),
+    website: Joi.string().allow(''),
+    source: Joi.string().valid('website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other').empty(''),
+    sourceDetails: Joi.string().allow(''),
+    servicesInterested: Joi.array().items(Joi.string()),
+    estimatedBudget: Joi.object({
+      min: Joi.number().min(0),
+      max: Joi.number().min(0),
+      currency: Joi.string()
+    }),
+    expectedTimeline: Joi.string().valid('immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure').empty(''),
+    requirements: Joi.string().allow(''),
+    notes: Joi.string().allow(''),
+    tags: Joi.array().items(Joi.string()),
+    priority: Joi.string().valid('low', 'medium', 'high', 'urgent').empty(''),
     assignedTo: Joi.string().allow(null, '')
   }),
 
