@@ -27,13 +27,11 @@ const expenseSchema = new mongoose.Schema({
     ref: 'User',
     required: [true, 'Please specify who paid']
   },
-  splitBetween: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
-  }],
-  splitAmount: {
-    type: Number,
-    default: 0
+  receipt: {
+    data: { type: String },
+    contentType: { type: String },
+    filename: { type: String },
+    size: { type: Number }
   },
   date: {
     type: Date,
@@ -49,22 +47,6 @@ const expenseSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true
-});
-
-// Calculate split amount before saving
-expenseSchema.pre('save', function(next) {
-  if (this.splitBetween && this.splitBetween.length > 0) {
-    this.splitAmount = this.amount / this.splitBetween.length;
-  }
-  next();
-});
-
-// Ensure splitBetween has at least one person
-expenseSchema.pre('validate', function(next) {
-  if (!this.splitBetween || this.splitBetween.length === 0) {
-    this.invalidate('splitBetween', 'At least one person must be selected for splitting');
-  }
-  next();
 });
 
 module.exports = mongoose.model('Expense', expenseSchema);

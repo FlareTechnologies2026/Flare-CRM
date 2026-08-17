@@ -1,9 +1,8 @@
 const Expense = require('../models/Expense');
-const User = require('../models/User');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 
-const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy', 'splitBetween'];
+const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
 // @desc    Get all expenses
 // @route   GET /api/expenses
@@ -43,7 +42,6 @@ const getExpenses = asyncHandler(async (req, res) => {
   const total = await Expense.countDocuments(query);
   const expenses = await Expense.find(query)
     .populate('paidBy', 'firstName lastName email')
-    .populate('splitBetween', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName')
     .sort({ date: -1 })
     .skip(skip)
@@ -71,7 +69,6 @@ const createExpense = asyncHandler(async (req, res) => {
 
   const populated = await Expense.findById(expense._id)
     .populate('paidBy', 'firstName lastName email')
-    .populate('splitBetween', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
   res.status(201).json({
@@ -87,7 +84,6 @@ const createExpense = asyncHandler(async (req, res) => {
 const getExpense = asyncHandler(async (req, res) => {
   const expense = await Expense.findById(req.params.id)
     .populate('paidBy', 'firstName lastName email')
-    .populate('splitBetween', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
   if (!expense || !expense.isActive) {
@@ -118,11 +114,9 @@ const updateExpense = asyncHandler(async (req, res) => {
     throw new AppError('Not authorized to update this expense', 403);
   }
 
-  // Recalculate splitAmount if amount or splitBetween changed
-  if (req.body.amount || req.body.splitBetween) {
-    const amount = req.body.amount || expense.amount;
-    const splitBetween = req.body.splitBetween || expense.splitBetween;
-    req.body.splitAmount = amount / splitBetween.length;
+  // Receipt is mandatory — block saving if this expense still has none and no new one was uploaded
+  if (!expense.receipt?.data && !req.body.receipt) {
+    throw new AppError('This expense is missing a receipt — please attach one', 400);
   }
 
   expense = await Expense.findByIdAndUpdate(req.params.id, req.body, {
@@ -130,7 +124,6 @@ const updateExpense = asyncHandler(async (req, res) => {
     runValidators: true
   })
     .populate('paidBy', 'firstName lastName email')
-    .populate('splitBetween', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
   res.status(200).json({
@@ -167,80 +160,10 @@ const deleteExpense = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Get settlement summary - calculates payables/receivables between all users
-// @route   GET /api/expenses/settlement
-// @access  Private
-const getSettlement = asyncHandler(async (req, res) => {
-  // Non-admins only see expenses they're part of
-  const expenseFilter = {
-    isActive: true,
-    ...buildScopeFilter(req.user, EXPENSE_OWNERSHIP_FIELDS)
-  };
-  const expenses = await Expense.find(expenseFilter)
-    .populate('paidBy', 'firstName lastName email')
-    .populate('splitBetween', 'firstName lastName email');
-
-  // Build a map of each user's net balance
-  // Positive balance = others owe this person (receivable)
-  // Negative balance = this person owes others (payable)
-  const balances = {};
-
-  for (const expense of expenses) {
-    const payerId = expense.paidBy._id.toString();
-    const perPersonShare = expense.amount / expense.splitBetween.length;
-
-    // Initialize payer if not exists
-    if (!balances[payerId]) {
-      balances[payerId] = {
-        user: expense.paidBy,
-        totalPaid: 0,
-        totalOwed: 0,
-        netBalance: 0
-      };
-    }
-
-    // The payer paid the full amount
-    balances[payerId].totalPaid += expense.amount;
-
-    // Each person in splitBetween owes their share
-    for (const person of expense.splitBetween) {
-      const personId = person._id.toString();
-
-      if (!balances[personId]) {
-        balances[personId] = {
-          user: person,
-          totalPaid: 0,
-          totalOwed: 0,
-          netBalance: 0
-        };
-      }
-
-      balances[personId].totalOwed += perPersonShare;
-    }
-  }
-
-  // Calculate net balance for each person
-  const settlement = Object.values(balances).map(entry => ({
-    user: entry.user,
-    totalPaid: Math.round(entry.totalPaid * 100) / 100,
-    totalOwed: Math.round(entry.totalOwed * 100) / 100,
-    netBalance: Math.round((entry.totalPaid - entry.totalOwed) * 100) / 100
-  }));
-
-  // Sort by net balance descending (receivables first)
-  settlement.sort((a, b) => b.netBalance - a.netBalance);
-
-  res.status(200).json({
-    success: true,
-    data: settlement
-  });
-});
-
 module.exports = {
   getExpenses,
   getExpense,
   createExpense,
   updateExpense,
-  deleteExpense,
-  getSettlement
+  deleteExpense
 };

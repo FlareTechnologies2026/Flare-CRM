@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlusIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, ArrowLeftIcon, BanknotesIcon } from '@heroicons/react/24/outline';
-import { Card, CardBody, CardHeader } from '../components/common/Card';
+import { PlusIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowLeftIcon, BanknotesIcon } from '@heroicons/react/24/outline';
+import { Card, CardBody } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import Modal from '../components/common/Modal';
 import { expenseAPI, userAPI } from '../services/api';
@@ -25,7 +25,6 @@ const Expenses = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [expenses, setExpenses] = useState([]);
-  const [settlement, setSettlement] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
@@ -34,6 +33,8 @@ const Expenses = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [receiptFile, setReceiptFile] = useState(null);
+  const MAX_RECEIPT_BYTES = 250 * 1024;
 
   const emptyForm = {
     description: '',
@@ -41,7 +42,6 @@ const Expenses = () => {
     category: 'Miscellaneous',
     remarks: '',
     paidBy: '',
-    splitBetween: [],
     date: format(new Date(), 'yyyy-MM-dd'),
   };
   const [formData, setFormData] = useState(emptyForm);
@@ -52,7 +52,6 @@ const Expenses = () => {
 
   useEffect(() => {
     fetchExpenses();
-    fetchSettlement();
   }, [pagination.page, categoryFilter]);
 
   const fetchUsers = async () => {
@@ -78,15 +77,6 @@ const Expenses = () => {
     }
   };
 
-  const fetchSettlement = async () => {
-    try {
-      const response = await expenseAPI.getSettlement();
-      setSettlement(response.data.data);
-    } catch (error) {
-      console.error('Error fetching settlement:', error);
-    }
-  };
-
   const handleOpenModal = (expense = null) => {
     if (expense) {
       setEditingExpense(expense);
@@ -96,13 +86,13 @@ const Expenses = () => {
         category: expense.category,
         remarks: expense.remarks || '',
         paidBy: expense.paidBy._id,
-        splitBetween: expense.splitBetween.map(u => u._id),
         date: formatDate(expense.date, 'yyyy-MM-dd'),
       });
     } else {
       setEditingExpense(null);
       setFormData(emptyForm);
     }
+    setReceiptFile(null);
     setShowModal(true);
   };
 
@@ -110,53 +100,53 @@ const Expenses = () => {
     setShowModal(false);
     setEditingExpense(null);
     setFormData(emptyForm);
+    setReceiptFile(null);
   };
 
-  const handleToggleSplitUser = (userId) => {
-    setFormData(prev => ({
-      ...prev,
-      splitBetween: prev.splitBetween.includes(userId)
-        ? prev.splitBetween.filter(id => id !== userId)
-        : [...prev.splitBetween, userId]
-    }));
-  };
-
-  const handleSelectAllUsers = () => {
-    if (formData.splitBetween.length === users.length) {
-      setFormData(prev => ({ ...prev, splitBetween: [] }));
-    } else {
-      setFormData(prev => ({ ...prev, splitBetween: users.map(u => u._id) }));
+  const handleReceiptChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) { setReceiptFile(null); return; }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      toast.error('Receipt image must be under 250KB — try a smaller photo or a screenshot.');
+      e.target.value = '';
+      setReceiptFile(null);
+      return;
     }
+    setReceiptFile(file);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!formData.description || !formData.amount || !formData.paidBy || formData.splitBetween.length === 0) {
-      toast.error('Please fill in all required fields and select at least one person to split with');
+    if (!formData.description || !formData.amount || !formData.paidBy) {
+      toast.error('Please fill in all required fields');
       return;
     }
-
+    if (!receiptFile && !editingExpense?.receipt?.data) {
+      toast.error('Please attach a receipt image');
+      return;
+    }
     try {
       setSubmitting(true);
-      const payload = {
-        ...formData,
-        amount: parseFloat(formData.amount),
-      };
-
+      const fd = new FormData();
+      fd.append('description', formData.description);
+      fd.append('amount', parseFloat(formData.amount));
+      fd.append('category', formData.category);
+      fd.append('remarks', formData.remarks || '');
+      fd.append('paidBy', formData.paidBy);
+      fd.append('date', formData.date);
+      if (receiptFile) fd.append('receipt', receiptFile);
       if (editingExpense) {
-        await expenseAPI.update(editingExpense._id, payload);
+        await expenseAPI.update(editingExpense._id, fd);
         toast.success('Expense updated successfully');
       } else {
-        await expenseAPI.create(payload);
+        await expenseAPI.create(fd);
         toast.success('Expense added successfully');
       }
-
       handleCloseModal();
       fetchExpenses();
-      fetchSettlement();
     } catch (error) {
       console.error('Error saving expense:', error);
+      toast.error(error.response?.data?.message || 'Failed to save expense');
     } finally {
       setSubmitting(false);
     }
@@ -169,7 +159,6 @@ const Expenses = () => {
       await expenseAPI.delete(id);
       toast.success('Expense deleted');
       fetchExpenses();
-      fetchSettlement();
     } catch (error) {
       console.error('Error deleting expense:', error);
     }
@@ -232,65 +221,6 @@ const Expenses = () => {
         </button>
       </div>
 
-      {/* Settlement Summary */}
-      {settlement.length > 0 && (
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Settlement Summary</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {settlement.map((entry) => (
-              <Card key={entry.user._id}>
-                <CardBody>
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
-                      {entry.user.firstName?.[0]}{entry.user.lastName?.[0]}
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900 dark:text-white">{getUserName(entry.user)}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{entry.user.email}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">Total Paid</span>
-                      <span className="font-medium text-gray-900 dark:text-white">{formatAmount(entry.totalPaid)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">Total Share</span>
-                      <span className="font-medium text-gray-900 dark:text-white">{formatAmount(entry.totalOwed)}</span>
-                    </div>
-                    <hr className="border-gray-200 dark:border-gray-700" />
-                    <div className="flex justify-between items-center pt-1">
-                      <span className="text-gray-500 dark:text-gray-400">Net Balance</span>
-                      <div className="flex items-center gap-1">
-                        {entry.netBalance > 0 ? (
-                          <ArrowUpIcon className="h-4 w-4 text-green-500" />
-                        ) : entry.netBalance < 0 ? (
-                          <ArrowDownIcon className="h-4 w-4 text-red-500" />
-                        ) : null}
-                        <span className={`font-bold text-lg ${
-                          entry.netBalance > 0 ? 'text-green-600 dark:text-green-400' :
-                          entry.netBalance < 0 ? 'text-red-600 dark:text-red-400' :
-                          'text-gray-600 dark:text-gray-400'
-                        }`}>
-                          {formatAmount(Math.abs(entry.netBalance))}
-                        </span>
-                      </div>
-                    </div>
-                    <p className={`text-xs text-right ${
-                      entry.netBalance > 0 ? 'text-green-600 dark:text-green-400' :
-                      entry.netBalance < 0 ? 'text-red-600 dark:text-red-400' :
-                      'text-gray-500 dark:text-gray-400'
-                    }`}>
-                      {entry.netBalance > 0 ? 'Receivable' : entry.netBalance < 0 ? 'Payable' : 'Settled'}
-                    </p>
-                  </div>
-                </CardBody>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Filters */}
       <Card>
         <CardBody>
@@ -330,7 +260,7 @@ const Expenses = () => {
               <TableHeader>Category</TableHeader>
               <TableHeader>Amount</TableHeader>
               <TableHeader>Paid By</TableHeader>
-              <TableHeader>Split Between</TableHeader>
+              <TableHeader>Receipt</TableHeader>
               <TableHeader>Remarks</TableHeader>
               <TableHeader>Actions</TableHeader>
             </TableRow>
@@ -367,13 +297,17 @@ const Expenses = () => {
                     <span className="text-sm">{getUserName(expense.paidBy)}</span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {expense.splitBetween.map((user) => (
-                        <span key={user._id} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
-                          {user.firstName}
-                        </span>
-                      ))}
-                    </div>
+                    {expense.receipt?.data ? (
+                      <a
+                        href={`data:${expense.receipt.contentType};base64,${expense.receipt.data}`}
+                        download={expense.receipt.filename || 'receipt'}
+                        className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400"
+                      >
+                        View
+                      </a>
+                    ) : (
+                      <span className="text-sm text-gray-400">—</span>
+                    )}
                   </TableCell>
                   <TableCell className="max-w-[150px] truncate text-gray-500 dark:text-gray-400 text-sm">
                     {expense.remarks || '-'}
@@ -504,41 +438,23 @@ const Expenses = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Split Between <span className="text-red-500">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handleSelectAllUsers}
-                  className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                >
-                  {formData.splitBetween.length === users.length ? 'Deselect All' : 'Select All'}
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {users.map(user => (
-                  <label
-                    key={user._id}
-                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
-                      formData.splitBetween.includes(user._id)
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-500'
-                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={formData.splitBetween.includes(user._id)}
-                      onChange={() => handleToggleSplitUser(user._id)}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-gray-700 dark:text-gray-300">{getUserName(user)}</span>
-                  </label>
-                ))}
-              </div>
-              {formData.splitBetween.length > 0 && formData.amount && (
-                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                  Each person's share: <span className="font-medium text-gray-900 dark:text-white">{formatAmount(parseFloat(formData.amount) / formData.splitBetween.length)}</span>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Receipt / Proof of expense <span className="text-red-500">*</span>
+              </label>
+              {editingExpense?.receipt?.filename && !receiptFile && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                  Current file: {editingExpense.receipt.filename} — choose a new file below to replace it.
+                </p>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleReceiptChange}
+                className="input"
+              />
+              {receiptFile && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {receiptFile.name} ({(receiptFile.size / 1024).toFixed(0)} KB)
                 </p>
               )}
             </div>

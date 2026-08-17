@@ -317,6 +317,10 @@ const ProjectDetails = () => {
         </div>
 
         <div className="space-y-6">
+          {/* Disconnected: project budget UI removed per buildspec-18. Backend
+          (Project.budget, updateActualBudget, budgetItemSchema) is untouched —
+          re-enable by uncommenting this block if budget tracking returns. */}
+          {/*
           <Card>
             <CardHeader>
               <h3 className="text-lg font-semibold">Budget</h3>
@@ -341,6 +345,7 @@ const ProjectDetails = () => {
               )}
             </CardBody>
           </Card>
+          */}
 
           <Card>
             <CardHeader>

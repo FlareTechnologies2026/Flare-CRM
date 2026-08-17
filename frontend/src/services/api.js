@@ -21,6 +21,9 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {
@@ -142,10 +145,9 @@ export const invoiceAPI = {
 
 export const expenseAPI = {
   getAll: (params) => api.get('/expenses', { params }),
-  create: (data) => api.post('/expenses', data),
-  update: (id, data) => api.put(`/expenses/${id}`, data),
-  delete: (id) => api.delete(`/expenses/${id}`),
-  getSettlement: () => api.get('/expenses/settlement')
+  create: (formData) => api.post('/expenses', formData),
+  update: (id, formData) => api.put(`/expenses/${id}`, formData),
+  delete: (id) => api.delete(`/expenses/${id}`)
 };
 
 export const serviceAPI = {

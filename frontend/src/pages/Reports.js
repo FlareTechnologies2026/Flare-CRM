@@ -238,7 +238,10 @@ const Reports = () => {
         </Card>
       </div>
 
-      {/* Project Profitability */}
+      {/* Disconnected: Project Profitability chart removed from Reports per
+      buildspec-18. Backend endpoint and the fetch above are untouched —
+      re-enable by uncommenting this block if it's wanted again. */}
+      {/*
       <Card>
         <CardHeader className="flex justify-between items-center">
           <h3 className="text-lg font-semibold">Project Profitability</h3>
@@ -261,6 +264,7 @@ const Reports = () => {
           />
         </CardBody>
       </Card>
+      */}
 
       {/* Team Performance */}
       <Card>

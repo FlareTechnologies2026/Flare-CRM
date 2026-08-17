@@ -334,7 +334,12 @@ const schemas = {
     category: Joi.string().valid('Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous').required(),
     remarks: Joi.string().allow('').max(500),
     paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-    splitBetween: Joi.array().items(Joi.string().pattern(/^[0-9a-fA-F]{24}$/)).min(1).required(),
+    receipt: Joi.object({
+      data: Joi.string().required(),
+      contentType: Joi.string().required(),
+      filename: Joi.string().required(),
+      size: Joi.number().required()
+    }).required(),
     date: Joi.date()
   }),
 
@@ -344,7 +349,15 @@ const schemas = {
     category: Joi.string().valid('Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'),
     remarks: Joi.string().allow('').max(500),
     paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
-    splitBetween: Joi.array().items(Joi.string().pattern(/^[0-9a-fA-F]{24}$/)).min(1),
+    // Optional here (not sending a new file is valid — existing receipt is kept).
+    // Mandatoriness is enforced instead by the controller-level guard above, which
+    // checks the expense actually ends up with *some* receipt, old or new.
+    receipt: Joi.object({
+      data: Joi.string(),
+      contentType: Joi.string(),
+      filename: Joi.string(),
+      size: Joi.number()
+    }).optional(),
     date: Joi.date()
   }),
 

@@ -45,6 +45,18 @@ const errorHandler = (err, req, res, next) => {
     error = new AppError(message, 400);
   }
 
+  // Multer upload errors (e.g. file too large)
+  if (err.name === 'MulterError') {
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'Receipt image must be under 250KB'
+      : err.message;
+    error = new AppError(message, 400);
+  }
+
+  if (err.message === 'Only image files are allowed for receipts') {
+    error = new AppError(err.message, 400);
+  }
+
   // JWT errors
   if (err.name === 'JsonWebTokenError') {
     const message = 'Invalid token. Please log in again';
