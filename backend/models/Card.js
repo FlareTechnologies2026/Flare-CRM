@@ -23,6 +23,10 @@ const cardSchema = new mongoose.Schema({
   deadline: {
     type: Date
   },
+  doneAt: {
+    type: Date,
+    default: null
+  },
   assignees: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'

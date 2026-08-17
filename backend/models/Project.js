@@ -227,13 +227,6 @@ const projectSchema = new mongoose.Schema({
     trim: true
   },
 
-  // Health Metrics (stored value; no auto-calculation in this build)
-  health: {
-    type: String,
-    enum: ['on_track', 'at_risk', 'delayed', 'critical'],
-    default: 'on_track'
-  },
-
   // Completion (stored value; no auto-calculation in this build — was
   // milestone-derived, milestones are removed, no replacement calculation
   // has been decided yet)

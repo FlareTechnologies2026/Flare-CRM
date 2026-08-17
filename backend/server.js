@@ -6,6 +6,7 @@ require('dotenv').config();
 
 const connectDB = require('./config/db');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
+const { startDoneCardExpirationJob } = require('./jobs/expireDoneCards');
 
 // Route files
 const authRoutes = require('./routes/auth');
@@ -24,6 +25,7 @@ const contactRoutes = require('./routes/contact');
 
 // Connect to database
 connectDB();
+startDoneCardExpirationJob();
 
 const app = express();
 

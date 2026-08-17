@@ -21,4 +21,11 @@ function calculateDeadlineHealth(cards, today = new Date()) {
   return Math.max(MIN_HEALTH, 100 - totalPenalty);
 }
 
-module.exports = { calculateDeadlineHealth, HEALTH_PENALTY_PER_DAY, MIN_HEALTH };
+function getHealthStatus(percentage) {
+  if (percentage >= 100) return 'perfect';
+  if (percentage >= 80) return 'good';
+  if (percentage >= 40) return 'average';
+  return 'critical';
+}
+
+module.exports = { calculateDeadlineHealth, getHealthStatus, HEALTH_PENALTY_PER_DAY, MIN_HEALTH };

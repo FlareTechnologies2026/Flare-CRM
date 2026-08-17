@@ -5,7 +5,7 @@ const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 const { notifyCardAssignment } = require('../utils/notifications');
-const { calculateDeadlineHealth, MIN_HEALTH } = require('../utils/deadlineHealth');
+const { calculateDeadlineHealth, getHealthStatus, MIN_HEALTH } = require('../utils/deadlineHealth');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
 
@@ -36,7 +36,6 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
   if (req.query.client) filter.client = req.query.client;
   if (req.query.projectManager) filter.projectManager = req.query.projectManager;
   if (req.query.priority) filter.priority = req.query.priority;
-  if (req.query.health) filter.health = req.query.health;
 
   // Team member filter
   if (req.query.teamMember) {
@@ -60,9 +59,27 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
     Project.countDocuments(filter)
   ]);
 
+  const projectIds = projects.map(p => p._id);
+  const allCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
+  const cardsByProject = {};
+  allCards.forEach(c => {
+    const pid = c.project.toString();
+    if (!cardsByProject[pid]) cardsByProject[pid] = [];
+    cardsByProject[pid].push(c);
+  });
+
+  const projectsWithHealth = projects.map(p => {
+    const deadlineHealth = calculateDeadlineHealth(cardsByProject[p._id.toString()] || []);
+    return {
+      ...p.toObject(),
+      deadlineHealth,
+      healthStatus: getHealthStatus(deadlineHealth)
+    };
+  });
+
   res.status(200).json({
     success: true,
-    ...paginationResponse(projects, total, page, limit)
+    ...paginationResponse(projectsWithHealth, total, page, limit)
   });
 });
 
@@ -225,12 +242,17 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('Project health is critically low — resolve missed deadlines before creating new cards', 400));
   }
 
+  if (req.body.status === 'in_progress' && !req.body.deadline) {
+    return next(new AppError('A deadline is required for an In Progress card', 400));
+  }
+
   const card = await Card.create({
     title: req.body.title,
     description: req.body.description,
     status: req.body.status || 'todo',
     assignees: req.body.assignees || [],
     deadline: req.body.deadline || null,
+    doneAt: req.body.status === 'done' ? new Date() : null,
     project: req.params.id,
     createdBy: req.user._id
   });
@@ -268,11 +290,29 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('Card not found', 404));
   }
 
+  // Done cards are immutable — no field, status, or deadline changes once completed.
+  if (card.status === 'done') {
+    return next(new AppError('This card is marked Done and can no longer be edited', 400));
+  }
+
+  // Moving into In Progress requires a deadline — either already set or provided now.
+  if (req.body.status === 'in_progress' && card.status !== 'in_progress') {
+    const resolvedDeadline = req.body.deadline || card.deadline;
+    if (!resolvedDeadline) {
+      return next(new AppError('A deadline is required when moving a card to In Progress', 400));
+    }
+  }
+
   const previousAssignees = card.assignees.map(id => id.toString());
 
   if (req.body.title !== undefined) card.title = req.body.title;
   if (req.body.description !== undefined) card.description = req.body.description;
-  if (req.body.status !== undefined) card.status = req.body.status;
+  if (req.body.status !== undefined) {
+    if (req.body.status === 'done' && card.status !== 'done') {
+      card.doneAt = new Date();
+    }
+    card.status = req.body.status;
+  }
   if (req.body.deadline !== undefined) card.deadline = req.body.deadline;
   if (req.body.assignees !== undefined) card.assignees = req.body.assignees;
 

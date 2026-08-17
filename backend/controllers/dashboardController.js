@@ -1,6 +1,8 @@
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
 const Project = require('../models/Project');
+const Card = require('../models/Card');
+const { calculateDeadlineHealth, getHealthStatus } = require('../utils/deadlineHealth');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
 const User = require('../models/User');
@@ -317,30 +319,32 @@ exports.getProjectHealth = asyncHandler(async (req, res, next) => {
   })
     .populate('client', 'companyName')
     .populate('projectManager', 'firstName lastName')
-    .select('name code status health budget completionPercentage');
+    .select('name code status completionPercentage');
 
-  const healthSummary = {
-    on_track: [],
-    at_risk: [],
-    delayed: [],
-    critical: []
-  };
+  const projectIds = projects.map(p => p._id);
+  const allCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
+  const cardsByProject = {};
+  allCards.forEach(c => {
+    const pid = c.project.toString();
+    if (!cardsByProject[pid]) cardsByProject[pid] = [];
+    cardsByProject[pid].push(c);
+  });
+
+  const healthSummary = { perfect: [], good: [], average: [], critical: [] };
 
   projects.forEach(project => {
-    // Use stored health field (calculateHealth removed with estimatedEndDate / budget.estimated)
-    const key = project.health || 'on_track';
-    if (healthSummary[key]) {
-      healthSummary[key].push(project);
-    }
+    const deadlineHealth = calculateDeadlineHealth(cardsByProject[project._id.toString()] || []);
+    const key = getHealthStatus(deadlineHealth);
+    healthSummary[key].push({ ...project.toObject(), deadlineHealth });
   });
 
   res.status(200).json({
     success: true,
     data: {
       summary: {
-        on_track: healthSummary.on_track.length,
-        at_risk: healthSummary.at_risk.length,
-        delayed: healthSummary.delayed.length,
+        perfect: healthSummary.perfect.length,
+        good: healthSummary.good.length,
+        average: healthSummary.average.length,
         critical: healthSummary.critical.length
       },
       projects: healthSummary
