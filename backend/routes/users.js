@@ -28,12 +28,12 @@ router.get('/by-role/:role', checkPermission('users.view'), getUsersByRole);
 
 router.route('/')
   .get(checkPermission('users.view'), getUsers)
-  .post(superadminOnly, validate(schemas.register), createUser);
+  .post(checkPermission('users.create'), validate(schemas.register), createUser);
 
 router.route('/:id')
   .get(checkPermission('users.view'), getUser)
   .put(checkPermission('users.edit'), validate(schemas.updateUser), updateUser)
-  .delete(superadminOnly, deleteUser);
+  .delete(checkPermission('users.delete'), deleteUser);
 
 router.get('/:id/projects', checkPermission('users.view'), getUserProjects);
 router.get('/:id/availability', checkPermission('users.view'), getUserAvailability);

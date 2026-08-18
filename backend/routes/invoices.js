@@ -31,7 +31,7 @@ router.get('/overdue', checkPermission('invoices.view'), getOverdueInvoices);
 router.route('/:id')
   .get(checkPermission('invoices.view'), getInvoice)
   .put(checkPermission('invoices.edit'), updateInvoice)
-  .delete(superadminOnly, deleteInvoice);
+  .delete(checkPermission('invoices.delete'), deleteInvoice);
 
 router.post('/:id/send', checkPermission('invoices.edit'), sendInvoice);
 router.post('/:id/payments', checkPermission('invoices.edit'), validate(schemas.addPayment), addPayment);

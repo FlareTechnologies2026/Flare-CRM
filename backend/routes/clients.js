@@ -32,7 +32,7 @@ router.get('/:id/budget-summary', checkPermission('clients.view'), getBudgetSumm
 router.route('/:id')
   .get(checkPermission('clients.view'), getClient)
   .put(checkPermission('clients.edit'), validate(schemas.updateClient), updateClient)
-  .delete(superadminOnly, deleteClient);
+  .delete(checkPermission('clients.delete'), deleteClient);
 
 // Contacts
 router.post('/:id/contacts', checkPermission('clients.edit'), addContact);

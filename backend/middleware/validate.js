@@ -58,8 +58,6 @@ const schemas = {
     password: Joi.string().min(6).allow(''),
     phone: Joi.string().allow(''),
     department: Joi.string().allow(''),
-    role: Joi.string().valid('superadmin', 'admin', 'fte', 'intern'),
-    permissions: Joi.array().items(Joi.string()),
     skills: Joi.array().items(Joi.string()),
     availability: Joi.string().valid('available', 'partially_available', 'unavailable'),
     hourlyRate: Joi.number().min(0),

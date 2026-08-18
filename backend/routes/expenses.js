@@ -42,6 +42,6 @@ router.route('/')
 router.route('/:id')
   .get(checkPermission('expenses.view'), getExpense)
   .put(checkPermission('expenses.edit'), upload.single('receipt'), attachReceipt, validate(schemas.updateExpense), updateExpense)
-  .delete(superadminOnly, deleteExpense);
+  .delete(checkPermission('expenses.delete'), deleteExpense);
 
 module.exports = router;

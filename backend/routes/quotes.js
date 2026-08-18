@@ -31,7 +31,7 @@ router.get('/stats', checkPermission('quotes.view'), getQuoteStats);
 router.route('/:id')
   .get(checkPermission('quotes.view'), getQuote)
   .put(checkPermission('quotes.edit'), updateQuote)
-  .delete(superadminOnly, deleteQuote);
+  .delete(checkPermission('quotes.delete'), deleteQuote);
 
 router.post('/:id/version', checkPermission('quotes.edit'), createVersion);
 router.post('/:id/send', checkPermission('quotes.edit'), sendQuote);

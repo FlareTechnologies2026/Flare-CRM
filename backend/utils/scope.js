@@ -23,39 +23,21 @@ const collectAtPath = (obj, path) => {
   return current;
 };
 
-// Build a Mongo filter that restricts results to records the user "owns"
-// via one of the given fields. Admins get an empty filter (no scoping).
-//
-// Example: buildScopeFilter(req.user, ['assignedTo', 'createdBy'])
-//   → admin:    {}
-//   → sales:    { $or: [{ assignedTo: <id> }, { createdBy: <id> }] }
+// Ownership-based scoping removed (RBAC audit, buildspec-24). Module + CRUD
+// permission — enforced by `checkPermission` at the route level — is now the sole
+// authorization boundary for view/edit/delete. These two functions are kept
+// (rather than removed) so every existing call site across the controllers keeps
+// working unchanged; they now simply confirm the request is authenticated, since
+// the real permission check already happened before the controller ran.
 const buildScopeFilter = (user, fields) => {
-  if (isAdmin(user)) return {};
-  if (!user) return { _id: null }; // no user → match nothing
-  const arr = Array.isArray(fields) ? fields : [fields];
-  if (arr.length === 1) return { [arr[0]]: user._id };
-  return { $or: arr.map((f) => ({ [f]: user._id })) };
+  return {};
+};
+const canAccessRecord = (user, record, fields) => {
+  return !!user && !!record;
 };
 
 // Same shape, but returns a $match clause suitable for aggregation pipelines.
 const scopeMatchStage = (user, fields) => buildScopeFilter(user, fields);
-
-// Check whether a fetched record is accessible to this user via any of
-// the given ownership fields. Admins always pass.
-const canAccessRecord = (user, record, fields) => {
-  if (!user || !record) return false;
-  if (isAdmin(user)) return true;
-  const uid = user._id.toString();
-  const arr = Array.isArray(fields) ? fields : [fields];
-  return arr.some((path) => {
-    const values = collectAtPath(record, path);
-    return values.some((v) => {
-      if (v == null) return false;
-      const id = v._id ? v._id.toString() : v.toString();
-      return id === uid;
-    });
-  });
-};
 
 module.exports = {
   ADMIN_ROLES,

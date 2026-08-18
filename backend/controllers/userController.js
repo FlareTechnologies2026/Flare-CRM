@@ -97,6 +97,13 @@ exports.updateUser = asyncHandler(async (req, res, next) => {
     return next(new AppError('User not found', 404));
   }
 
+  // role and permissions must never be settable through this general endpoint —
+  // that's what updateUserRole / resetUserPermissions are for, deliberately kept
+  // superadminOnly. Belt-and-suspenders on top of the Joi schema already dropping
+  // these fields.
+  delete req.body.role;
+  delete req.body.permissions;
+
   // Admin password reset: hash if a new one was provided, drop the field if blank.
   // findByIdAndUpdate doesn't fire the pre-save hook, so we hash explicitly here.
   if (req.body.password) {

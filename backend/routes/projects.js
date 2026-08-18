@@ -30,7 +30,7 @@ router.get('/stats', checkPermission('projects.view'), getProjectStats);
 router.route('/:id')
   .get(checkPermission('projects.view'), getProject)
   .put(checkPermission('projects.edit'), updateProject)
-  .delete(superadminOnly, deleteProject);
+  .delete(checkPermission('projects.delete'), deleteProject);
 
 // Cards
 router.get('/:id/cards', checkPermission('projects.view'), getCards);

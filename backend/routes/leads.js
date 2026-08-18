@@ -25,7 +25,7 @@ router.get('/stats', checkPermission('leads.view'), getLeadStats);
 router.route('/:id')
   .get(checkPermission('leads.view'), getLead)
   .put(checkPermission('leads.edit'), validate(schemas.updateLead), updateLead)
-  .delete(superadminOnly, deleteLead);
+  .delete(checkPermission('leads.delete'), deleteLead);
 
 router.put('/:id/stage', checkPermission('leads.edit'), validate(schemas.updateLeadStage), updateLeadStage);
 router.post('/:id/activities', checkPermission('leads.edit'), addActivity);
