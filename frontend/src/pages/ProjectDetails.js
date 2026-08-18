@@ -188,6 +188,7 @@ const ProjectDetails = () => {
 
   const isCardOverdue = (card) =>
     card.deadline && card.status !== 'done' && new Date(card.deadline) < new Date(new Date().toDateString());
+  const isCardLocked = (card) => card.status === 'done' || project.status === 'completed';
 
   return (
     <div className="space-y-6">
@@ -203,8 +204,8 @@ const ProjectDetails = () => {
               <select
                 value={project.status}
                 onChange={(e) => handleStatusChange(e.target.value)}
-                disabled={updatingField === 'status'}
-                className="input w-auto text-sm py-1"
+                disabled={updatingField === 'status' || project.status === 'completed'}
+                className="input w-auto text-sm py-1 disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Project status"
               >
                 <option value="planning">Planning</option>
@@ -216,11 +217,37 @@ const ProjectDetails = () => {
               </select>
               <StatusBadge status={healthStatus} />
               <span className="text-lg" aria-hidden="true">{getHealthConfig(healthStatus).emoji}</span>
+              {project.status === 'completed' ? (
+                <button
+                  onClick={() => handleStatusChange('in_progress')}
+                  disabled={updatingField === 'status'}
+                  className="btn btn-secondary text-sm"
+                >
+                  Restart Project
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    if (window.confirm('End this project? It will become read-only until restarted.')) {
+                      handleStatusChange('completed');
+                    }
+                  }}
+                  disabled={updatingField === 'status'}
+                  className="btn btn-danger text-sm"
+                >
+                  End Project
+                </button>
+              )}
             </div>
             <p className="text-gray-500 dark:text-gray-400">{project.code} • {project.client?.companyName}</p>
           </div>
         </div>
       </div>
+      {project.status === 'completed' && (
+        <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          This project has ended and is read-only. Click "Restart Project" to make changes again.
+        </div>
+      )}
 
       {/* Project Health */}
       <Card>
@@ -256,7 +283,11 @@ const ProjectDetails = () => {
       {/* Cards board — full width */}
       <Card>
         <CardHeader action={
-          <button onClick={openNewCardModal} className="btn btn-primary flex items-center gap-1 text-sm">
+          <button
+            onClick={openNewCardModal}
+            disabled={project.status === 'completed'}
+            className="btn btn-primary flex items-center gap-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
             <PlusIcon className="h-4 w-4" /> Add Card
           </button>
         }>
@@ -296,7 +327,7 @@ const ProjectDetails = () => {
                       className="w-72 flex-shrink-0 snap-start p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        {card.status === 'done' ? (
+                        {isCardLocked(card) ? (
                           <div className="flex-1">
                             <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
                             {card.description && (
@@ -346,7 +377,7 @@ const ProjectDetails = () => {
                       <select
                         value={card.status}
                         onChange={(e) => handleCardStatusChange(card, e.target.value)}
-                        disabled={card.status === 'done'}
+                        disabled={isCardLocked(card)}
                         className="input w-full text-xs py-1.5 mt-3 disabled:opacity-50 disabled:cursor-not-allowed"
                         aria-label="Card status"
                       >

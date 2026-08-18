@@ -157,6 +157,14 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to update this project', 403));
   }
 
+  if (project.status === 'completed') {
+    const keys = Object.keys(req.body);
+    const isRestarting = keys.length === 1 && keys[0] === 'status' && req.body.status !== 'completed';
+    if (!isRestarting) {
+      return next(new AppError('This project has ended and is read-only. Restart it before making changes.', 400));
+    }
+  }
+
   const previousStatus = project.status;
   const payload = stripRemovedProjectFields(req.body);
 
@@ -239,6 +247,10 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to modify this project', 403));
   }
 
+  if (project.status === 'completed') {
+    return next(new AppError('This project has ended and is read-only. Restart it to add cards.', 400));
+  }
+
   const existingCards = await Card.find({ project: req.params.id });
   if (calculateDeadlineHealth(existingCards) <= MIN_HEALTH) {
     return next(new AppError('Project health is critically low — resolve missed deadlines before creating new cards', 400));
@@ -290,6 +302,10 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
   const card = await Card.findOne({ _id: req.params.cardId, project: req.params.id });
   if (!card) {
     return next(new AppError('Card not found', 404));
+  }
+
+  if (project.status === 'completed') {
+    return next(new AppError('This project has ended and is read-only. Restart it to edit cards.', 400));
   }
 
   // Done cards are immutable — no field, status, or deadline changes once completed.
