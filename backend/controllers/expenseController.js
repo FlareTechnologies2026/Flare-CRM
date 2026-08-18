@@ -1,8 +1,7 @@
 const Expense = require('../models/Expense');
-const Settings = require('../models/Settings');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
-const { emailTemplates } = require('../utils/emailService');
+const { notifyExpenseLogged } = require('../utils/notifications');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -73,32 +72,16 @@ const createExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
-  let emailStatus;
   if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
-    emailStatus = { requested: true, adminSent: false, confirmationSent: false, errors: [] };
-    try {
-      const recipient = await Settings.getValue('expense_notification_recipient', '');
-      if (recipient) {
-        const adminResult = await emailTemplates.expenseLoggedAdmin(populated, recipient);
-        emailStatus.adminSent = !!adminResult?.success;
-        if (!adminResult?.success) emailStatus.errors.push('Finance/admin copy failed to send');
-      } else {
-        console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
-      }
-      const confirmResult = await emailTemplates.expenseLoggedConfirmation(populated);
-      emailStatus.confirmationSent = !!confirmResult?.success;
-      if (!confirmResult?.success) emailStatus.errors.push('Confirmation email failed to send');
-    } catch (err) {
-      console.error('Expense notification email error:', err);
-      emailStatus.errors.push('Notification email failed to send');
-    }
+    notifyExpenseLogged(populated).catch(err =>
+      console.error('[expenses] Notification email failed:', err)
+    );
   }
 
   res.status(201).json({
     success: true,
     data: populated,
-    message: 'Expense created successfully',
-    emailStatus
+    message: 'Expense created successfully'
   });
 });
 
@@ -150,32 +133,16 @@ const updateExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
-  let emailStatus;
   if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
-    emailStatus = { requested: true, adminSent: false, confirmationSent: false, errors: [] };
-    try {
-      const recipient = await Settings.getValue('expense_notification_recipient', '');
-      if (recipient) {
-        const adminResult = await emailTemplates.expenseLoggedAdmin(expense, recipient);
-        emailStatus.adminSent = !!adminResult?.success;
-        if (!adminResult?.success) emailStatus.errors.push('Finance/admin copy failed to send');
-      } else {
-        console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
-      }
-      const confirmResult = await emailTemplates.expenseLoggedConfirmation(expense);
-      emailStatus.confirmationSent = !!confirmResult?.success;
-      if (!confirmResult?.success) emailStatus.errors.push('Confirmation email failed to send');
-    } catch (err) {
-      console.error('Expense notification email error:', err);
-      emailStatus.errors.push('Notification email failed to send');
-    }
+    notifyExpenseLogged(expense).catch(err =>
+      console.error('[expenses] Notification email failed:', err)
+    );
   }
 
   res.status(200).json({
     success: true,
     data: expense,
-    message: 'Expense updated successfully',
-    emailStatus
+    message: 'Expense updated successfully'
   });
 });
 

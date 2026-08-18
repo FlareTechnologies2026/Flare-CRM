@@ -115,7 +115,7 @@ const Expenses = () => {
     setReceiptFile(file);
   };
 
-  const handleSubmit = async (e, notify = false) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.description || !formData.amount || !formData.paidBy) {
       toast.error('Please fill in all required fields');
@@ -134,20 +134,14 @@ const Expenses = () => {
       fd.append('remarks', formData.remarks || '');
       fd.append('paidBy', formData.paidBy);
       fd.append('date', formData.date);
-      fd.append('notifyByEmail', notify);
+      fd.append('notifyByEmail', true);
       if (receiptFile) fd.append('receipt', receiptFile);
       if (editingExpense) {
-        const res = await expenseAPI.update(editingExpense._id, fd);
-        toast.success(notify ? 'Expense updated and notification sent' : 'Expense updated successfully');
-        if (res.data.emailStatus?.errors?.length) {
-          toast.error(res.data.emailStatus.errors.join('; '));
-        }
+        await expenseAPI.update(editingExpense._id, fd);
+        toast.success('Expense updated successfully');
       } else {
-        const res = await expenseAPI.create(fd);
-        toast.success(notify ? 'Expense added and notification sent' : 'Expense added successfully');
-        if (res.data.emailStatus?.errors?.length) {
-          toast.error(res.data.emailStatus.errors.join('; '));
-        }
+        await expenseAPI.create(fd);
+        toast.success('Expense added successfully');
       }
       handleCloseModal();
       fetchExpenses();
@@ -470,9 +464,6 @@ const Expenses = () => {
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
             <button type="button" onClick={handleCloseModal} className="btn btn-secondary">
               Cancel
-            </button>
-            <button type="button" disabled={submitting} onClick={(e) => handleSubmit(e, true)} className="btn btn-secondary">
-              Save & Send Email
             </button>
             <button type="submit" disabled={submitting} className="btn btn-primary">
               {submitting ? 'Saving...' : editingExpense ? 'Update Expense' : 'Add Expense'}
