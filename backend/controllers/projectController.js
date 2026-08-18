@@ -272,7 +272,8 @@ exports.createCard = asyncHandler(async (req, res, next) => {
   });
 
   card.assignees.forEach(userId => {
-    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id });
+    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id })
+      .catch(err => console.error('[notifications] Card assignment email failed:', err));
   });
 
   const populated = await Card.findById(card._id)
@@ -342,7 +343,8 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
     .filter(id => !previousAssignees.includes(id));
 
   newAssignees.forEach(userId => {
-    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id });
+    notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id })
+      .catch(err => console.error('[notifications] Card assignment email failed:', err));
   });
 
   const populated = await Card.findById(card._id)

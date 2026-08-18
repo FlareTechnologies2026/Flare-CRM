@@ -73,25 +73,32 @@ const createExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
+  let emailStatus;
   if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
+    emailStatus = { requested: true, adminSent: false, confirmationSent: false, errors: [] };
     try {
       const recipient = await Settings.getValue('expense_notification_recipient', '');
       if (recipient) {
-        await emailTemplates.expenseLoggedAdmin(populated, recipient);
+        const adminResult = await emailTemplates.expenseLoggedAdmin(populated, recipient);
+        emailStatus.adminSent = !!adminResult?.success;
+        if (!adminResult?.success) emailStatus.errors.push('Finance/admin copy failed to send');
       } else {
         console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
       }
-      await emailTemplates.expenseLoggedConfirmation(populated);
+      const confirmResult = await emailTemplates.expenseLoggedConfirmation(populated);
+      emailStatus.confirmationSent = !!confirmResult?.success;
+      if (!confirmResult?.success) emailStatus.errors.push('Confirmation email failed to send');
     } catch (err) {
       console.error('Expense notification email error:', err);
-      // Don't fail the request — the expense itself already saved successfully.
+      emailStatus.errors.push('Notification email failed to send');
     }
   }
 
   res.status(201).json({
     success: true,
     data: populated,
-    message: 'Expense created successfully'
+    message: 'Expense created successfully',
+    emailStatus
   });
 });
 
@@ -143,25 +150,32 @@ const updateExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
+  let emailStatus;
   if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
+    emailStatus = { requested: true, adminSent: false, confirmationSent: false, errors: [] };
     try {
       const recipient = await Settings.getValue('expense_notification_recipient', '');
       if (recipient) {
-        await emailTemplates.expenseLoggedAdmin(expense, recipient);
+        const adminResult = await emailTemplates.expenseLoggedAdmin(expense, recipient);
+        emailStatus.adminSent = !!adminResult?.success;
+        if (!adminResult?.success) emailStatus.errors.push('Finance/admin copy failed to send');
       } else {
         console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
       }
-      await emailTemplates.expenseLoggedConfirmation(expense);
+      const confirmResult = await emailTemplates.expenseLoggedConfirmation(expense);
+      emailStatus.confirmationSent = !!confirmResult?.success;
+      if (!confirmResult?.success) emailStatus.errors.push('Confirmation email failed to send');
     } catch (err) {
       console.error('Expense notification email error:', err);
-      // Don't fail the request — the expense itself already saved successfully.
+      emailStatus.errors.push('Notification email failed to send');
     }
   }
 
   res.status(200).json({
     success: true,
     data: expense,
-    message: 'Expense updated successfully'
+    message: 'Expense updated successfully',
+    emailStatus
   });
 });
 

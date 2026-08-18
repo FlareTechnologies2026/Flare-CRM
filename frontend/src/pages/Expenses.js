@@ -137,11 +137,17 @@ const Expenses = () => {
       fd.append('notifyByEmail', notify);
       if (receiptFile) fd.append('receipt', receiptFile);
       if (editingExpense) {
-        await expenseAPI.update(editingExpense._id, fd);
+        const res = await expenseAPI.update(editingExpense._id, fd);
         toast.success(notify ? 'Expense updated and notification sent' : 'Expense updated successfully');
+        if (res.data.emailStatus?.errors?.length) {
+          toast.error(res.data.emailStatus.errors.join('; '));
+        }
       } else {
-        await expenseAPI.create(fd);
+        const res = await expenseAPI.create(fd);
         toast.success(notify ? 'Expense added and notification sent' : 'Expense added successfully');
+        if (res.data.emailStatus?.errors?.length) {
+          toast.error(res.data.emailStatus.errors.join('; '));
+        }
       }
       handleCloseModal();
       fetchExpenses();
