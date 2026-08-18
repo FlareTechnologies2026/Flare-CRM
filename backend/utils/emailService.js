@@ -1,51 +1,37 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
+const fs = require('fs');
 const EmailTemplate = require('../models/EmailTemplate');
 
-// Create transporter
-const createTransporter = () => {
-  return nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: process.env.SMTP_PORT,
-  secure: process.env.SMTP_PORT == 465,
-  family: 4,   // Railway lacks reliable outbound IPv6 — force IPv4 to smtp.gmail.com
-  connectionTimeout: 10000,
-  greetingTimeout: 10000,
-  socketTimeout: 15000,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-});
-};
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Send email
 const sendEmail = async (options) => {
-  const transporter = createTransporter();
-
-  const mailOptions = {
-    from: `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
-    to: options.to,
-    subject: options.subject,
-    html: options.html,
-    text: options.text
-  };
-
-  if (options.attachments) {
-    mailOptions.attachments = options.attachments;
-  }
-
-  if (options.cc) {
-    mailOptions.cc = options.cc;
-  }
-
-  if (options.bcc) {
-    mailOptions.bcc = options.bcc;
-  }
-
-  if (options.replyTo) {
-    mailOptions.replyTo = options.replyTo;
-  }
-
   try {
-    const info = await transporter.sendMail(mailOptions);
-    return { success: true, messageId: info.messageId };
+    const payload = {
+      from: `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
+      to: options.to,
+      subject: options.subject,
+      html: options.html,
+      text: options.text
+    };
+
+    if (options.attachments) {
+      payload.attachments = options.attachments.map(a => ({
+        filename: a.filename,
+        content: a.path ? fs.readFileSync(a.path) : a.content
+      }));
+    }
+    if (options.cc) payload.cc = options.cc;
+    if (options.bcc) payload.bcc = options.bcc;
+    if (options.replyTo) payload.replyTo = options.replyTo;
+
+    const { data, error } = await resend.emails.send(payload);
+
+    if (error) {
+      console.error('Email send error:', error);
+      return { success: false, error: error.message || String(error) };
+    }
+    return { success: true, messageId: data?.id };
   } catch (error) {
     console.error('Email send error:', error);
     return { success: false, error: error.message };
