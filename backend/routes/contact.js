@@ -58,7 +58,7 @@ router.post('/', async (req, res) => {
       email: trimmedEmail.toLowerCase(),
       company: trimmedCompany || 'Not provided',
       source: 'website',
-      sourceDetails: 'Contact form (flaretechnologies.com)',
+      sourceDetails: 'Contact form (flaretechnologies.in)',
       requirements: trimmedMessage,
       stage: 'new',
       priority: 'medium',
@@ -124,7 +124,7 @@ router.post('/', async (req, res) => {
   return res.status(500).json({
     success: false,
     message:
-      'Failed to send message. Please try again later or contact us directly at info@flaretechnologies.com'
+      'Failed to send message. Please try again later or contact us directly at info@flaretechnologies.in'
   });
 });
 

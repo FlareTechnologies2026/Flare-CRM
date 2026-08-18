@@ -366,7 +366,8 @@ const schemas = {
       filename: Joi.string().required(),
       size: Joi.number().required()
     }).required(),
-    date: Joi.date()
+    date: Joi.date(),
+    notifyByEmail: Joi.boolean().default(false)
   }),
 
   updateExpense: Joi.object({
@@ -384,7 +385,8 @@ const schemas = {
       filename: Joi.string(),
       size: Joi.number()
     }).optional(),
-    date: Joi.date()
+    date: Joi.date(),
+    notifyByEmail: Joi.boolean().default(false)
   }),
 
   // Pagination & filtering

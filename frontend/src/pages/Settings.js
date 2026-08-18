@@ -42,7 +42,12 @@ const Settings = () => {
           <Tab.Panel><ServicesPanel /></Tab.Panel>
           <Tab.Panel><EmailTemplatesPanel /></Tab.Panel>
           <Tab.Panel><CurrencyPanel /></Tab.Panel>
-          <Tab.Panel><SystemSettingsPanel /></Tab.Panel>
+          <Tab.Panel>
+            <div className="space-y-6">
+              <ExpenseNotificationRecipientPanel />
+              <SystemSettingsPanel />
+            </div>
+          </Tab.Panel>
           <Tab.Panel><AuditLogsPanel /></Tab.Panel>
         </Tab.Panels>
       </Tab.Group>
@@ -498,6 +503,75 @@ const CurrencyPanel = () => {
         </button>
       </div>
     </div>
+  );
+};
+
+const ExpenseNotificationRecipientPanel = () => {
+  const [value, setValue] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const response = await adminAPI.getSettings();
+        const current = response.data.data?.expense_notification_recipient?.value || '';
+        setValue(current);
+      } catch (error) {
+        console.error('Error fetching expense notification recipient:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      await adminAPI.updateSettings({ expense_notification_recipient: value });
+      toast.success('Expense notification recipient saved');
+    } catch (error) {
+      toast.error('Failed to save recipient');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-4">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900"></div>
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="text-lg font-semibold">Expense notifications</h3>
+      </CardHeader>
+      <CardBody className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-1">Finance / admin recipient email</label>
+          <input
+            type="email"
+            className="input"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="finance@flaretechnologies.in"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            Receives a copy when someone uses Save &amp; Send Email on an expense. Leave blank to skip that copy.
+          </p>
+        </div>
+        <div className="flex justify-end">
+          <button type="button" onClick={handleSave} disabled={saving} className="btn btn-primary">
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </CardBody>
+    </Card>
   );
 };
 

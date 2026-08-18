@@ -27,7 +27,7 @@ const users = [
   {
     firstName: 'Super',
     lastName: 'Admin',
-    email: 'admin@flaretechnologies.com',
+    email: 'admin@flaretechnologies.in',
     password: 'admin123',
     role: 'superadmin',
     phone: '+1-555-0100',
@@ -40,7 +40,7 @@ const users = [
   {
     firstName: 'Sarah',
     lastName: 'Johnson',
-    email: 'sarah.johnson@flaretechnologies.com',
+    email: 'sarah.johnson@flaretechnologies.in',
     password: 'password123',
     role: 'fte',
     phone: '+1-555-0101',
@@ -53,7 +53,7 @@ const users = [
   {
     firstName: 'Michael',
     lastName: 'Chen',
-    email: 'michael.chen@flaretechnologies.com',
+    email: 'michael.chen@flaretechnologies.in',
     password: 'password123',
     role: 'fte',
     phone: '+1-555-0102',
@@ -66,7 +66,7 @@ const users = [
   {
     firstName: 'Emily',
     lastName: 'Rodriguez',
-    email: 'emily.rodriguez@flaretechnologies.com',
+    email: 'emily.rodriguez@flaretechnologies.in',
     password: 'password123',
     role: 'fte',
     phone: '+1-555-0103',
@@ -79,7 +79,7 @@ const users = [
   {
     firstName: 'David',
     lastName: 'Kim',
-    email: 'david.kim@flaretechnologies.com',
+    email: 'david.kim@flaretechnologies.in',
     password: 'password123',
     role: 'fte',
     phone: '+1-555-0104',
@@ -92,7 +92,7 @@ const users = [
   {
     firstName: 'Lisa',
     lastName: 'Wang',
-    email: 'lisa.wang@flaretechnologies.com',
+    email: 'lisa.wang@flaretechnologies.in',
     password: 'password123',
     role: 'fte',
     phone: '+1-555-0105',
@@ -574,10 +574,10 @@ const seedDatabase = async () => {
     console.log('========================================\n');
     console.log('Test Accounts:');
     console.log('----------------------------------------');
-    console.log('Admin:   admin@flaretechnologies.com / admin123');
-    console.log('Sales:   sarah.johnson@flaretechnologies.com / password123');
-    console.log('PM:      michael.chen@flaretechnologies.com / password123');
-    console.log('Dev:     emily.rodriguez@flaretechnologies.com / password123');
+    console.log('Admin:   admin@flaretechnologies.in / admin123');
+    console.log('Sales:   sarah.johnson@flaretechnologies.in / password123');
+    console.log('PM:      michael.chen@flaretechnologies.in / password123');
+    console.log('Dev:     emily.rodriguez@flaretechnologies.in / password123');
     console.log('----------------------------------------\n');
 
     process.exit(0);

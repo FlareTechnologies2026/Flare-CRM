@@ -182,6 +182,73 @@ const emailTemplates = {
         <p>Please process the payment at your earliest convenience.</p>
       `)
     });
+  },
+
+  cardAssigned: async (card, assignedUser, assignedByUser) => {
+    const projectName = card.project?.name || '—';
+    const projectId = card.project?._id || card.project;
+    const deadline = card.deadline
+      ? new Date(card.deadline).toLocaleDateString()
+      : 'No deadline set';
+    const assignedByName = assignedByUser
+      ? `${assignedByUser.firstName} ${assignedByUser.lastName}`
+      : '—';
+    return await sendEmail({
+      to: assignedUser.email,
+      subject: `New Card Assigned: ${card.title}`,
+      html: wrapInLayout(`
+        <h2>New Card Assigned to You</h2>
+        <p>A card has been assigned to you:</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Card title</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${card.title}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${card.description || '—'}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Project</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${projectName}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Deadline</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${deadline}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Assigned By</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${assignedByName}</td></tr>
+        </table>
+        <p style="margin-top: 20px;">
+          <a href="${process.env.FRONTEND_URL}/projects/${projectId}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Project</a>
+        </p>
+      `)
+    });
+  },
+
+  expenseLoggedAdmin: async (expense, recipientEmail) => {
+    const paidByName = expense.paidBy
+      ? `${expense.paidBy.firstName} ${expense.paidBy.lastName}`
+      : '—';
+    return await sendEmail({
+      to: recipientEmail,
+      subject: `New Expense Logged: ${expense.description}`,
+      html: wrapInLayout(`
+        <h2>New Expense Logged</h2>
+        <p>An expense has been recorded in the CRM:</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.description}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Amount</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${Number(expense.amount).toLocaleString()}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Category</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.category}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Paid By</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${paidByName}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${new Date(expense.date).toLocaleDateString()}</td></tr>
+        </table>
+      `)
+    });
+  },
+
+  expenseLoggedConfirmation: async (expense) => {
+    return await sendEmail({
+      to: expense.paidBy.email,
+      subject: `Your Expense Has Been Logged: ${expense.description}`,
+      html: wrapInLayout(`
+        <h2>Expense Confirmation</h2>
+        <p>Your expense has been logged successfully.</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.description}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Amount</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${Number(expense.amount).toLocaleString()}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Category</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.category}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${new Date(expense.date).toLocaleDateString()}</td></tr>
+        </table>
+      `)
+    });
   }
 };
 

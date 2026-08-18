@@ -1,6 +1,8 @@
 const Expense = require('../models/Expense');
+const Settings = require('../models/Settings');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
+const { emailTemplates } = require('../utils/emailService');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -71,6 +73,21 @@ const createExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
+  if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
+    try {
+      const recipient = await Settings.getValue('expense_notification_recipient', '');
+      if (recipient) {
+        await emailTemplates.expenseLoggedAdmin(populated, recipient);
+      } else {
+        console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
+      }
+      await emailTemplates.expenseLoggedConfirmation(populated);
+    } catch (err) {
+      console.error('Expense notification email error:', err);
+      // Don't fail the request — the expense itself already saved successfully.
+    }
+  }
+
   res.status(201).json({
     success: true,
     data: populated,
@@ -125,6 +142,21 @@ const updateExpense = asyncHandler(async (req, res) => {
   })
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
+
+  if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
+    try {
+      const recipient = await Settings.getValue('expense_notification_recipient', '');
+      if (recipient) {
+        await emailTemplates.expenseLoggedAdmin(expense, recipient);
+      } else {
+        console.warn('[expenses] notifyByEmail requested but no expense_notification_recipient configured — skipping admin email');
+      }
+      await emailTemplates.expenseLoggedConfirmation(expense);
+    } catch (err) {
+      console.error('Expense notification email error:', err);
+      // Don't fail the request — the expense itself already saved successfully.
+    }
+  }
 
   res.status(200).json({
     success: true,

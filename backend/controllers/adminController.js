@@ -467,7 +467,8 @@ exports.initializeSettings = asyncHandler(async (req, res, next) => {
     { key: 'quote_validity_days', value: 30, category: 'quote' },
     { key: 'invoice_payment_terms', value: 30, category: 'invoice' },
     { key: 'tax_rate', value: 0, category: 'invoice', isPublic: true },
-    { key: 'enable_notifications', value: true, category: 'notifications' }
+    { key: 'enable_notifications', value: true, category: 'notifications' },
+    { key: 'expense_notification_recipient', value: '', category: 'notifications', description: 'Email address that receives new-expense notifications' }
   ];
 
   for (const setting of defaultSettings) {
