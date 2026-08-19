@@ -498,6 +498,22 @@ const ProjectDetails = () => {
                   </select>
                 </div>
               </div>
+              {project.description && (
+                <div className="pt-3 border-t border-gray-100 dark:border-gray-700">
+                  <p className="text-gray-500 mb-1">Description</p>
+                  <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
+                    {project.description}
+                  </p>
+                </div>
+              )}
+              {project.notes && (
+                <div className="pt-3 border-t border-gray-100 dark:border-gray-700">
+                  <p className="text-gray-500 mb-1">Notes</p>
+                  <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
+                    {project.notes}
+                  </p>
+                </div>
+              )}
             </CardBody>
           </Card>
       </div>
