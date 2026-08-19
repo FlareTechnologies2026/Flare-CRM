@@ -164,7 +164,7 @@ const UserManagement = () => {
   const handleSavePermissions = async () => {
     setSaving(true);
     try {
-      await userAPI.update(editingUser._id, { permissions: formData.permissions });
+      await adminAPI.updatePermissions(editingUser._id, { permissions: formData.permissions });
       toast.success('Permissions updated');
       setShowPermissionsModal(false);
       setEditingUser(null);

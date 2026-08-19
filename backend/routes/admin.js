@@ -7,6 +7,7 @@ const {
   updateUserRole,
   updateUserStatus,
   resetUserPermissions,
+  updateUserPermissions,
   getEmailTemplates,
   getEmailTemplate,
   createEmailTemplate,
@@ -31,6 +32,7 @@ router.use(protect);
 router.get('/users', checkPermission('users.view'), getUsers);
 router.put('/users/:id/role', superadminOnly, updateUserRole);
 router.put('/users/:id/reset-permissions', superadminOnly, resetUserPermissions);
+router.put('/users/:id/permissions', superadminOnly, validate(schemas.updateUserPermissions), updateUserPermissions);
 router.put('/users/:id/status', checkPermission('users.edit'), updateUserStatus);
 
 // Email templates (settings-adjacent config — not listed in Section 3; mapped to settings.*)

@@ -110,6 +110,39 @@ exports.resetUserPermissions = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, data: user });
 });
 
+// @desc    Set a user's explicit permission set
+// @route   PUT /api/admin/users/:id/permissions
+// @access  Private/Superadmin
+exports.updateUserPermissions = asyncHandler(async (req, res, next) => {
+  const existing = await User.findById(req.params.id).select('role');
+  if (!existing) {
+    return next(new AppError('User not found', 404));
+  }
+
+  // Superadmin permissions are inherent (checkPermission bypasses for them);
+  // storing an explicit list is meaningless and could imply a false ceiling.
+  if (existing.role === 'superadmin') {
+    return next(new AppError('Superadmin has full access inherently — permissions cannot be set explicitly', 400));
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.params.id,
+    { permissions: req.body.permissions },
+    { new: true, runValidators: true, context: 'query' }
+  ).select('-password');
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'update',
+    entity: 'user',
+    entityId: user._id,
+    description: `Updated permissions (${req.body.permissions.length} granted)`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({ success: true, data: user });
+});
+
 // @desc    Activate/Deactivate user
 // @route   PUT /api/admin/users/:id/status
 // @access  Private/Admin

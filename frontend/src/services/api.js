@@ -203,6 +203,7 @@ export const adminAPI = {
   getUsers: (params) => api.get('/admin/users', { params }),
   updateUserRole: (id, data) => api.put(`/admin/users/${id}/role`, data),
   resetPermissions: (id) => api.put(`/admin/users/${id}/reset-permissions`),
+  updatePermissions: (id, data) => api.put(`/admin/users/${id}/permissions`, data),
   updateUserStatus: (id, data) => api.put(`/admin/users/${id}/status`, data),
   getEmailTemplates: (params) => api.get('/admin/email-templates', { params }),
   getEmailTemplate: (id) => api.get(`/admin/email-templates/${id}`),

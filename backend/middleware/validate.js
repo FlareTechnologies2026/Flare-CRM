@@ -64,6 +64,22 @@ const schemas = {
     isActive: Joi.boolean()
   }),
 
+  updateUserPermissions: Joi.object({
+    permissions: Joi.array().items(Joi.string().valid(
+      'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
+      'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
+      'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+      'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
+      'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
+      'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+      'leaves.view', 'leaves.create', 'leaves.manage',
+      'reports.view', 'reports.export',
+      'team.view', 'team.manage',
+      'settings.view', 'settings.manage',
+      'users.view', 'users.create', 'users.edit', 'users.delete'
+    )).required()
+  }),
+
   // Service schemas
   createService: Joi.object({
     name: Joi.string().required().max(100),
