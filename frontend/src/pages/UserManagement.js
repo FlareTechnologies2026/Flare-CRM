@@ -26,6 +26,7 @@ const AVAILABLE_PERMISSIONS = [
   { group: 'Quotes', perms: ['quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete'] },
   { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
   { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'] },
+  { group: 'Leave', icon: '🌴', perms: ['leaves.view', 'leaves.create', 'leaves.manage'] },
   { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },
   { group: 'Team', icon: '👥', perms: ['team.view', 'team.manage'] },
   { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },
@@ -35,8 +36,8 @@ const AVAILABLE_PERMISSIONS = [
 const ROLES = [
   { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', selected: 'border-red-500 bg-red-50/50 dark:bg-red-900/10', description: 'Full system access with delete privileges and user management' },
   { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', selected: 'border-purple-500 bg-purple-50/50 dark:bg-purple-900/10', description: 'Full CRUD on every module except User Management and Settings (editable)' },
-  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', selected: 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10', description: 'Leads, clients, projects, and expenses (editable)' },
-  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', selected: 'border-slate-500 bg-slate-50/50 dark:bg-slate-900/10', description: 'Leads, clients, and projects — permissions can be fine-tuned afterward (editable)' }
+  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', selected: 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10', description: 'Leads, clients, projects, expenses, and leave (editable)' },
+  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', selected: 'border-slate-500 bg-slate-50/50 dark:bg-slate-900/10', description: 'Leads, clients, projects, and leave — permissions can be fine-tuned afterward (editable)' }
 ];
 
 const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[2];
