@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Tab } from '@headlessui/react';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
-import { StatusBadge } from '../components/common/Badge';
+import { StatusBadge, getStatusColorClasses, getStatusLabel } from '../components/common/Badge';
 import { getHealthConfig } from '../components/common/HealthIndicator';
 import Modal from '../components/common/Modal';
 import EmployeePicker from '../components/common/EmployeePicker';
@@ -192,7 +192,7 @@ const ProjectDetails = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center">
           <button onClick={() => navigate('/projects')} className="mr-4 text-gray-500 hover:text-gray-700">
             <ArrowLeftIcon className="h-6 w-6" />
@@ -200,12 +200,11 @@ const ProjectDetails = () => {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{project.name}</h1>
-              <StatusBadge status={project.status} />
               <select
                 value={project.status}
                 onChange={(e) => handleStatusChange(e.target.value)}
                 disabled={updatingField === 'status' || project.status === 'completed'}
-                className="input w-auto text-sm py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`appearance-auto cursor-pointer rounded-full border-0 pl-3 pr-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed ${getStatusColorClasses(project.status)}`}
                 aria-label="Project status"
               >
                 <option value="planning">Planning</option>
@@ -215,33 +214,31 @@ const ProjectDetails = () => {
                 <option value="completed">Completed</option>
                 <option value="cancelled">Cancelled</option>
               </select>
-              <StatusBadge status={healthStatus} />
-              <span className="text-lg" aria-hidden="true">{getHealthConfig(healthStatus).emoji}</span>
-              {project.status === 'completed' ? (
-                <button
-                  onClick={() => handleStatusChange('in_progress')}
-                  disabled={updatingField === 'status'}
-                  className="btn btn-secondary text-sm"
-                >
-                  Restart Project
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    if (window.confirm('End this project? It will become read-only until restarted.')) {
-                      handleStatusChange('completed');
-                    }
-                  }}
-                  disabled={updatingField === 'status'}
-                  className="btn btn-danger text-sm"
-                >
-                  End Project
-                </button>
-              )}
             </div>
             <p className="text-gray-500 dark:text-gray-400">{project.code} • {project.client?.companyName}</p>
           </div>
         </div>
+        {project.status === 'completed' ? (
+          <button
+            onClick={() => handleStatusChange('in_progress')}
+            disabled={updatingField === 'status'}
+            className="btn btn-secondary text-sm flex-shrink-0"
+          >
+            Restart Project
+          </button>
+        ) : (
+          <button
+            onClick={() => {
+              if (window.confirm('End this project? It will become read-only until restarted.')) {
+                handleStatusChange('completed');
+              }
+            }}
+            disabled={updatingField === 'status'}
+            className="btn btn-danger text-sm flex-shrink-0"
+          >
+            End Project
+          </button>
+        )}
       </div>
       {project.status === 'completed' && (
         <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
@@ -253,8 +250,9 @@ const ProjectDetails = () => {
       <Card>
         <CardBody>
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Project health: <span className={getHealthConfig(healthStatus).text}>{getHealthConfig(healthStatus).label}</span> {getHealthConfig(healthStatus).emoji}
+            <span className="text-base font-medium text-gray-700 dark:text-gray-300">
+              Project health: <span className={getHealthConfig(healthStatus).text}>{getHealthConfig(healthStatus).label}</span>{' '}
+              <span className="text-2xl align-middle" aria-hidden="true">{getHealthConfig(healthStatus).emoji}</span>
             </span>
             <span className={`text-3xl font-bold ${getHealthConfig(healthStatus).text}`}>{deadlineHealth}%</span>
           </div>
@@ -269,12 +267,13 @@ const ProjectDetails = () => {
               Project health is critically low — resolve missed deadlines before creating new cards.
             </p>
           )}
-          <div className="flex justify-between mt-2 text-xs text-gray-500">
+          <div className="flex justify-between items-center mt-2 text-sm text-gray-500">
             <span>Start: {formatDate(project.startDate, 'MMM d, yyyy')}</span>
-            <span>
-              {project.actualEndDate
-                ? `Ended: ${formatDate(project.actualEndDate, 'MMM d, yyyy')}`
-                : 'In progress'}
+            <span className="flex items-center gap-2">
+              <StatusBadge status={project.status} />
+              {project.status === 'completed' && project.actualEndDate && (
+                <span className="text-xs text-gray-400">Ended {formatDate(project.actualEndDate, 'MMM d, yyyy')}</span>
+              )}
             </span>
           </div>
         </CardBody>
@@ -300,7 +299,7 @@ const ProjectDetails = () => {
                 <Tab
                   key={status}
                   className={({ selected }) =>
-                    `px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                    `px-4 py-2.5 text-base font-medium border-b-2 -mb-px transition-colors ${
                       selected
                         ? 'border-primary-900 text-primary-900 dark:border-accent-500 dark:text-accent-500'
                         : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
@@ -308,7 +307,7 @@ const ProjectDetails = () => {
                   }
                 >
                   <span className="flex items-center gap-2">
-                    <StatusBadge status={status} />
+                    <span>{getStatusLabel(status)}</span>
                     <span className="text-xs text-gray-400">{cards.filter(c => c.status === status).length}</span>
                   </span>
                 </Tab>
@@ -317,7 +316,7 @@ const ProjectDetails = () => {
             <Tab.Panels>
               {['todo', 'in_progress', 'done'].map(status => (
                 <Tab.Panel key={status}>
-                  <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar">
+                  <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar animate-fade-in">
                     {cards.filter(c => c.status === status).length === 0 ? (
                       <p className="text-sm text-gray-400 py-8">No cards</p>
                     ) : (
@@ -396,9 +395,12 @@ const ProjectDetails = () => {
         </CardBody>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Team */}
+      <div className="space-y-6">
+          {/* Disconnected: Team section removed from Project Dashboard UI per
+          buildspec-32. Backing data (project.team, team member schema/API) is
+          untouched — re-enable by uncommenting this block if the Team section
+          returns to the dashboard. */}
+          {/*
           <Card>
             <CardHeader>
               <h3 className="text-lg font-semibold">Team</h3>
@@ -427,9 +429,8 @@ const ProjectDetails = () => {
               </div>
             </CardBody>
           </Card>
-        </div>
+          */}
 
-        <div className="space-y-6">
           {/* Disconnected: project budget UI removed per buildspec-18. Backend
           (Project.budget, updateActualBudget, budgetItemSchema) is untouched —
           re-enable by uncommenting this block if budget tracking returns. */}
@@ -493,7 +494,6 @@ const ProjectDetails = () => {
               </div>
             </CardBody>
           </Card>
-        </div>
       </div>
 
       <Modal
