@@ -42,6 +42,7 @@ const userSchema = new mongoose.Schema({
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+      'leaves.view', 'leaves.create', 'leaves.manage',
       'reports.view', 'reports.export',
       'team.view', 'team.manage',
       'settings.view', 'settings.manage',

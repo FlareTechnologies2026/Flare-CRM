@@ -150,6 +150,13 @@ export const expenseAPI = {
   delete: (id) => api.delete(`/expenses/${id}`)
 };
 
+export const leaveAPI = {
+  getAll: (params) => api.get('/leaves', { params }),
+  getBalance: (params) => api.get('/leaves/balance', { params }),
+  apply: (data) => api.post('/leaves', data),
+  updateStatus: (id, data) => api.patch(`/leaves/${id}/status`, data),
+};
+
 export const serviceAPI = {
   getAll: (params) => api.get('/services', { params }),
   getActive: () => api.get('/services/active'),

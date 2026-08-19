@@ -10,6 +10,7 @@ import {
   FolderIcon,
   DocumentTextIcon,
   CurrencyDollarIcon,
+  CalendarDaysIcon,
   UsersIcon,
   ChartBarIcon,
   Cog6ToothIcon,
@@ -26,6 +27,7 @@ const ALL_NAV_ITEMS = [
   { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon, permission: 'quotes.view' },
   { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon, permission: 'invoices.view' },
   { name: 'Expenses', href: '/expenses', icon: CurrencyDollarIcon, permission: 'expenses.view' },
+  { name: 'Leave', href: '/leave', icon: CalendarDaysIcon, permission: 'leaves.view' },
   { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
   { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },
 ];

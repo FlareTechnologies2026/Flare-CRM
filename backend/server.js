@@ -21,6 +21,7 @@ const dashboardRoutes = require('./routes/dashboard');
 const reportRoutes = require('./routes/reports');
 const adminRoutes = require('./routes/admin');
 const expenseRoutes = require('./routes/expenses');
+const leaveRoutes = require('./routes/leaves');
 const contactRoutes = require('./routes/contact');
 
 // Connect to database
@@ -83,6 +84,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/leaves', leaveRoutes);
 app.use('/api/contact', contactRoutes);
 
 // TEMP DEBUG — remove once resolved, see buildspec-05

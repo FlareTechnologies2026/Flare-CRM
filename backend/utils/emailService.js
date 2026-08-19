@@ -18,7 +18,8 @@ const sendEmail = async (options) => {
     if (options.attachments) {
       payload.attachments = options.attachments.map(a => ({
         filename: a.filename,
-        content: a.path ? fs.readFileSync(a.path) : a.content
+        content: a.path ? fs.readFileSync(a.path) : a.content,
+        ...(a.contentType ? { contentType: a.contentType } : {})
       }));
     }
     if (options.cc) payload.cc = options.cc;
@@ -206,6 +207,13 @@ const emailTemplates = {
     const paidByName = expense.paidBy
       ? `${expense.paidBy.firstName} ${expense.paidBy.lastName}`
       : '—';
+    const attachments = expense.receipt?.data
+      ? [{
+          filename: expense.receipt.filename || 'receipt',
+          content: expense.receipt.data,
+          contentType: expense.receipt.contentType
+        }]
+      : undefined;
     return await sendEmail({
       to: recipientEmail,
       subject: `New Expense Logged: ${expense.description}`,
@@ -217,13 +225,18 @@ const emailTemplates = {
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Amount</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${Number(expense.amount).toLocaleString()}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Category</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.category}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Paid By</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${paidByName}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Remarks</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.remarks || 'None'}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${new Date(expense.date).toLocaleDateString()}</td></tr>
         </table>
-      `)
+      `),
+      attachments
     });
   },
 
   expenseLoggedConfirmation: async (expense) => {
+    const paidByName = expense.paidBy
+      ? `${expense.paidBy.firstName} ${expense.paidBy.lastName}`
+      : '—';
     return await sendEmail({
       to: expense.paidBy.email,
       subject: `Your Expense Has Been Logged: ${expense.description}`,
@@ -234,6 +247,8 @@ const emailTemplates = {
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.description}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Amount</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${Number(expense.amount).toLocaleString()}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Category</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.category}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Paid By</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${paidByName}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Remarks</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${expense.remarks || 'None'}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${new Date(expense.date).toLocaleDateString()}</td></tr>
         </table>
       `)

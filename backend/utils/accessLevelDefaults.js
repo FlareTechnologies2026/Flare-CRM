@@ -9,6 +9,7 @@ module.exports = {
     'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
     'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
     'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+    'leaves.view', 'leaves.create', 'leaves.manage',
     'reports.view', 'reports.export',
     'team.view', 'team.manage'
     // deliberately excludes settings.* and users.*
@@ -17,11 +18,13 @@ module.exports = {
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
     'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
-    'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'
+    'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+    'leaves.view', 'leaves.create'
   ],
   intern: [
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
-    'projects.view', 'projects.create', 'projects.edit', 'projects.delete'
+    'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+    'leaves.view', 'leaves.create'
   ]
 };

@@ -10,6 +10,7 @@ const AuditLog = require('./AuditLog');
 const EmailTemplate = require('./EmailTemplate');
 const Settings = require('./Settings');
 const Expense = require('./Expense');
+const Leave = require('./Leave');
 
 module.exports = {
   User,
@@ -23,5 +24,6 @@ module.exports = {
   AuditLog,
   EmailTemplate,
   Settings,
-  Expense
+  Expense,
+  Leave
 };

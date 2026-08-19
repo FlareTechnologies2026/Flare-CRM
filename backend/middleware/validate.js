@@ -389,6 +389,18 @@ const schemas = {
     notifyByEmail: Joi.boolean().default(false)
   }),
 
+  createLeave: Joi.object({
+    leaveType: Joi.string().valid('monthly_paid', 'longer').required(),
+    startDate: Joi.date().required(),
+    endDate: Joi.date().required(),
+    reason: Joi.string().required().max(500)
+    // days is NOT accepted from client — computed server-side
+  }),
+  updateLeaveStatus: Joi.object({
+    status: Joi.string().valid('Approved', 'Rejected').required(),
+    adminComments: Joi.string().allow('').max(500)
+  }),
+
   // Pagination & filtering
   pagination: Joi.object({
     page: Joi.number().integer().min(1).default(1),

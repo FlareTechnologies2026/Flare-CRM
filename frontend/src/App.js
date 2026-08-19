@@ -26,6 +26,7 @@ import Team from './pages/Team';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Expenses from './pages/Expenses';
+import Leave from './pages/Leave';
 import Profile from './pages/Profile';
 import ProjectCreate from './pages/ProjectCreate';
 import InvoiceCreate from './pages/InvoiceCreate';
@@ -40,6 +41,7 @@ const PAGE_PERMISSION = {
   quotes: 'quotes.view',
   invoices: 'invoices.view',
   expenses: 'expenses.view',
+  leave: 'leaves.view',
   team: 'team.view',
   reports: 'reports.view',
   settings: 'settings.view',
@@ -156,6 +158,10 @@ function App() {
           } />
           <Route path="invoices/:id" element={
             <ProtectedRoute page="invoices"><InvoiceDetails /></ProtectedRoute>
+          } />
+
+          <Route path="leave" element={
+            <ProtectedRoute page="leave"><Leave /></ProtectedRoute>
           } />
 
           <Route path="profile" element={<Profile />} />
