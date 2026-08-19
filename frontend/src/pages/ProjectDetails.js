@@ -373,6 +373,12 @@ const ProjectDetails = () => {
                         </div>
                       )}
 
+                      <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2">
+                        Created By: {card.createdBy
+                          ? `${card.createdBy.firstName} ${card.createdBy.lastName}`
+                          : 'Unknown'}
+                      </p>
+
                       <select
                         value={card.status}
                         onChange={(e) => handleCardStatusChange(card, e.target.value)}
@@ -502,6 +508,13 @@ const ProjectDetails = () => {
         title={editingCard ? 'Edit Card' : 'Add Card'}
       >
         <div className="space-y-4">
+          {editingCard && (
+            <p className="text-xs text-gray-400 dark:text-gray-500">
+              Created By: {editingCard.createdBy
+                ? `${editingCard.createdBy.firstName} ${editingCard.createdBy.lastName}`
+                : 'Unknown'}
+            </p>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
             <input
