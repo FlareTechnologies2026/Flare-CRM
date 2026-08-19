@@ -58,6 +58,7 @@ const Leave = () => {
   const [adminComments, setAdminComments] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [reviewBalance, setReviewBalance] = useState(null);
+  const [detailLeave, setDetailLeave] = useState(null);
 
   const computedDays = useMemo(
     () => countBusinessDays(formData.startDate, formData.endDate),
@@ -306,7 +307,11 @@ const Leave = () => {
               </TableRow>
             ) : (
               leaves.map((leave) => (
-                <TableRow key={leave._id}>
+                <TableRow
+                  key={leave._id}
+                  onClick={() => setDetailLeave(leave)}
+                  className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40"
+                >
                   {canManage && (
                     <TableCell>
                       <p className="font-medium text-gray-900 dark:text-white">{applicantName(leave)}</p>
@@ -328,24 +333,26 @@ const Leave = () => {
                   </TableCell>
                   {canManage && (
                     <TableCell>
+                      <div onClick={(e) => e.stopPropagation()}>
                       {leave.status === 'Pending' ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-center gap-2">
                           <button
                             onClick={() => openReview(leave, 'Approved')}
-                            className="text-sm text-emerald-600 hover:text-emerald-800 dark:text-emerald-400"
+                            className="btn btn-success text-xs px-3 py-1"
                           >
                             Approve
                           </button>
                           <button
                             onClick={() => openReview(leave, 'Rejected')}
-                            className="text-sm text-red-600 hover:text-red-800 dark:text-red-400"
+                            className="btn btn-danger text-xs px-3 py-1"
                           >
                             Reject
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">—</span>
+                        <span className="text-xs text-gray-400 block text-center">—</span>
                       )}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>
@@ -482,6 +489,78 @@ const Leave = () => {
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+      <Modal
+        isOpen={!!detailLeave}
+        onClose={() => setDetailLeave(null)}
+        title="Leave application"
+      >
+        {detailLeave && (
+          <div className="space-y-3 text-sm">
+            {canManage && (
+              <div>
+                <p className="text-gray-500">Applicant</p>
+                <p className="font-medium text-gray-900 dark:text-white">
+                  {applicantName(detailLeave)}
+                  <span className="ml-2 text-xs text-gray-500 capitalize">
+                    {detailLeave.user?.role?.replace('_', ' ')}
+                  </span>
+                </p>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-gray-500">Type</p>
+                <p className="font-medium">{leaveTypeLabel(detailLeave.leaveType)}</p>
+              </div>
+              <div>
+                <p className="text-gray-500">Days</p>
+                <p className="font-medium">{detailLeave.days}</p>
+              </div>
+              <div>
+                <p className="text-gray-500">From</p>
+                <p className="font-medium">{formatDate(detailLeave.startDate, 'MMM d, yyyy')}</p>
+              </div>
+              <div>
+                <p className="text-gray-500">To</p>
+                <p className="font-medium">{formatDate(detailLeave.endDate, 'MMM d, yyyy')}</p>
+              </div>
+            </div>
+            <div>
+              <p className="text-gray-500">Status</p>
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusClasses[detailLeave.status] || ''}`}>
+                {detailLeave.status}
+              </span>
+            </div>
+            <div>
+              <p className="text-gray-500">Reason</p>
+              <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
+                {detailLeave.reason}
+              </p>
+            </div>
+            {detailLeave.adminComments && (
+              <div>
+                <p className="text-gray-500">Admin comments</p>
+                <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
+                  {detailLeave.adminComments}
+                </p>
+              </div>
+            )}
+            {detailLeave.reviewedBy && (
+              <div>
+                <p className="text-gray-500">Reviewed by</p>
+                <p className="font-medium">
+                  {detailLeave.reviewedBy.firstName} {detailLeave.reviewedBy.lastName}
+                  {detailLeave.reviewedAt && (
+                    <span className="ml-2 text-xs text-gray-500">
+                      {formatDate(detailLeave.reviewedAt, 'MMM d, yyyy')}
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
         )}
       </Modal>
     </div>
