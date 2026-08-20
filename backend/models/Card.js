@@ -8,7 +8,13 @@ const cardSchema = new mongoose.Schema({
   },
   description: {
     type: String,
-    trim: true
+    trim: true,
+    maxlength: [500, 'Description cannot exceed 500 characters']
+  },
+  fileLink: {
+    type: String,
+    trim: true,
+    default: ''
   },
   project: {
     type: mongoose.Schema.Types.ObjectId,

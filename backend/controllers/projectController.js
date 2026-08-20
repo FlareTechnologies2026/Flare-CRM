@@ -263,6 +263,7 @@ exports.createCard = asyncHandler(async (req, res, next) => {
   const card = await Card.create({
     title: req.body.title,
     description: req.body.description,
+    fileLink: req.body.fileLink || '',
     status: req.body.status || 'todo',
     assignees: req.body.assignees || [],
     deadline: req.body.deadline || null,
@@ -326,6 +327,7 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
 
   if (req.body.title !== undefined) card.title = req.body.title;
   if (req.body.description !== undefined) card.description = req.body.description;
+  if (req.body.fileLink !== undefined) card.fileLink = req.body.fileLink;
   if (req.body.status !== undefined) {
     if (req.body.status === 'done' && card.status !== 'done') {
       card.doneAt = new Date();

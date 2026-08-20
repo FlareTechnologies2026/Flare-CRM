@@ -259,7 +259,10 @@ const schemas = {
 
   createCard: Joi.object({
     title: Joi.string().required(),
-    description: Joi.string().allow(''),
+    description: Joi.string().allow('').max(500),
+    fileLink: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').messages({
+      'string.uri': 'File link must be a valid URL'
+    }),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
     assignees: Joi.array().items(Joi.string()),
     deadline: Joi.date().allow(null)
@@ -267,7 +270,10 @@ const schemas = {
 
   updateCard: Joi.object({
     title: Joi.string(),
-    description: Joi.string().allow(''),
+    description: Joi.string().allow('').max(500),
+    fileLink: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').messages({
+      'string.uri': 'File link must be a valid URL'
+    }),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
     assignees: Joi.array().items(Joi.string()),
     deadline: Joi.date().allow(null)

@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Tab } from '@headlessui/react';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge, getStatusColorClasses, getStatusLabel } from '../components/common/Badge';
 import { getHealthConfig } from '../components/common/HealthIndicator';
 import Modal from '../components/common/Modal';
 import EmployeePicker from '../components/common/EmployeePicker';
 import { projectAPI, cardAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
@@ -15,6 +16,7 @@ import { formatDate } from '../utils/dateUtils';
 const ProjectDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,10 +26,26 @@ const ProjectDetails = () => {
   const [healthStatus, setHealthStatus] = useState('perfect');
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState(null);
-  const [cardForm, setCardForm] = useState({ title: '', description: '', status: 'todo', assignees: [], deadline: '' });
+  const [cardForm, setCardForm] = useState({ title: '', description: '', fileLink: '', status: 'todo', assignees: [], deadline: '' });
   const [savingCard, setSavingCard] = useState(false);
   const [deadlinePromptCard, setDeadlinePromptCard] = useState(null);
   const [deadlinePromptValue, setDeadlinePromptValue] = useState('');
+  const [cardAssigneeFilter, setCardAssigneeFilter] = useState('');
+
+  const canManageCards = user?.role === 'superadmin' || user?.role === 'admin';
+  const cardAssignees = useMemo(() => {
+    const map = new Map();
+    cards.forEach(c => (c.assignees || []).forEach(a => {
+      if (a._id) map.set(a._id, `${a.firstName} ${a.lastName}`);
+    }));
+    return Array.from(map, ([id, name]) => ({ id, name }));
+  }, [cards]);
+  const visibleCards = cards.filter(c => {
+    if (!cardAssigneeFilter) return true;
+    const ids = (c.assignees || []).map(a => a._id || a);
+    if (cardAssigneeFilter === 'me') return ids.includes(user._id);
+    return ids.includes(cardAssigneeFilter);
+  });
 
   useEffect(() => {
     fetchProject();
@@ -87,7 +105,7 @@ const ProjectDetails = () => {
 
   const openNewCardModal = () => {
     setEditingCard(null);
-    setCardForm({ title: '', description: '', status: 'todo', assignees: [], deadline: '' });
+    setCardForm({ title: '', description: '', fileLink: '', status: 'todo', assignees: [], deadline: '' });
     setCardModalOpen(true);
   };
 
@@ -96,6 +114,7 @@ const ProjectDetails = () => {
     setCardForm({
       title: card.title,
       description: card.description || '',
+      fileLink: card.fileLink || '',
       status: card.status,
       assignees: card.assignees || [],
       deadline: card.deadline ? card.deadline.slice(0, 10) : ''
@@ -117,6 +136,7 @@ const ProjectDetails = () => {
       const payload = {
         title: cardForm.title,
         description: cardForm.description,
+        fileLink: cardForm.fileLink,
         status: cardForm.status,
         assignees: cardForm.assignees.map(u => u._id),
         deadline: cardForm.deadline || null
@@ -293,6 +313,29 @@ const ProjectDetails = () => {
           <h3 className="text-lg font-semibold">Cards</h3>
         </CardHeader>
         <CardBody>
+          <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
+            {!canManageCards && (
+              <button
+                onClick={() => setCardAssigneeFilter(cardAssigneeFilter === 'me' ? '' : 'me')}
+                className={`btn text-xs ${cardAssigneeFilter === 'me' ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {cardAssigneeFilter === 'me' ? 'Showing my cards' : 'My cards'}
+              </button>
+            )}
+            {canManageCards && (
+              <select
+                value={cardAssigneeFilter}
+                onChange={(e) => setCardAssigneeFilter(e.target.value)}
+                className="input w-auto text-xs py-1.5"
+                aria-label="Filter cards by employee"
+              >
+                <option value="">All employees</option>
+                {cardAssignees.map(a => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            )}
+          </div>
           <Tab.Group>
             <Tab.List className="flex gap-2 border-b border-gray-200 dark:border-gray-700 mb-4">
               {['todo', 'in_progress', 'done'].map(status => (
@@ -308,7 +351,7 @@ const ProjectDetails = () => {
                 >
                   <span className="flex items-center gap-2">
                     <span>{getStatusLabel(status)}</span>
-                    <span className="text-xs text-gray-400">{cards.filter(c => c.status === status).length}</span>
+                    <span className="text-xs text-gray-400">{visibleCards.filter(c => c.status === status).length}</span>
                   </span>
                 </Tab>
               ))}
@@ -317,27 +360,27 @@ const ProjectDetails = () => {
               {['todo', 'in_progress', 'done'].map(status => (
                 <Tab.Panel key={status}>
                   <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory scroll-smooth board-scrollbar animate-fade-in">
-                    {cards.filter(c => c.status === status).length === 0 ? (
+                    {visibleCards.filter(c => c.status === status).length === 0 ? (
                       <p className="text-sm text-gray-400 py-8">No cards</p>
                     ) : (
-                      cards.filter(c => c.status === status).map(card => (
+                      visibleCards.filter(c => c.status === status).map(card => (
                     <div
                       key={card._id}
                       className="w-72 flex-shrink-0 snap-start p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="flex items-start justify-between gap-2">
                         {isCardLocked(card) ? (
-                          <div className="flex-1">
-                            <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-900 dark:text-white break-words">{card.title}</p>
                             {card.description && (
-                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 break-words">{card.description}</p>
                             )}
                           </div>
                         ) : (
-                          <button onClick={() => openEditCardModal(card)} className="text-left flex-1">
-                            <p className="font-semibold text-gray-900 dark:text-white">{card.title}</p>
+                          <button onClick={() => openEditCardModal(card)} className="text-left flex-1 min-w-0">
+                            <p className="font-semibold text-gray-900 dark:text-white break-words">{card.title}</p>
                             {card.description && (
-                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{card.description}</p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 break-words">{card.description}</p>
                             )}
                           </button>
                         )}
@@ -378,6 +421,19 @@ const ProjectDetails = () => {
                           ? `${card.createdBy.firstName} ${card.createdBy.lastName}`
                           : 'Unknown'}
                       </p>
+
+                      {card.fileLink && (
+                        <a
+                          href={card.fileLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2 inline-flex items-center gap-1 text-[11px] text-primary-600 hover:text-primary-800 dark:text-primary-400 break-all"
+                        >
+                          <PaperClipIcon className="h-3 w-3 flex-shrink-0" />
+                          Attached file
+                        </a>
+                      )}
 
                       <select
                         value={card.status}
@@ -545,8 +601,24 @@ const ProjectDetails = () => {
             <textarea
               className="input"
               rows={3}
+              maxLength={500}
               value={cardForm.description}
               onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
+            />
+            <p className="mt-1 text-xs text-gray-400 text-right">
+              {cardForm.description.length}/500
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              File link <span className="text-gray-400 font-normal">(optional — e.g. Google Drive)</span>
+            </label>
+            <input
+              type="url"
+              className="input"
+              placeholder="https://drive.google.com/..."
+              value={cardForm.fileLink}
+              onChange={(e) => setCardForm({ ...cardForm, fileLink: e.target.value })}
             />
           </div>
           <div>
