@@ -310,19 +310,9 @@ const ProjectDetails = () => {
             <PlusIcon className="h-4 w-4" /> Add Card
           </button>
         }>
-          <h3 className="text-lg font-semibold">Cards</h3>
-        </CardHeader>
-        <CardBody>
-          <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
-            {!canManageCards && (
-              <button
-                onClick={() => setCardAssigneeFilter(cardAssigneeFilter === 'me' ? '' : 'me')}
-                className={`btn text-xs ${cardAssigneeFilter === 'me' ? 'btn-primary' : 'btn-secondary'}`}
-              >
-                {cardAssigneeFilter === 'me' ? 'Showing my cards' : 'My cards'}
-              </button>
-            )}
-            {canManageCards && (
+          <div className="flex items-center gap-4 flex-wrap">
+            <h3 className="text-lg font-semibold">Cards</h3>
+            {canManageCards ? (
               <select
                 value={cardAssigneeFilter}
                 onChange={(e) => setCardAssigneeFilter(e.target.value)}
@@ -334,8 +324,17 @@ const ProjectDetails = () => {
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
+            ) : (
+              <button
+                onClick={() => setCardAssigneeFilter(cardAssigneeFilter === 'me' ? '' : 'me')}
+                className={`btn text-xs ${cardAssigneeFilter === 'me' ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {cardAssigneeFilter === 'me' ? 'Showing my cards' : 'My cards'}
+              </button>
             )}
           </div>
+        </CardHeader>
+        <CardBody>
           <Tab.Group>
             <Tab.List className="flex gap-2 border-b border-gray-200 dark:border-gray-700 mb-4">
               {['todo', 'in_progress', 'done'].map(status => (
