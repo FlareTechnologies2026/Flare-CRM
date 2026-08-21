@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   PlusIcon,
+  ArrowUpTrayIcon,
   MagnifyingGlassIcon,
   FunnelIcon,
   UserGroupIcon,
@@ -15,6 +16,7 @@ import {
 import { Card, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
+import ImportLeadsModal from '../components/ImportLeadsModal';
 import { leadAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -30,6 +32,7 @@ const Leads = () => {
   const [filters, setFilters] = useState({ stage: '', source: '', priority: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [services, setServices] = useState([]);
   const [salesReps, setSalesReps] = useState([]);
   const [formData, setFormData] = useState({
@@ -151,13 +154,22 @@ const Leads = () => {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Lead Management</h1>
           <p className="text-gray-500 dark:text-gray-400">Track and manage your sales pipeline</p>
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200 mt-4 sm:mt-0"
-        >
-          <PlusIcon className="h-4 w-4 mr-2" />
-          Add Lead
-        </button>
+        <div className="flex items-center gap-3 mt-4 sm:mt-0">
+          <button
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+          >
+            <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
+            Import CSV
+          </button>
+          <button
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+          >
+            <PlusIcon className="h-4 w-4 mr-2" />
+            Add Lead
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -568,6 +580,11 @@ const Leads = () => {
           </div>
         </form>
       </Modal>
+      <ImportLeadsModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onComplete={fetchLeads}
+      />
     </div>
   );
 };
