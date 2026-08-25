@@ -3,7 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
-import { clientAPI } from '../services/api';
+import { HealthCell } from '../components/common/HealthIndicator';
+import { clientAPI, projectAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -17,9 +18,11 @@ const ClientDetails = () => {
   const [updatingField, setUpdatingField] = useState(null);
   const [budgetSummary, setBudgetSummary] = useState(null);
   const [budgetInput, setBudgetInput] = useState('');
+  const [clientProjects, setClientProjects] = useState([]);
 
   useEffect(() => {
     fetchClient();
+    fetchClientProjects();
   }, [id]);
 
   const fetchBudgetSummary = async (clientId) => {
@@ -29,6 +32,16 @@ const ClientDetails = () => {
     } catch (error) {
       console.error('Error fetching budget summary:', error);
       setBudgetSummary(null);
+    }
+  };
+
+  const fetchClientProjects = async () => {
+    try {
+      const response = await projectAPI.getAll({ client: id, limit: 100 });
+      setClientProjects(response.data.data || []);
+    } catch (error) {
+      console.error('Error fetching client projects:', error);
+      setClientProjects([]);
     }
   };
 
@@ -176,6 +189,38 @@ const ClientDetails = () => {
                   </div>
                 ))}
               </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <h3 className="text-lg font-semibold">Projects</h3>
+            </CardHeader>
+            <CardBody>
+              {clientProjects.length > 0 ? (
+                <div className="space-y-3">
+                  {clientProjects.map((project) => (
+                    <Link
+                      key={project._id}
+                      to={`/projects/${project._id}`}
+                      className="flex items-center justify-between gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-gray-900 dark:text-white truncate">{project.name}</p>
+                        <p className="text-sm text-gray-500 mt-0.5">
+                          {project.startDate ? format(new Date(project.startDate), 'MMM d, yyyy') : '—'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        <HealthCell percentage={project.deadlineHealth} status={project.healthStatus} />
+                        <StatusBadge status={project.status} />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500 text-center py-4">No projects yet</p>
+              )}
             </CardBody>
           </Card>
 

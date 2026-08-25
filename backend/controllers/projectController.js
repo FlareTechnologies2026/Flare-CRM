@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const Client = require('../models/Client');
 const Card = require('../models/Card');
@@ -8,6 +9,42 @@ const { notifyCardAssignment } = require('../utils/notifications');
 const { calculateDeadlineHealth, getHealthStatus, MIN_HEALTH } = require('../utils/deadlineHealth');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
+
+/** Next occurrence deadline (date-only), anchored on completion day. */
+const computeNextOccurrenceDate = (recurrence, fromDate = new Date()) => {
+  const today = new Date(fromDate);
+  today.setHours(0, 0, 0, 0);
+
+  if (recurrence.type === 'daily') {
+    const next = new Date(today);
+    next.setDate(next.getDate() + 1);
+    return next;
+  }
+
+  if (recurrence.type === 'weekly') {
+    const days = recurrence.daysOfWeek || [];
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidate = new Date(today);
+      candidate.setDate(candidate.getDate() + offset);
+      if (days.includes(candidate.getDay())) return candidate;
+    }
+    const fallback = new Date(today);
+    fallback.setDate(fallback.getDate() + 7);
+    return fallback;
+  }
+
+  if (recurrence.type === 'monthly') {
+    const dayOfMonth = recurrence.dayOfMonth;
+    const targetMonth = today.getMonth() + 1;
+    const targetYear = today.getFullYear() + Math.floor(targetMonth / 12);
+    const normalizedMonth = targetMonth % 12;
+    const lastDayOfTarget = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+    const clampedDay = Math.min(dayOfMonth, lastDayOfTarget);
+    return new Date(targetYear, normalizedMonth, clampedDay);
+  }
+
+  return null;
+};
 
 const stripRemovedProjectFields = (body = {}) => {
   const cleaned = { ...body };
@@ -260,6 +297,12 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('A deadline is required for an In Progress card', 400));
   }
 
+  const recurrence = req.body.recurrence || { type: 'none' };
+  const recurrenceSeriesId =
+    recurrence.type && recurrence.type !== 'none'
+      ? new mongoose.Types.ObjectId()
+      : undefined;
+
   const card = await Card.create({
     title: req.body.title,
     description: req.body.description,
@@ -269,7 +312,9 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     deadline: req.body.deadline || null,
     doneAt: req.body.status === 'done' ? new Date() : null,
     project: req.params.id,
-    createdBy: req.user._id
+    createdBy: req.user._id,
+    recurrence,
+    recurrenceSeriesId
   });
 
   card.assignees.forEach(userId => {
@@ -324,20 +369,52 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
   }
 
   const previousAssignees = card.assignees.map(id => id.toString());
+  const transitioningToDone = req.body.status === 'done' && card.status !== 'done';
 
   if (req.body.title !== undefined) card.title = req.body.title;
   if (req.body.description !== undefined) card.description = req.body.description;
   if (req.body.fileLink !== undefined) card.fileLink = req.body.fileLink;
   if (req.body.status !== undefined) {
-    if (req.body.status === 'done' && card.status !== 'done') {
+    if (transitioningToDone) {
       card.doneAt = new Date();
     }
     card.status = req.body.status;
   }
   if (req.body.deadline !== undefined) card.deadline = req.body.deadline;
   if (req.body.assignees !== undefined) card.assignees = req.body.assignees;
+  if (req.body.recurrence !== undefined) {
+    card.recurrence = req.body.recurrence;
+    if (req.body.recurrence.type && req.body.recurrence.type !== 'none' && !card.recurrenceSeriesId) {
+      card.recurrenceSeriesId = new mongoose.Types.ObjectId();
+    }
+  }
 
   await card.save();
+
+  // On first transition into Done, spawn the next occurrence for recurring cards
+  if (transitioningToDone && card.recurrence?.type && card.recurrence.type !== 'none') {
+    const nextDeadline = computeNextOccurrenceDate(card.recurrence, card.doneAt || new Date());
+    if (nextDeadline) {
+      const nextCard = await Card.create({
+        title: card.title,
+        description: card.description,
+        fileLink: card.fileLink || '',
+        project: card.project,
+        assignees: card.assignees,
+        recurrence: card.recurrence,
+        recurrenceSeriesId: card.recurrenceSeriesId,
+        status: 'todo',
+        deadline: nextDeadline,
+        doneAt: null,
+        createdBy: card.createdBy
+      });
+
+      nextCard.assignees.forEach(userId => {
+        notifyCardAssignment({ cardId: nextCard._id, userId, assignedBy: req.user._id })
+          .catch(err => console.error('[notifications] Card assignment email failed:', err));
+      });
+    }
+  }
 
   // Notify only newly-added assignees, not everyone on every save
   const newAssignees = card.assignees

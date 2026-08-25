@@ -41,6 +41,27 @@ const cardSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
+  },
+  recurrence: {
+    type: {
+      type: String,
+      enum: ['none', 'daily', 'weekly', 'monthly'],
+      default: 'none'
+    },
+    daysOfWeek: [{
+      type: Number,
+      min: 0,
+      max: 6
+    }],
+    dayOfMonth: {
+      type: Number,
+      min: 1,
+      max: 31
+    }
+  },
+  // Stable id shared by every occurrence in a recurring series (not a ref)
+  recurrenceSeriesId: {
+    type: mongoose.Schema.Types.ObjectId
   }
 }, {
   timestamps: true
@@ -48,5 +69,6 @@ const cardSchema = new mongoose.Schema({
 
 cardSchema.index({ project: 1, status: 1 });
 cardSchema.index({ assignees: 1 });
+cardSchema.index({ recurrenceSeriesId: 1 });
 
 module.exports = mongoose.model('Card', cardSchema);

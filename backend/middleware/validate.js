@@ -265,7 +265,22 @@ const schemas = {
     }),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
     assignees: Joi.array().items(Joi.string()),
-    deadline: Joi.date().allow(null)
+    deadline: Joi.date().allow(null),
+    recurrence: Joi.object({
+      type: Joi.string().valid('none', 'daily', 'weekly', 'monthly'),
+      daysOfWeek: Joi.when('type', {
+        is: 'weekly',
+        then: Joi.array().items(Joi.number().integer().min(0).max(6)).min(1).required()
+          .messages({ 'array.min': 'Select at least one weekday for weekly recurrence' }),
+        otherwise: Joi.array().items(Joi.number().integer().min(0).max(6)).optional()
+      }),
+      dayOfMonth: Joi.when('type', {
+        is: 'monthly',
+        then: Joi.number().integer().min(1).max(31).required()
+          .messages({ 'any.required': 'Day of month is required for monthly recurrence' }),
+        otherwise: Joi.number().integer().min(1).max(31).allow(null).optional()
+      })
+    })
   }),
 
   updateCard: Joi.object({
@@ -276,7 +291,22 @@ const schemas = {
     }),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
     assignees: Joi.array().items(Joi.string()),
-    deadline: Joi.date().allow(null)
+    deadline: Joi.date().allow(null),
+    recurrence: Joi.object({
+      type: Joi.string().valid('none', 'daily', 'weekly', 'monthly'),
+      daysOfWeek: Joi.when('type', {
+        is: 'weekly',
+        then: Joi.array().items(Joi.number().integer().min(0).max(6)).min(1).required()
+          .messages({ 'array.min': 'Select at least one weekday for weekly recurrence' }),
+        otherwise: Joi.array().items(Joi.number().integer().min(0).max(6)).optional()
+      }),
+      dayOfMonth: Joi.when('type', {
+        is: 'monthly',
+        then: Joi.number().integer().min(1).max(31).required()
+          .messages({ 'any.required': 'Day of month is required for monthly recurrence' }),
+        otherwise: Joi.number().integer().min(1).max(31).allow(null).optional()
+      })
+    })
   }),
 
   addTimeEntry: Joi.object({

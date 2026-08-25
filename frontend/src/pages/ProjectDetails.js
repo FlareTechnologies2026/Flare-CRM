@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Tab } from '@headlessui/react';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon, PaperClipIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge, getStatusColorClasses, getStatusLabel } from '../components/common/Badge';
 import { getHealthConfig } from '../components/common/HealthIndicator';
@@ -12,6 +12,27 @@ import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+
+const WEEKDAY_LABELS = [
+  { value: 0, label: 'Sun' },
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' }
+];
+
+const defaultRecurrence = () => ({ type: 'none', daysOfWeek: [], dayOfMonth: '' });
+const defaultCardForm = () => ({
+  title: '',
+  description: '',
+  fileLink: '',
+  status: 'todo',
+  assignees: [],
+  deadline: '',
+  recurrence: defaultRecurrence()
+});
 
 const ProjectDetails = () => {
   const { id } = useParams();
@@ -26,7 +47,7 @@ const ProjectDetails = () => {
   const [healthStatus, setHealthStatus] = useState('perfect');
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState(null);
-  const [cardForm, setCardForm] = useState({ title: '', description: '', fileLink: '', status: 'todo', assignees: [], deadline: '' });
+  const [cardForm, setCardForm] = useState(defaultCardForm);
   const [savingCard, setSavingCard] = useState(false);
   const [deadlinePromptCard, setDeadlinePromptCard] = useState(null);
   const [deadlinePromptValue, setDeadlinePromptValue] = useState('');
@@ -105,7 +126,7 @@ const ProjectDetails = () => {
 
   const openNewCardModal = () => {
     setEditingCard(null);
-    setCardForm({ title: '', description: '', fileLink: '', status: 'todo', assignees: [], deadline: '' });
+    setCardForm(defaultCardForm());
     setCardModalOpen(true);
   };
 
@@ -117,7 +138,12 @@ const ProjectDetails = () => {
       fileLink: card.fileLink || '',
       status: card.status,
       assignees: card.assignees || [],
-      deadline: card.deadline ? card.deadline.slice(0, 10) : ''
+      deadline: card.deadline ? card.deadline.slice(0, 10) : '',
+      recurrence: {
+        type: card.recurrence?.type || 'none',
+        daysOfWeek: card.recurrence?.daysOfWeek || [],
+        dayOfMonth: card.recurrence?.dayOfMonth != null ? String(card.recurrence.dayOfMonth) : ''
+      }
     });
     setCardModalOpen(true);
   };
@@ -131,15 +157,34 @@ const ProjectDetails = () => {
       toast.error('A deadline is required for an In Progress card');
       return;
     }
+    if (cardForm.recurrence.type === 'weekly' && cardForm.recurrence.daysOfWeek.length === 0) {
+      toast.error('Select at least one weekday for weekly recurrence');
+      return;
+    }
+    if (cardForm.recurrence.type === 'monthly') {
+      const day = parseInt(cardForm.recurrence.dayOfMonth, 10);
+      if (!day || day < 1 || day > 31) {
+        toast.error('Enter a day of month between 1 and 31');
+        return;
+      }
+    }
     setSavingCard(true);
     try {
+      const recurrence = { type: cardForm.recurrence.type };
+      if (cardForm.recurrence.type === 'weekly') {
+        recurrence.daysOfWeek = cardForm.recurrence.daysOfWeek;
+      }
+      if (cardForm.recurrence.type === 'monthly') {
+        recurrence.dayOfMonth = parseInt(cardForm.recurrence.dayOfMonth, 10);
+      }
       const payload = {
         title: cardForm.title,
         description: cardForm.description,
         fileLink: cardForm.fileLink,
         status: cardForm.status,
         assignees: cardForm.assignees.map(u => u._id),
-        deadline: cardForm.deadline || null
+        deadline: cardForm.deadline || null,
+        recurrence
       };
       if (editingCard) {
         await cardAPI.update(id, editingCard._id, payload);
@@ -399,6 +444,13 @@ const ProjectDetails = () => {
                         </span>
                       )}
 
+                      {card.recurrence?.type && card.recurrence.type !== 'none' && (
+                        <span className="inline-flex items-center gap-1 mt-2 ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                          <ArrowPathIcon className="h-3 w-3" />
+                          Recurring
+                        </span>
+                      )}
+
                       {card.assignees?.length > 0 && (
                         <div className="flex -space-x-1.5 mt-3">
                           {card.assignees.map(u => (
@@ -640,6 +692,76 @@ const ProjectDetails = () => {
                 className="input"
                 value={cardForm.deadline}
                 onChange={(e) => setCardForm({ ...cardForm, deadline: e.target.value })}
+              />
+            </div>
+          )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Recurring</label>
+            <select
+              className="input"
+              value={cardForm.recurrence.type}
+              onChange={(e) => setCardForm({
+                ...cardForm,
+                recurrence: {
+                  ...cardForm.recurrence,
+                  type: e.target.value,
+                  daysOfWeek: e.target.value === 'weekly' ? cardForm.recurrence.daysOfWeek : [],
+                  dayOfMonth: e.target.value === 'monthly' ? cardForm.recurrence.dayOfMonth : ''
+                }
+              })}
+            >
+              <option value="none">Does not repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          {cardForm.recurrence.type === 'weekly' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Repeat on</label>
+              <div className="flex flex-wrap gap-2">
+                {WEEKDAY_LABELS.map(({ value, label }) => {
+                  const selected = cardForm.recurrence.daysOfWeek.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        const days = selected
+                          ? cardForm.recurrence.daysOfWeek.filter(d => d !== value)
+                          : [...cardForm.recurrence.daysOfWeek, value].sort((a, b) => a - b);
+                        setCardForm({
+                          ...cardForm,
+                          recurrence: { ...cardForm.recurrence, daysOfWeek: days }
+                        });
+                      }}
+                      className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                        selected
+                          ? 'bg-primary-600 text-white border-primary-600'
+                          : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {cardForm.recurrence.type === 'monthly' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Day of month</label>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                className="input"
+                placeholder="1–31"
+                value={cardForm.recurrence.dayOfMonth}
+                onChange={(e) => setCardForm({
+                  ...cardForm,
+                  recurrence: { ...cardForm.recurrence, dayOfMonth: e.target.value }
+                })}
               />
             </div>
           )}
