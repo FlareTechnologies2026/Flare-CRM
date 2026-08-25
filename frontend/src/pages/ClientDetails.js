@@ -5,6 +5,7 @@ import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
 import { clientAPI, projectAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -13,11 +14,14 @@ const ClientDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { formatCurrency } = useCurrency();
+  const { user, isSuperAdmin } = useAuth();
+  const canEditClient = isSuperAdmin || user?.permissions?.includes('clients.edit');
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingField, setUpdatingField] = useState(null);
   const [budgetSummary, setBudgetSummary] = useState(null);
   const [budgetInput, setBudgetInput] = useState('');
+  const [monthlyRetainerInput, setMonthlyRetainerInput] = useState('');
   const [clientProjects, setClientProjects] = useState([]);
 
   useEffect(() => {
@@ -51,6 +55,7 @@ const ClientDetails = () => {
       const data = response.data.data;
       setClient(data);
       setBudgetInput(data.allocatedBudget != null ? String(data.allocatedBudget) : '');
+      setMonthlyRetainerInput(data.monthlyRetainer != null ? String(data.monthlyRetainer) : '');
       await fetchBudgetSummary(data._id);
     } catch (error) {
       toast.error('Client not found');
@@ -102,6 +107,25 @@ const ClientDetails = () => {
       await fetchClient();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update budget');
+    } finally {
+      setUpdatingField(null);
+    }
+  };
+
+  const handleMonthlyRetainerSave = async () => {
+    if (!client) return;
+    const parsed = monthlyRetainerInput === '' ? null : parseFloat(monthlyRetainerInput);
+    if (parsed !== null && (Number.isNaN(parsed) || parsed < 0)) {
+      toast.error('Monthly retainer must be a non-negative number');
+      return;
+    }
+    setUpdatingField('monthlyRetainer');
+    try {
+      await clientAPI.update(client._id, { monthlyRetainer: parsed });
+      toast.success('Monthly retainer updated');
+      await fetchClient();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update monthly retainer');
     } finally {
       setUpdatingField(null);
     }
@@ -232,37 +256,75 @@ const ClientDetails = () => {
             </CardHeader>
             <CardBody className="space-y-4">
               <div>
-                <dt className="text-sm text-gray-500">Total Revenue</dt>
-                <dd className="text-2xl font-bold text-primary-900 dark:text-white">
-                  {formatCurrency(client.totalRevenue || 0)}
-                </dd>
+                <label className="text-sm text-gray-500 block mb-1">Monthly Retainer</label>
+                {canEditClient ? (
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={monthlyRetainerInput}
+                      onChange={(e) => setMonthlyRetainerInput(e.target.value)}
+                      className="input text-sm"
+                      placeholder="Not set"
+                      disabled={updatingField === 'monthlyRetainer'}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleMonthlyRetainerSave}
+                      disabled={updatingField === 'monthlyRetainer'}
+                      className="btn btn-secondary text-sm whitespace-nowrap"
+                    >
+                      Save
+                    </button>
+                  </div>
+                ) : (
+                  <dd className="text-lg font-medium text-gray-900 dark:text-white">
+                    {client.monthlyRetainer != null ? formatCurrency(client.monthlyRetainer) : 'Not set'}
+                  </dd>
+                )}
               </div>
               <div>
-                <label className="text-sm text-gray-500 block mb-1">Allocated Budget</label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={budgetInput}
-                    onChange={(e) => setBudgetInput(e.target.value)}
-                    className="input text-sm"
-                    placeholder="Not set"
-                    disabled={updatingField === 'budget'}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleBudgetSave}
-                    disabled={updatingField === 'budget'}
-                    className="btn btn-secondary text-sm whitespace-nowrap"
-                  >
-                    Save
-                  </button>
-                </div>
-                {budgetSummary?.allocatedBudget != null && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Committed: {formatCurrency(budgetSummary.committed || 0)}
-                  </p>
+                <label className="text-sm text-gray-500 block mb-1">Budget</label>
+                {canEditClient ? (
+                  <>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={budgetInput}
+                        onChange={(e) => setBudgetInput(e.target.value)}
+                        className="input text-sm"
+                        placeholder="Not set"
+                        disabled={updatingField === 'budget'}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleBudgetSave}
+                        disabled={updatingField === 'budget'}
+                        className="btn btn-secondary text-sm whitespace-nowrap"
+                      >
+                        Save
+                      </button>
+                    </div>
+                    {budgetSummary?.allocatedBudget != null && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Committed: {formatCurrency(budgetSummary.committed || 0)}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <dd className="text-lg font-medium text-gray-900 dark:text-white">
+                      {client.allocatedBudget != null ? formatCurrency(client.allocatedBudget) : 'Not set'}
+                    </dd>
+                    {budgetSummary?.allocatedBudget != null && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Committed: {formatCurrency(budgetSummary.committed || 0)}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
               <div>
@@ -285,23 +347,6 @@ const ClientDetails = () => {
                 <dt className="text-sm text-gray-500">Payment Terms</dt>
                 <dd className="text-sm">{client.paymentTerms || 30} days</dd>
               </div>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <h3 className="text-lg font-semibold">Address</h3>
-            </CardHeader>
-            <CardBody>
-              {client.address?.street ? (
-                <div className="text-sm text-gray-700 dark:text-gray-300">
-                  <p>{client.address.street}</p>
-                  <p>{client.address.city}, {client.address.state} {client.address.zipCode}</p>
-                  <p>{client.address.country}</p>
-                </div>
-              ) : (
-                <p className="text-gray-500">No address provided</p>
-              )}
             </CardBody>
           </Card>
         </div>

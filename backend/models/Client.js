@@ -280,6 +280,11 @@ const clientSchema = new mongoose.Schema({
     min: 0,
     default: null
   },
+  monthlyRetainer: {
+    type: Number,
+    min: 0,
+    default: null
+  },
   creditLimit: {
     type: Number,
     default: 0
