@@ -41,7 +41,7 @@ router.delete('/:id/cards/:cardId', checkPermission('projects.delete'), deleteCa
 // Team
 router.post('/:id/team', checkPermission('projects.edit'), addTeamMember);
 router.put('/:id/team/:memberId', checkPermission('projects.edit'), updateTeamMember);
-router.delete('/:id/team/:memberId', checkPermission('projects.delete'), removeTeamMember);
+router.delete('/:id/team/:memberId', checkPermission('projects.edit'), removeTeamMember);
 
 // Time entries
 router.post('/:id/time-entries', checkPermission('projects.edit'), validate(schemas.addTimeEntry), addTimeEntry);

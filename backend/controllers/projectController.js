@@ -59,6 +59,31 @@ const stripRemovedProjectFields = (body = {}) => {
   return cleaned;
 };
 
+/** Eligible card assignees: project.team users + projectManager (if set). */
+const getEligibleAssigneeIds = (project) => {
+  const ids = new Set();
+  (project.team || []).forEach((m) => {
+    const id = m.user?._id || m.user;
+    if (id) ids.add(id.toString());
+  });
+  if (project.projectManager) {
+    const pmId = project.projectManager._id || project.projectManager;
+    ids.add(pmId.toString());
+  }
+  return ids;
+};
+
+const assertAssigneesEligible = (assigneeIds, eligibleIds) => {
+  const invalid = assigneeIds.some((id) => !eligibleIds.has(id.toString()));
+  if (invalid) {
+    return new AppError(
+      "One or more assignees are not members of this project's team.",
+      400
+    );
+  }
+  return null;
+};
+
 // @desc    Get all projects
 // @route   GET /api/projects
 // @access  Private
@@ -297,6 +322,12 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     return next(new AppError('A deadline is required for an In Progress card', 400));
   }
 
+  const assignees = req.body.assignees || [];
+  if (assignees.length > 0) {
+    const eligibilityError = assertAssigneesEligible(assignees, getEligibleAssigneeIds(project));
+    if (eligibilityError) return next(eligibilityError);
+  }
+
   const recurrence = req.body.recurrence || { type: 'none' };
   const recurrenceSeriesId =
     recurrence.type && recurrence.type !== 'none'
@@ -308,7 +339,7 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     description: req.body.description,
     fileLink: req.body.fileLink || '',
     status: req.body.status || 'todo',
-    assignees: req.body.assignees || [],
+    assignees,
     deadline: req.body.deadline || null,
     doneAt: req.body.status === 'done' ? new Date() : null,
     project: req.params.id,
@@ -370,6 +401,16 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
 
   const previousAssignees = card.assignees.map(id => id.toString());
   const transitioningToDone = req.body.status === 'done' && card.status !== 'done';
+
+  if (req.body.assignees !== undefined) {
+    const newlyAdded = req.body.assignees
+      .map((id) => id.toString())
+      .filter((id) => !previousAssignees.includes(id));
+    if (newlyAdded.length > 0) {
+      const eligibilityError = assertAssigneesEligible(newlyAdded, getEligibleAssigneeIds(project));
+      if (eligibilityError) return next(eligibilityError);
+    }
+  }
 
   if (req.body.title !== undefined) card.title = req.body.title;
   if (req.body.description !== undefined) card.description = req.body.description;

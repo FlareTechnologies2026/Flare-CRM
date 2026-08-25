@@ -4,7 +4,7 @@ import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useFloating, autoUpdate, offset, flip, size, FloatingPortal } from '@floating-ui/react';
 import { userAPI } from '../../services/api';
 
-const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) => {
+const EmployeePicker = ({ value = [], onChange, label = 'Assign employees', options: fixedOptions }) => {
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -28,6 +28,20 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) =>
   });
 
   useEffect(() => {
+    if (fixedOptions) {
+      const q = query.trim().toLowerCase();
+      const filtered = !q
+        ? fixedOptions
+        : fixedOptions.filter((u) => {
+            const name = `${u.firstName || ''} ${u.lastName || ''}`.toLowerCase();
+            const role = (u.role || '').toLowerCase();
+            return name.includes(q) || role.includes(q);
+          });
+      setOptions(filtered);
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     setLoading(true);
     const timeout = setTimeout(() => {
@@ -36,7 +50,7 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees' }) =>
         .finally(() => { if (active) setLoading(false); });
     }, 250);
     return () => { active = false; clearTimeout(timeout); };
-  }, [query]);
+  }, [query, fixedOptions]);
 
   const selectedIds = value.map(u => u._id);
 

@@ -1,17 +1,27 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Tab } from '@headlessui/react';
-import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon, PaperClipIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, CalendarIcon, PaperClipIcon, ArrowPathIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge, getStatusColorClasses, getStatusLabel } from '../components/common/Badge';
 import { getHealthConfig } from '../components/common/HealthIndicator';
 import Modal from '../components/common/Modal';
 import EmployeePicker from '../components/common/EmployeePicker';
-import { projectAPI, cardAPI } from '../services/api';
+import { projectAPI, cardAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+
+const TEAM_ROLES = [
+  { value: 'project_manager', label: 'Project Manager' },
+  { value: 'tech_lead', label: 'Tech Lead' },
+  { value: 'developer', label: 'Developer' },
+  { value: 'designer', label: 'Designer' },
+  { value: 'qa', label: 'QA' },
+  { value: 'devops', label: 'DevOps' },
+  { value: 'consultant', label: 'Consultant' }
+];
 
 const WEEKDAY_LABELS = [
   { value: 0, label: 'Sun' },
@@ -52,7 +62,12 @@ const ProjectDetails = () => {
   const [deadlinePromptCard, setDeadlinePromptCard] = useState(null);
   const [deadlinePromptValue, setDeadlinePromptValue] = useState('');
   const [cardAssigneeFilter, setCardAssigneeFilter] = useState('');
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [assignableUsers, setAssignableUsers] = useState([]);
+  const [memberForm, setMemberForm] = useState({ user: '', role: 'developer' });
+  const [savingMember, setSavingMember] = useState(false);
 
+  const canEditProject = user?.role === 'superadmin' || (user?.permissions || []).includes('projects.edit');
   const canManageCards = user?.role === 'superadmin' || user?.role === 'admin';
   const cardAssignees = useMemo(() => {
     const map = new Map();
@@ -67,6 +82,17 @@ const ProjectDetails = () => {
     if (cardAssigneeFilter === 'me') return ids.includes(user._id);
     return ids.includes(cardAssigneeFilter);
   });
+  const cardAssigneeOptions = useMemo(() => {
+    if (!project) return [];
+    const map = new Map();
+    (project.team || []).forEach((m) => {
+      if (m.user?._id) map.set(m.user._id, m.user);
+    });
+    if (project.projectManager?._id) {
+      map.set(project.projectManager._id, project.projectManager);
+    }
+    return Array.from(map.values());
+  }, [project]);
 
   useEffect(() => {
     fetchProject();
@@ -238,6 +264,54 @@ const ProjectDetails = () => {
       await fetchCards();
     } catch (error) {
       toast.error('Failed to delete card');
+    }
+  };
+
+  const openAddMemberModal = async () => {
+    setMemberForm({ user: '', role: 'developer' });
+    setAddMemberOpen(true);
+    try {
+      const response = await userAPI.getAssignable();
+      setAssignableUsers(response.data.data || []);
+    } catch (error) {
+      console.error('Error fetching assignable users:', error);
+      toast.error('Failed to load employees');
+    }
+  };
+
+  const handleAddTeamMember = async (e) => {
+    e.preventDefault();
+    if (!memberForm.user) {
+      toast.error('Select an employee');
+      return;
+    }
+    setSavingMember(true);
+    try {
+      await projectAPI.addTeamMember(project._id, {
+        user: memberForm.user,
+        role: memberForm.role
+      });
+      toast.success('Team member added');
+      setAddMemberOpen(false);
+      await fetchProject();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to add team member');
+    } finally {
+      setSavingMember(false);
+    }
+  };
+
+  const handleRemoveTeamMember = async (member) => {
+    const name = member.user
+      ? `${member.user.firstName} ${member.user.lastName}`
+      : 'this member';
+    if (!window.confirm(`Remove ${name} from the team?`)) return;
+    try {
+      await projectAPI.removeTeamMember(project._id, member._id);
+      toast.success('Team member removed');
+      await fetchProject();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to remove team member');
     }
   };
 
@@ -509,31 +583,45 @@ const ProjectDetails = () => {
       </Card>
 
       <div className="space-y-6">
-          {/* Disconnected: Team section removed from Project Dashboard UI per
-          buildspec-32. Backing data (project.team, team member schema/API) is
-          untouched — re-enable by uncommenting this block if the Team section
-          returns to the dashboard. */}
-          {/*
           <Card>
-            <CardHeader>
+            <CardHeader action={
+              canEditProject && project.status !== 'completed' ? (
+                <button
+                  onClick={openAddMemberModal}
+                  className="btn btn-primary flex items-center gap-1 text-sm"
+                >
+                  <PlusIcon className="h-4 w-4" /> Add member
+                </button>
+              ) : null
+            }>
               <h3 className="text-lg font-semibold">Team</h3>
             </CardHeader>
             <CardBody>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {project.team?.map((member, index) => (
-                  <div key={index} className="flex items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                {project.team?.map((member) => (
+                  <div key={member._id} className="flex items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                     <div className="h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-800 flex items-center justify-center">
                       <span className="text-sm font-medium text-primary-900 dark:text-white">
                         {member.user?.firstName?.[0]}{member.user?.lastName?.[0]}
                       </span>
                     </div>
-                    <div className="ml-3">
+                    <div className="ml-3 min-w-0 flex-1">
                       <p className="font-medium text-gray-900 dark:text-white">
                         {member.user?.firstName} {member.user?.lastName}
                       </p>
                       <p className="text-sm text-gray-500 capitalize">{member.role?.replace('_', ' ')}</p>
                     </div>
-                    <span className="ml-auto text-sm text-gray-500">{member.allocation}%</span>
+                    <span className="ml-2 text-sm text-gray-500 flex-shrink-0">{member.allocation}%</span>
+                    {canEditProject && project.status !== 'completed' && (
+                      <button
+                        onClick={() => handleRemoveTeamMember(member)}
+                        className="ml-2 p-1 text-gray-400 hover:text-red-500 flex-shrink-0"
+                        title="Remove from team"
+                        aria-label="Remove from team"
+                      >
+                        <XMarkIcon className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 ))}
                 {(!project.team || project.team.length === 0) && (
@@ -542,7 +630,6 @@ const ProjectDetails = () => {
               </div>
             </CardBody>
           </Card>
-          */}
 
           {/* Disconnected: project budget UI removed per buildspec-18. Backend
           (Project.budget, updateActualBudget, budgetItemSchema) is untouched —
@@ -765,10 +852,17 @@ const ProjectDetails = () => {
               />
             </div>
           )}
-          <EmployeePicker
-            value={cardForm.assignees}
-            onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
-          />
+          {cardAssigneeOptions.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Add team members to this project before assigning cards
+            </p>
+          ) : (
+            <EmployeePicker
+              value={cardForm.assignees}
+              onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
+              options={cardAssigneeOptions}
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button onClick={() => setCardModalOpen(false)} className="btn btn-secondary">Cancel</button>
             <button onClick={handleSaveCard} disabled={savingCard} className="btn btn-primary">
@@ -776,6 +870,56 @@ const ProjectDetails = () => {
             </button>
           </div>
         </div>
+      </Modal>
+      <Modal
+        isOpen={addMemberOpen}
+        onClose={() => setAddMemberOpen(false)}
+        title="Add team member"
+        size="sm"
+      >
+        <form onSubmit={handleAddTeamMember} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Employee <span className="text-red-500">*</span>
+            </label>
+            <select
+              className="input"
+              value={memberForm.user}
+              onChange={(e) => setMemberForm((prev) => ({ ...prev, user: e.target.value }))}
+              required
+            >
+              <option value="">Select employee</option>
+              {assignableUsers
+                .filter((u) => !(project.team || []).some((m) => String(m.user?._id || m.user) === String(u._id)))
+                .map((u) => (
+                  <option key={u._id} value={u._id}>
+                    {u.firstName} {u.lastName}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Role <span className="text-red-500">*</span>
+            </label>
+            <select
+              className="input"
+              value={memberForm.role}
+              onChange={(e) => setMemberForm((prev) => ({ ...prev, role: e.target.value }))}
+              required
+            >
+              {TEAM_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setAddMemberOpen(false)} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingMember} className="btn btn-primary disabled:opacity-50">
+              {savingMember ? 'Adding...' : 'Add'}
+            </button>
+          </div>
+        </form>
       </Modal>
       <Modal
         isOpen={!!deadlinePromptCard}

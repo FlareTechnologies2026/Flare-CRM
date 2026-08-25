@@ -223,32 +223,6 @@ const ClientDetails = () => {
               )}
             </CardBody>
           </Card>
-
-          <Card>
-            <CardHeader>
-              <h3 className="text-lg font-semibold">Contracts</h3>
-            </CardHeader>
-            <CardBody>
-              {client.contracts?.length > 0 ? (
-                <div className="space-y-4">
-                  {client.contracts.map((contract, index) => (
-                    <div key={index} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-                      <div className="flex justify-between">
-                        <p className="font-medium">{contract.name}</p>
-                        <StatusBadge status={contract.status} />
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1 capitalize">{contract.type}</p>
-                      <p className="text-lg font-bold text-primary-900 dark:text-white mt-2">
-                        {formatCurrency(contract.value)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 text-center py-4">No contracts yet</p>
-              )}
-            </CardBody>
-          </Card>
         </div>
 
         <div className="space-y-6">
