@@ -10,7 +10,7 @@ const { calculateDeadlineHealth, getHealthStatus, MIN_HEALTH } = require('../uti
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
 
-/** Next occurrence deadline (date-only), anchored on completion day. */
+/** Next occurrence calendar date, anchored on completion day. Time is applied separately. */
 const computeNextOccurrenceDate = (recurrence, fromDate = new Date()) => {
   const today = new Date(fromDate);
   today.setHours(0, 0, 0, 0);
@@ -436,6 +436,10 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
   if (transitioningToDone && card.recurrence?.type && card.recurrence.type !== 'none') {
     const nextDeadline = computeNextOccurrenceDate(card.recurrence, card.doneAt || new Date());
     if (nextDeadline) {
+      if (card.deadline) {
+        const src = new Date(card.deadline);
+        nextDeadline.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), src.getMilliseconds());
+      }
       const nextCard = await Card.create({
         title: card.title,
         description: card.description,

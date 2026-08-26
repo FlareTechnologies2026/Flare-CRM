@@ -33,6 +33,52 @@ const WEEKDAY_LABELS = [
   { value: 6, label: 'Sat' }
 ];
 
+const HOUR_OPTIONS = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+const emptyDeadlineFields = () => ({
+  deadlineDate: '',
+  deadlineHour: '',
+  deadlineMinute: '',
+  deadlinePeriod: ''
+});
+
+const hour12To24 = (hour, period) => {
+  const h = parseInt(hour, 10);
+  if (period === 'AM') return h === 12 ? 0 : h;
+  return h === 12 ? 12 : h + 12;
+};
+
+const combineDeadline = ({ deadlineDate, deadlineHour, deadlineMinute, deadlinePeriod }) => {
+  if (!deadlineDate) return null;
+  const [year, month, day] = deadlineDate.split('-').map(Number);
+  const hour24 = hour12To24(deadlineHour, deadlinePeriod);
+  const minute = parseInt(deadlineMinute, 10);
+  return new Date(year, month - 1, day, hour24, minute, 0).toISOString();
+};
+
+const parseDeadlineToFields = (deadline) => {
+  if (!deadline) return emptyDeadlineFields();
+  const d = new Date(deadline);
+  if (Number.isNaN(d.getTime())) return emptyDeadlineFields();
+  const hours24 = d.getHours();
+  const period = hours24 >= 12 ? 'PM' : 'AM';
+  let hour12 = hours24 % 12;
+  if (hour12 === 0) hour12 = 12;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return {
+    deadlineDate: `${yyyy}-${mm}-${dd}`,
+    deadlineHour: String(hour12),
+    deadlineMinute: String(d.getMinutes()).padStart(2, '0'),
+    deadlinePeriod: period
+  };
+};
+
+const deadlineTimeComplete = ({ deadlineHour, deadlineMinute, deadlinePeriod }) =>
+  deadlineHour !== '' && deadlineMinute !== '' && !!deadlinePeriod;
+
 const defaultRecurrence = () => ({ type: 'none', daysOfWeek: [], dayOfMonth: '' });
 const defaultCardForm = () => ({
   title: '',
@@ -40,9 +86,58 @@ const defaultCardForm = () => ({
   fileLink: '',
   status: 'todo',
   assignees: [],
-  deadline: '',
+  ...emptyDeadlineFields(),
   recurrence: defaultRecurrence()
 });
+
+const DeadlineFields = ({ values, onChange, required }) => (
+  <div className="space-y-2">
+    <input
+      type="date"
+      className="input w-full"
+      value={values.deadlineDate}
+      required={required}
+      onChange={(e) => onChange({ ...values, deadlineDate: e.target.value })}
+    />
+    <div className="grid grid-cols-3 gap-2">
+      <select
+        className="input"
+        value={values.deadlineHour}
+        required={required || !!values.deadlineDate}
+        onChange={(e) => onChange({ ...values, deadlineHour: e.target.value })}
+        aria-label="Hour"
+      >
+        <option value="">Hour</option>
+        {HOUR_OPTIONS.map((h) => (
+          <option key={h} value={h}>{h}</option>
+        ))}
+      </select>
+      <select
+        className="input"
+        value={values.deadlineMinute}
+        required={required || !!values.deadlineDate}
+        onChange={(e) => onChange({ ...values, deadlineMinute: e.target.value })}
+        aria-label="Minute"
+      >
+        <option value="">Min</option>
+        {MINUTE_OPTIONS.map((m) => (
+          <option key={m} value={m}>{m}</option>
+        ))}
+      </select>
+      <select
+        className="input"
+        value={values.deadlinePeriod}
+        required={required || !!values.deadlineDate}
+        onChange={(e) => onChange({ ...values, deadlinePeriod: e.target.value })}
+        aria-label="AM or PM"
+      >
+        <option value="">AM/PM</option>
+        <option value="AM">AM</option>
+        <option value="PM">PM</option>
+      </select>
+    </div>
+  </div>
+);
 
 const ProjectDetails = () => {
   const { id } = useParams();
@@ -60,7 +155,7 @@ const ProjectDetails = () => {
   const [cardForm, setCardForm] = useState(defaultCardForm);
   const [savingCard, setSavingCard] = useState(false);
   const [deadlinePromptCard, setDeadlinePromptCard] = useState(null);
-  const [deadlinePromptValue, setDeadlinePromptValue] = useState('');
+  const [deadlinePromptValue, setDeadlinePromptValue] = useState(emptyDeadlineFields);
   const [cardAssigneeFilter, setCardAssigneeFilter] = useState('');
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [assignableUsers, setAssignableUsers] = useState([]);
@@ -164,7 +259,7 @@ const ProjectDetails = () => {
       fileLink: card.fileLink || '',
       status: card.status,
       assignees: card.assignees || [],
-      deadline: card.deadline ? card.deadline.slice(0, 10) : '',
+      ...parseDeadlineToFields(card.deadline),
       recurrence: {
         type: card.recurrence?.type || 'none',
         daysOfWeek: card.recurrence?.daysOfWeek || [],
@@ -179,8 +274,12 @@ const ProjectDetails = () => {
       toast.error('Title is required');
       return;
     }
-    if (cardForm.status === 'in_progress' && !cardForm.deadline) {
+    if (cardForm.status === 'in_progress' && !cardForm.deadlineDate) {
       toast.error('A deadline is required for an In Progress card');
+      return;
+    }
+    if (cardForm.deadlineDate && !deadlineTimeComplete(cardForm)) {
+      toast.error('Please select a deadline time (hour, minute, and AM/PM)');
       return;
     }
     if (cardForm.recurrence.type === 'weekly' && cardForm.recurrence.daysOfWeek.length === 0) {
@@ -209,7 +308,7 @@ const ProjectDetails = () => {
         fileLink: cardForm.fileLink,
         status: cardForm.status,
         assignees: cardForm.assignees.map(u => u._id),
-        deadline: cardForm.deadline || null,
+        deadline: combineDeadline(cardForm),
         recurrence
       };
       if (editingCard) {
@@ -231,7 +330,7 @@ const ProjectDetails = () => {
   const handleCardStatusChange = async (card, newStatus) => {
     if (newStatus === 'in_progress' && card.status === 'todo' && !card.deadline) {
       setDeadlinePromptCard(card);
-      setDeadlinePromptValue('');
+      setDeadlinePromptValue(emptyDeadlineFields());
       return;
     }
     try {
@@ -243,12 +342,19 @@ const ProjectDetails = () => {
   };
 
   const handleConfirmDeadlinePrompt = async () => {
-    if (!deadlinePromptValue) {
+    if (!deadlinePromptValue.deadlineDate) {
       toast.error('Please select a deadline');
       return;
     }
+    if (!deadlineTimeComplete(deadlinePromptValue)) {
+      toast.error('Please select a deadline time (hour, minute, and AM/PM)');
+      return;
+    }
     try {
-      await cardAPI.update(id, deadlinePromptCard._id, { status: 'in_progress', deadline: deadlinePromptValue });
+      await cardAPI.update(id, deadlinePromptCard._id, {
+        status: 'in_progress',
+        deadline: combineDeadline(deadlinePromptValue)
+      });
       setDeadlinePromptCard(null);
       await fetchCards();
     } catch (error) {
@@ -326,7 +432,7 @@ const ProjectDetails = () => {
   if (!project) return null;
 
   const isCardOverdue = (card) =>
-    card.deadline && card.status !== 'done' && new Date(card.deadline) < new Date(new Date().toDateString());
+    card.deadline && card.status !== 'done' && new Date(card.deadline) < new Date();
   const isCardLocked = (card) => card.status === 'done' || project.status === 'completed';
 
   return (
@@ -514,7 +620,7 @@ const ProjectDetails = () => {
                             : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
                         }`}>
                           <CalendarIcon className="h-3 w-3" />
-                          Due {new Date(card.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                          Due {formatDate(card.deadline, 'MMM d, yyyy h:mm a')}
                         </span>
                       )}
 
@@ -774,11 +880,10 @@ const ProjectDetails = () => {
           {cardForm.status === 'in_progress' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline *</label>
-              <input
-                type="date"
-                className="input"
-                value={cardForm.deadline}
-                onChange={(e) => setCardForm({ ...cardForm, deadline: e.target.value })}
+              <DeadlineFields
+                required
+                values={cardForm}
+                onChange={(next) => setCardForm({ ...cardForm, ...next })}
               />
             </div>
           )}
@@ -931,11 +1036,10 @@ const ProjectDetails = () => {
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Moving "{deadlinePromptCard?.title}" to In Progress needs a deadline.
           </p>
-          <input
-            type="date"
-            className="input w-full"
-            value={deadlinePromptValue}
-            onChange={(e) => setDeadlinePromptValue(e.target.value)}
+          <DeadlineFields
+            required
+            values={deadlinePromptValue}
+            onChange={setDeadlinePromptValue}
           />
           <div className="flex justify-end gap-2">
             <button onClick={() => setDeadlinePromptCard(null)} className="btn btn-secondary">Cancel</button>

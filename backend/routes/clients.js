@@ -38,14 +38,14 @@ router.get('/stats', checkPermission('clients.view'), getClientStats);
 router.get('/:id/budget-summary', checkPermission('clients.view'), getBudgetSummary);
 
 // Credential folders
-router.get('/:id/credential-folders', checkPermission('clients.view'), getCredentialFolders);
-router.post('/:id/credential-folders', checkPermission('clients.edit'), validate(schemas.createCredentialFolder), createCredentialFolder);
-router.get('/:id/credential-folders/:folderId', checkPermission('clients.view'), getCredentialFolder);
-router.put('/:id/credential-folders/:folderId', checkPermission('clients.edit'), validate(schemas.updateCredentialFolder), updateCredentialFolder);
-router.delete('/:id/credential-folders/:folderId', checkPermission('clients.edit'), deleteCredentialFolder);
-router.post('/:id/credential-folders/:folderId/credentials', checkPermission('clients.edit'), validate(schemas.addCredential), addCredential);
-router.put('/:id/credential-folders/:folderId/credentials/:credentialId', checkPermission('clients.edit'), validate(schemas.updateCredential), updateCredential);
-router.delete('/:id/credential-folders/:folderId/credentials/:credentialId', checkPermission('clients.edit'), deleteCredential);
+router.get('/:id/credential-folders', checkPermission('credentials.view'), getCredentialFolders);
+router.post('/:id/credential-folders', checkPermission('credentials.create'), validate(schemas.createCredentialFolder), createCredentialFolder);
+router.get('/:id/credential-folders/:folderId', checkPermission('credentials.view'), getCredentialFolder);
+router.put('/:id/credential-folders/:folderId', checkPermission('credentials.edit'), validate(schemas.updateCredentialFolder), updateCredentialFolder);
+router.delete('/:id/credential-folders/:folderId', checkPermission('credentials.delete'), deleteCredentialFolder);
+router.post('/:id/credential-folders/:folderId/credentials', checkPermission('credentials.create'), validate(schemas.addCredential), addCredential);
+router.put('/:id/credential-folders/:folderId/credentials/:credentialId', checkPermission('credentials.edit'), validate(schemas.updateCredential), updateCredential);
+router.delete('/:id/credential-folders/:folderId/credentials/:credentialId', checkPermission('credentials.delete'), deleteCredential);
 
 router.route('/:id')
   .get(checkPermission('clients.view'), getClient)

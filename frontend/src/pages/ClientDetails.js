@@ -19,6 +19,8 @@ const ClientDetails = () => {
   const { formatCurrency } = useCurrency();
   const { user, isSuperAdmin } = useAuth();
   const canEditClient = isSuperAdmin || user?.permissions?.includes('clients.edit');
+  const canViewCredentials = isSuperAdmin || user?.permissions?.includes('credentials.view');
+  const canCreateCredentials = isSuperAdmin || user?.permissions?.includes('credentials.create');
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingField, setUpdatingField] = useState(null);
@@ -35,8 +37,15 @@ const ClientDetails = () => {
   useEffect(() => {
     fetchClient();
     fetchClientProjects();
-    fetchCredentialFolders();
   }, [id]);
+
+  useEffect(() => {
+    if (canViewCredentials) {
+      fetchCredentialFolders();
+    } else {
+      setCredentialFolders([]);
+    }
+  }, [id, canViewCredentials]);
 
   const fetchBudgetSummary = async (clientId) => {
     try {
@@ -287,10 +296,11 @@ const ClientDetails = () => {
             </CardBody>
           </Card>
 
+          {canViewCredentials && (
           <Card>
             <CardHeader
               action={
-                canEditClient ? (
+                canCreateCredentials ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -327,6 +337,7 @@ const ClientDetails = () => {
               )}
             </CardBody>
           </Card>
+          )}
 
           <Card>
             <CardHeader>

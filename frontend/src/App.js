@@ -131,7 +131,7 @@ function App() {
             <ProtectedRoute page="clients"><ClientDetails /></ProtectedRoute>
           } />
           <Route path="clients/:clientId/credentials/:folderId" element={
-            <ProtectedRoute page="clients"><CredentialFolderDetails /></ProtectedRoute>
+            <ProtectedRoute permission="credentials.view"><CredentialFolderDetails /></ProtectedRoute>
           } />
 
           <Route path="projects" element={

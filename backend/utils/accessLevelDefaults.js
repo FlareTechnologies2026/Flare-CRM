@@ -5,6 +5,7 @@ module.exports = {
   admin: [
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
+    'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
     'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
     'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
     'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',

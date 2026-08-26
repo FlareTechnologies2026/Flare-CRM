@@ -18,7 +18,10 @@ const CredentialFolderDetails = () => {
   const { clientId, folderId } = useParams();
   const navigate = useNavigate();
   const { user, isSuperAdmin } = useAuth();
-  const canEditClient = isSuperAdmin || user?.permissions?.includes('clients.edit');
+  const canViewCredentials = isSuperAdmin || user?.permissions?.includes('credentials.view');
+  const canCreateCredentials = isSuperAdmin || user?.permissions?.includes('credentials.create');
+  const canEditCredentials = isSuperAdmin || user?.permissions?.includes('credentials.edit');
+  const canDeleteCredentials = isSuperAdmin || user?.permissions?.includes('credentials.delete');
 
   const [folder, setFolder] = useState(null);
   const [credentials, setCredentials] = useState([]);
@@ -202,7 +205,7 @@ const CredentialFolderDetails = () => {
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-0.5">
               Back to {companyName}
             </p>
-            {renaming && canEditClient ? (
+            {renaming && canEditCredentials ? (
               <div className="flex gap-2 items-center">
                 <input
                   type="text"
@@ -236,7 +239,7 @@ const CredentialFolderDetails = () => {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white truncate">
                   {folder.name}
                 </h1>
-                {canEditClient && (
+                {canEditCredentials && (
                   <button
                     type="button"
                     onClick={() => {
@@ -253,7 +256,7 @@ const CredentialFolderDetails = () => {
             )}
           </div>
         </div>
-        {canEditClient && (
+        {canDeleteCredentials && (
           <button
             type="button"
             onClick={handleDeleteFolder}
@@ -280,7 +283,7 @@ const CredentialFolderDetails = () => {
                     key={credential._id}
                     className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg space-y-3"
                   >
-                    {isEditing && canEditClient ? (
+                    {isEditing && canEditCredentials ? (
                       <div className="flex flex-col sm:flex-row gap-3">
                         <div className="flex-1">
                           <label className="text-xs text-gray-500 block mb-1">Identifier</label>
@@ -351,8 +354,9 @@ const CredentialFolderDetails = () => {
                             </button>
                           </div>
                         </div>
-                        {canEditClient && (
+                        {(canEditCredentials || canDeleteCredentials) && (
                           <div className="flex items-center gap-1 flex-shrink-0">
+                            {canEditCredentials && (
                             <button
                               type="button"
                               onClick={() => startEditCredential(credential)}
@@ -361,6 +365,8 @@ const CredentialFolderDetails = () => {
                             >
                               <PencilIcon className="h-4 w-4" />
                             </button>
+                            )}
+                            {canDeleteCredentials && (
                             <button
                               type="button"
                               onClick={() => handleDeleteCredential(credential)}
@@ -369,6 +375,7 @@ const CredentialFolderDetails = () => {
                             >
                               <TrashIcon className="h-4 w-4" />
                             </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -380,11 +387,11 @@ const CredentialFolderDetails = () => {
           ) : (
             <p className="text-gray-500 text-center py-4">
               No credentials in this folder yet
-              {canEditClient && ' — + Add Credential.'}
+              {canCreateCredentials && ' — + Add Credential.'}
             </p>
           )}
 
-          {canEditClient && (
+          {canCreateCredentials && (
             <div className="mt-4">
               <button
                 type="button"

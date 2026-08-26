@@ -178,7 +178,7 @@ const emailTemplates = {
     const projectName = card.project?.name || '—';
     const projectId = card.project?._id || card.project;
     const deadline = card.deadline
-      ? new Date(card.deadline).toLocaleDateString()
+      ? new Date(card.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
       : 'No deadline set';
     const assignedByName = assignedByUser
       ? `${assignedByUser.firstName} ${assignedByUser.lastName}`
