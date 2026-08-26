@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
-import { clientAPI, projectAPI } from '../services/api';
+import Modal from '../components/common/Modal';
+import { clientAPI, projectAPI, credentialFolderAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
+
+const emptyCredentialRow = () => ({ identifier: '', password: '' });
 
 const ClientDetails = () => {
   const { id } = useParams();
@@ -23,10 +26,16 @@ const ClientDetails = () => {
   const [budgetInput, setBudgetInput] = useState('');
   const [monthlyRetainerInput, setMonthlyRetainerInput] = useState('');
   const [clientProjects, setClientProjects] = useState([]);
+  const [credentialFolders, setCredentialFolders] = useState([]);
+  const [showCredentialModal, setShowCredentialModal] = useState(false);
+  const [savingFolder, setSavingFolder] = useState(false);
+  const [folderName, setFolderName] = useState('');
+  const [credentialRows, setCredentialRows] = useState([emptyCredentialRow()]);
 
   useEffect(() => {
     fetchClient();
     fetchClientProjects();
+    fetchCredentialFolders();
   }, [id]);
 
   const fetchBudgetSummary = async (clientId) => {
@@ -49,6 +58,16 @@ const ClientDetails = () => {
     }
   };
 
+  const fetchCredentialFolders = async () => {
+    try {
+      const response = await credentialFolderAPI.getAll(id);
+      setCredentialFolders(response.data.data || []);
+    } catch (error) {
+      console.error('Error fetching credential folders:', error);
+      setCredentialFolders([]);
+    }
+  };
+
   const fetchClient = async () => {
     try {
       const response = await clientAPI.getOne(id);
@@ -62,6 +81,58 @@ const ClientDetails = () => {
       navigate('/clients');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const resetCredentialModal = () => {
+    setFolderName('');
+    setCredentialRows([emptyCredentialRow()]);
+  };
+
+  const handleCredentialFieldChange = (index, field, value) => {
+    setCredentialRows((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const addCredentialRow = () => {
+    setCredentialRows((prev) => [...prev, emptyCredentialRow()]);
+  };
+
+  const removeCredentialRow = (index) => {
+    if (credentialRows.length === 1) return;
+    setCredentialRows((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleCreateCredentialFolder = async (e) => {
+    e.preventDefault();
+    if (!folderName.trim()) {
+      toast.error('Parent folder name is required');
+      return;
+    }
+    if (credentialRows.some((row) => !row.identifier.trim() || !row.password)) {
+      toast.error('Each credential needs an identifier and password');
+      return;
+    }
+    setSavingFolder(true);
+    try {
+      await credentialFolderAPI.create(id, {
+        name: folderName.trim(),
+        credentials: credentialRows.map((row) => ({
+          identifier: row.identifier.trim(),
+          password: row.password
+        }))
+      });
+      toast.success('Credentials folder created');
+      setShowCredentialModal(false);
+      resetCredentialModal();
+      await fetchCredentialFolders();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to create credentials folder');
+    } finally {
+      setSavingFolder(false);
     }
   };
 
@@ -217,6 +288,47 @@ const ClientDetails = () => {
           </Card>
 
           <Card>
+            <CardHeader
+              action={
+                canEditClient ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetCredentialModal();
+                      setShowCredentialModal(true);
+                    }}
+                    className="btn btn-secondary text-sm"
+                  >
+                    <PlusIcon className="h-4 w-4 mr-1" /> Add Credentials
+                  </button>
+                ) : null
+              }
+            >
+              <h3 className="text-lg font-semibold">Credentials</h3>
+            </CardHeader>
+            <CardBody>
+              {credentialFolders.length > 0 ? (
+                <div className="space-y-4">
+                  {credentialFolders.map((folder) => (
+                    <Link
+                      key={folder._id}
+                      to={`/clients/${id}/credentials/${folder._id}`}
+                      className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                    >
+                      <p className="font-medium text-gray-900 dark:text-white">{folder.name}</p>
+                      <p className="text-sm text-gray-500">
+                        {folder.credentialCount} credential{folder.credentialCount === 1 ? '' : 's'}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500 text-center py-4">No credential folders yet</p>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
             <CardHeader>
               <h3 className="text-lg font-semibold">Projects</h3>
             </CardHeader>
@@ -351,6 +463,93 @@ const ClientDetails = () => {
           </Card>
         </div>
       </div>
+
+      <Modal
+        isOpen={showCredentialModal}
+        onClose={() => {
+          setShowCredentialModal(false);
+          resetCredentialModal();
+        }}
+        title="Add Credentials"
+        size="lg"
+      >
+        <form onSubmit={handleCreateCredentialFolder} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Parent Folder Name
+            </label>
+            <input
+              type="text"
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+              className="input"
+              placeholder="e.g. Production Hosting"
+              required
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Credentials
+              </label>
+              <button type="button" onClick={addCredentialRow} className="btn btn-secondary text-sm">
+                <PlusIcon className="h-4 w-4 mr-1" /> Add Row
+              </button>
+            </div>
+            <div className="space-y-3">
+              {credentialRows.map((row, index) => (
+                <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      value={row.identifier}
+                      onChange={(e) => handleCredentialFieldChange(index, 'identifier', e.target.value)}
+                      className="input"
+                      placeholder="Identifier"
+                      required
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      value={row.password}
+                      onChange={(e) => handleCredentialFieldChange(index, 'password', e.target.value)}
+                      className="input"
+                      placeholder="Password"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeCredentialRow(index)}
+                    className="p-2 text-red-500 hover:text-red-700"
+                    disabled={credentialRows.length === 1}
+                  >
+                    <TrashIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCredentialModal(false);
+                resetCredentialModal();
+              }}
+              className="btn btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={savingFolder} className="btn btn-primary">
+              {savingFolder ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

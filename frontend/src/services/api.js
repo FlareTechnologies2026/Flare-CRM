@@ -93,6 +93,17 @@ export const clientAPI = {
   getBudgetSummary: (id) => api.get(`/clients/${id}/budget-summary`)
 };
 
+export const credentialFolderAPI = {
+  getAll: (clientId) => api.get(`/clients/${clientId}/credential-folders`),
+  getOne: (clientId, folderId) => api.get(`/clients/${clientId}/credential-folders/${folderId}`),
+  create: (clientId, data) => api.post(`/clients/${clientId}/credential-folders`, data),
+  update: (clientId, folderId, data) => api.put(`/clients/${clientId}/credential-folders/${folderId}`, data),
+  delete: (clientId, folderId) => api.delete(`/clients/${clientId}/credential-folders/${folderId}`),
+  addCredential: (clientId, folderId, data) => api.post(`/clients/${clientId}/credential-folders/${folderId}/credentials`, data),
+  updateCredential: (clientId, folderId, credentialId, data) => api.put(`/clients/${clientId}/credential-folders/${folderId}/credentials/${credentialId}`, data),
+  deleteCredential: (clientId, folderId, credentialId) => api.delete(`/clients/${clientId}/credential-folders/${folderId}/credentials/${credentialId}`)
+};
+
 export const projectAPI = {
   getAll: (params) => api.get('/projects', { params }),
   getOne: (id) => api.get(`/projects/${id}`),

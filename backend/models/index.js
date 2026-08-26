@@ -11,6 +11,8 @@ const EmailTemplate = require('./EmailTemplate');
 const Settings = require('./Settings');
 const Expense = require('./Expense');
 const Leave = require('./Leave');
+const CredentialFolder = require('./CredentialFolder');
+const Credential = require('./Credential');
 
 module.exports = {
   User,
@@ -25,5 +27,7 @@ module.exports = {
   EmailTemplate,
   Settings,
   Expense,
-  Leave
+  Leave,
+  CredentialFolder,
+  Credential
 };

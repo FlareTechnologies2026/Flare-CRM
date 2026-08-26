@@ -455,6 +455,25 @@ const schemas = {
     adminComments: Joi.string().allow('').max(500)
   }),
 
+  createCredentialFolder: Joi.object({
+    name: Joi.string().required(),
+    credentials: Joi.array().items(Joi.object({
+      identifier: Joi.string().required(),
+      password: Joi.string().required()
+    })).min(1).required()
+  }),
+  updateCredentialFolder: Joi.object({
+    name: Joi.string().required()
+  }),
+  addCredential: Joi.object({
+    identifier: Joi.string().required(),
+    password: Joi.string().required()
+  }),
+  updateCredential: Joi.object({
+    identifier: Joi.string(),
+    password: Joi.string()
+  }).min(1),
+
   // Pagination & filtering
   pagination: Joi.object({
     page: Joi.number().integer().min(1).default(1),

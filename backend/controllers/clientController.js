@@ -1,6 +1,8 @@
 const Client = require('../models/Client');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
+const CredentialFolder = require('../models/CredentialFolder');
+const Credential = require('../models/Credential');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
@@ -414,5 +416,191 @@ exports.getClientStats = asyncHandler(async (req, res, next) => {
       byTier: tierStats,
       byIndustry: industryStats
     }
+  });
+});
+
+// Helper: load folder and verify it belongs to the client in the URL
+const findOwnedFolder = async (clientId, folderId) => {
+  const folder = await CredentialFolder.findById(folderId);
+  if (!folder || folder.client.toString() !== clientId) {
+    return null;
+  }
+  return folder;
+};
+
+// @desc    List credential folders for a client (name + count only)
+// @route   GET /api/clients/:id/credential-folders
+// @access  Private
+exports.getCredentialFolders = asyncHandler(async (req, res, next) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) {
+    return next(new AppError('Client not found', 404));
+  }
+
+  const folders = await CredentialFolder.find({ client: req.params.id }).sort({ createdAt: -1 });
+  const data = await Promise.all(folders.map(async (folder) => {
+    const credentialCount = await Credential.countDocuments({ credentialFolder: folder._id });
+    return { ...folder.toObject(), credentialCount };
+  }));
+
+  res.status(200).json({
+    success: true,
+    count: data.length,
+    data
+  });
+});
+
+// @desc    Create credential folder with initial credentials
+// @route   POST /api/clients/:id/credential-folders
+// @access  Private
+exports.createCredentialFolder = asyncHandler(async (req, res, next) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) {
+    return next(new AppError('Client not found', 404));
+  }
+
+  const folder = await CredentialFolder.create({
+    client: req.params.id,
+    name: req.body.name
+  });
+
+  const credentials = await Credential.insertMany(
+    req.body.credentials.map((c) => ({
+      credentialFolder: folder._id,
+      identifier: c.identifier,
+      password: c.password
+    }))
+  );
+
+  res.status(201).json({
+    success: true,
+    data: { ...folder.toObject(), credentials }
+  });
+});
+
+// @desc    Get one credential folder with its credentials
+// @route   GET /api/clients/:id/credential-folders/:folderId
+// @access  Private
+exports.getCredentialFolder = asyncHandler(async (req, res, next) => {
+  const folder = await CredentialFolder.findById(req.params.folderId)
+    .populate('client', 'companyName');
+
+  const folderClientId = folder?.client?._id?.toString?.() || folder?.client?.toString?.();
+  if (!folder || folderClientId !== req.params.id) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  const credentials = await Credential.find({ credentialFolder: folder._id }).sort({ createdAt: 1 });
+
+  res.status(200).json({
+    success: true,
+    data: { ...folder.toObject(), credentials }
+  });
+});
+
+// @desc    Rename credential folder
+// @route   PUT /api/clients/:id/credential-folders/:folderId
+// @access  Private
+exports.updateCredentialFolder = asyncHandler(async (req, res, next) => {
+  const folder = await findOwnedFolder(req.params.id, req.params.folderId);
+  if (!folder) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  folder.name = req.body.name;
+  await folder.save();
+
+  res.status(200).json({
+    success: true,
+    data: folder
+  });
+});
+
+// @desc    Delete credential folder and cascade its credentials
+// @route   DELETE /api/clients/:id/credential-folders/:folderId
+// @access  Private
+exports.deleteCredentialFolder = asyncHandler(async (req, res, next) => {
+  const folder = await findOwnedFolder(req.params.id, req.params.folderId);
+  if (!folder) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  await Credential.deleteMany({ credentialFolder: folder._id });
+  await folder.deleteOne();
+
+  res.status(200).json({
+    success: true,
+    message: 'Credential folder deleted successfully'
+  });
+});
+
+// @desc    Add a credential to a folder
+// @route   POST /api/clients/:id/credential-folders/:folderId/credentials
+// @access  Private
+exports.addCredential = asyncHandler(async (req, res, next) => {
+  const folder = await findOwnedFolder(req.params.id, req.params.folderId);
+  if (!folder) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  const credential = await Credential.create({
+    credentialFolder: folder._id,
+    identifier: req.body.identifier,
+    password: req.body.password
+  });
+
+  res.status(201).json({
+    success: true,
+    data: credential
+  });
+});
+
+// @desc    Update a credential
+// @route   PUT /api/clients/:id/credential-folders/:folderId/credentials/:credentialId
+// @access  Private
+exports.updateCredential = asyncHandler(async (req, res, next) => {
+  const folder = await findOwnedFolder(req.params.id, req.params.folderId);
+  if (!folder) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  const credential = await Credential.findOne({
+    _id: req.params.credentialId,
+    credentialFolder: folder._id
+  });
+  if (!credential) {
+    return next(new AppError('Credential not found', 404));
+  }
+
+  if (req.body.identifier !== undefined) credential.identifier = req.body.identifier;
+  if (req.body.password !== undefined) credential.password = req.body.password;
+  await credential.save();
+
+  res.status(200).json({
+    success: true,
+    data: credential
+  });
+});
+
+// @desc    Delete a credential
+// @route   DELETE /api/clients/:id/credential-folders/:folderId/credentials/:credentialId
+// @access  Private
+exports.deleteCredential = asyncHandler(async (req, res, next) => {
+  const folder = await findOwnedFolder(req.params.id, req.params.folderId);
+  if (!folder) {
+    return next(new AppError('Credential folder not found', 404));
+  }
+
+  const credential = await Credential.findOneAndDelete({
+    _id: req.params.credentialId,
+    credentialFolder: folder._id
+  });
+  if (!credential) {
+    return next(new AppError('Credential not found', 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Credential deleted successfully'
   });
 });
