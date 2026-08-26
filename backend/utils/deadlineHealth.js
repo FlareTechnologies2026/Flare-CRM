@@ -27,7 +27,7 @@ function calculateDeadlineHealth(cards, now = new Date()) {
     if (!card.deadline || card.status === 'done') continue;
     const msLate = nowMs - effectiveDeadline(card.deadline).getTime();
     if (msLate > 0) {
-      totalPenalty += (msLate / MS_PER_DAY) * HEALTH_PENALTY_PER_DAY;
+       totalPenalty += /*(msLate / MS_PER_DAY) */ HEALTH_PENALTY_PER_DAY;
     }
   }
 
