@@ -16,6 +16,7 @@ import Leads from './pages/Leads';
 import LeadDetails from './pages/LeadDetails';
 import Clients from './pages/Clients';
 import ClientDetails from './pages/ClientDetails';
+import ClientEdit from './pages/ClientEdit';
 import CredentialFolderDetails from './pages/CredentialFolderDetails';
 import Projects from './pages/Projects';
 import ProjectDetails from './pages/ProjectDetails';
@@ -129,6 +130,9 @@ function App() {
           } />
           <Route path="clients/:id" element={
             <ProtectedRoute page="clients"><ClientDetails /></ProtectedRoute>
+          } />
+          <Route path="clients/:id/edit" element={
+            <ProtectedRoute permission="clients.edit"><ClientEdit /></ProtectedRoute>
           } />
           <Route path="clients/:clientId/credentials/:folderId" element={
             <ProtectedRoute permission="credentials.view"><CredentialFolderDetails /></ProtectedRoute>

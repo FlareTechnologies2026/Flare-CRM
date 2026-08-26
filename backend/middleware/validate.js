@@ -243,8 +243,9 @@ const schemas = {
 
   // Project schemas
   createProject: Joi.object({
-    name: Joi.string().required(),
-    code: Joi.string().required().uppercase(),
+    name: Joi.string(),
+    motive: Joi.string(),
+    code: Joi.string().uppercase().allow('', null),
     description: Joi.string().allow(''),
     client: Joi.string().required(),
     quote: Joi.string().allow(null, ''),

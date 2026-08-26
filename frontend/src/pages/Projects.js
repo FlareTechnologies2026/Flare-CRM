@@ -4,11 +4,13 @@ import { PlusIcon, MagnifyingGlassIcon, TrashIcon } from '@heroicons/react/24/ou
 import { Card, CardBody } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import { StatusBadge } from '../components/common/Badge';
-import { HealthCell } from '../components/common/HealthIndicator';
-import { projectAPI } from '../services/api';
+import { HealthCell, getHealthConfig } from '../components/common/HealthIndicator';
+import { projectAPI, dashboardAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+
+const HEALTH_ORDER = ['critical', 'average', 'good', 'perfect'];
 
 const Projects = () => {
   const navigate = useNavigate();
@@ -18,10 +20,24 @@ const Projects = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [healthSummary, setHealthSummary] = useState({ critical: 0, average: 0, good: 0, perfect: 0 });
 
   useEffect(() => {
     fetchProjects();
   }, [pagination.page, statusFilter]);
+
+  useEffect(() => {
+    fetchHealthSummary();
+  }, []);
+
+  const fetchHealthSummary = async () => {
+    try {
+      const response = await dashboardAPI.getProjectHealth();
+      setHealthSummary(response.data.data.summary || { critical: 0, average: 0, good: 0, perfect: 0 });
+    } catch (error) {
+      console.error('Error fetching project health summary:', error);
+    }
+  };
 
   const fetchProjects = async () => {
     try {
@@ -50,6 +66,27 @@ const Projects = () => {
             New Project
           </button>
         )}
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {HEALTH_ORDER.map((status) => {
+          const cfg = getHealthConfig(status);
+          return (
+            <Card key={status}>
+              <CardBody>
+                <div className="flex items-center gap-3">
+                  <div className={`h-10 w-10 rounded-lg flex items-center justify-center text-xl bg-gray-50 dark:bg-gray-700/60`}>
+                    <span aria-hidden="true">{cfg.emoji}</span>
+                  </div>
+                  <div>
+                    <p className={`text-2xl font-bold ${cfg.text}`}>{healthSummary[status] || 0}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{cfg.label}</p>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+          );
+        })}
       </div>
 
       <Card>
@@ -126,7 +163,7 @@ const Projects = () => {
                   {isSuperAdmin && (
                     <TableCell>
                       <button
-                        onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${project.name}"?`)) { projectAPI.delete(project._id).then(() => { toast.success('Project deleted'); fetchProjects(); }).catch(() => toast.error('Failed to delete')); } }}
+                        onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${project.name}"?`)) { projectAPI.delete(project._id).then(() => { toast.success('Project deleted'); fetchProjects(); fetchHealthSummary(); }).catch(() => toast.error('Failed to delete')); } }}
                         className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                         title="Delete project"
                       >

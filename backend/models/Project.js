@@ -117,7 +117,8 @@ const projectSchema = new mongoose.Schema({
   name: {
     type: String,
     required: [true, 'Project name is required'],
-    trim: true
+    trim: true,
+    unique: true
   },
   code: {
     type: String,

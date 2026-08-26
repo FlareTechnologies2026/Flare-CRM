@@ -55,7 +55,7 @@ router.route('/:id')
 // Contacts
 router.post('/:id/contacts', checkPermission('clients.edit'), addContact);
 router.put('/:id/contacts/:contactId', checkPermission('clients.edit'), updateContact);
-router.delete('/:id/contacts/:contactId', checkPermission('clients.delete'), deleteContact);
+router.delete('/:id/contacts/:contactId', checkPermission('clients.edit'), deleteContact);
 
 // Communications
 router.post('/:id/communications', checkPermission('clients.edit'), addCommunication);

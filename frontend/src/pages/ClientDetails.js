@@ -244,6 +244,15 @@ const ClientDetails = () => {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {canEditClient && (
+            <button
+              type="button"
+              onClick={() => navigate(`/clients/${id}/edit`)}
+              className="btn btn-secondary text-sm"
+            >
+              Edit Client
+            </button>
+          )}
           <StatusBadge status={client.status} />
           <select
             value={client.status}

@@ -7,8 +7,86 @@ const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/he
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 const { notifyCardAssignment } = require('../utils/notifications');
 const { calculateDeadlineHealth, getHealthStatus, MIN_HEALTH } = require('../utils/deadlineHealth');
+const { parseProjectName, deriveNameClientPart, deriveCodeClientPrefix, validateMotive, deriveCodePrefix, escapeRegex, lettersOnly } = require('../utils/projectNaming');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
+
+const nextProjectCode = async (prefix, excludeId = null) => {
+  const codeFilter = { code: new RegExp(`^${escapeRegex(prefix)}-\\d+$`, 'i') };
+  if (excludeId) codeFilter._id = { $ne: excludeId };
+  const existing = await Project.find(codeFilter).select('code');
+  let maxSeq = 0;
+  existing.forEach((p) => {
+    const match = (p.code || '').match(/-(\d+)$/);
+    if (match) maxSeq = Math.max(maxSeq, parseInt(match[1], 10));
+  });
+  return `${prefix}-${String(maxSeq + 1).padStart(3, '0')}`;
+};
+
+const assertUniqueProjectName = async (name, excludeId = null) => {
+  const nameFilter = { name: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') };
+  if (excludeId) nameFilter._id = { $ne: excludeId };
+  const existing = await Project.findOne(nameFilter);
+  if (existing) {
+    return new AppError(
+      'A project with this name already exists. Please use a different project name.',
+      400
+    );
+  }
+  return null;
+};
+
+/**
+ * Resolve name + code prefix from either the new { client, motive } shape
+ * or the legacy { name } shape (MCP / direct API).
+ */
+const resolveProjectNaming = async ({ motive, name, clientId, fallbackClientId = null }) => {
+  if (motive !== undefined) {
+    const resolvedClientId = clientId || fallbackClientId;
+    if (!resolvedClientId) {
+      return { error: new AppError('Client is required to derive the project name.', 400) };
+    }
+
+    const client = await Client.findById(resolvedClientId);
+    if (!client) {
+      return { error: new AppError('Client not found', 400) };
+    }
+
+    const nameClientPart = deriveNameClientPart(client.companyName);
+    const codeClientPrefix = deriveCodeClientPrefix(client.companyName);
+    if (codeClientPrefix.length < 3) {
+      return {
+        error: new AppError(
+          'The selected client company name does not contain enough letters to build a project code.',
+          400
+        )
+      };
+    }
+
+    const motiveResult = validateMotive(motive);
+    if (!motiveResult.valid) {
+      return { error: new AppError(motiveResult.error, 400) };
+    }
+
+    return {
+      name: `${nameClientPart}-${motiveResult.motive}`,
+      prefix: `${codeClientPrefix}-${lettersOnly(motiveResult.motive).toUpperCase().slice(0, 3)}`
+    };
+  }
+
+  if (name !== undefined && name !== null && String(name).length > 0) {
+    const parsed = parseProjectName(name);
+    if (!parsed.valid) {
+      return { error: new AppError(parsed.error, 400) };
+    }
+    return {
+      name: parsed.normalizedName,
+      prefix: deriveCodePrefix(parsed.clientPart, parsed.motivePart)
+    };
+  }
+
+  return { error: new AppError('Project name or motive is required.', 400) };
+};
 
 /** Next occurrence calendar date, anchored on completion day. Time is applied separately. */
 const computeNextOccurrenceDate = (recurrence, fromDate = new Date()) => {
@@ -109,17 +187,23 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
     Object.assign(filter, searchQuery);
   }
 
-  const sort = buildSort(req.query.sort, req.query.order);
+  const total = await Project.countDocuments(filter);
+  const explicitSort = !!req.query.sort;
 
-  const [projects, total] = await Promise.all([
-    Project.find(filter)
+  let projects;
+  if (explicitSort) {
+    const sort = buildSort(req.query.sort, req.query.order);
+    projects = await Project.find(filter)
       .populate('client', 'companyName')
       .populate('projectManager', 'firstName lastName avatar')
       .sort(sort)
       .skip(skip)
-      .limit(limit),
-    Project.countDocuments(filter)
-  ]);
+      .limit(limit);
+  } else {
+    projects = await Project.find(filter)
+      .populate('client', 'companyName')
+      .populate('projectManager', 'firstName lastName avatar');
+  }
 
   const projectIds = projects.map(p => p._id);
   const allCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
@@ -130,7 +214,7 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
     cardsByProject[pid].push(c);
   });
 
-  const projectsWithHealth = projects.map(p => {
+  let projectsWithHealth = projects.map(p => {
     const deadlineHealth = calculateDeadlineHealth(cardsByProject[p._id.toString()] || []);
     return {
       ...p.toObject(),
@@ -138,6 +222,11 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
       healthStatus: getHealthStatus(deadlineHealth)
     };
   });
+
+  if (!explicitSort) {
+    projectsWithHealth.sort((a, b) => a.deadlineHealth - b.deadlineHealth);
+    projectsWithHealth = projectsWithHealth.slice(skip, skip + limit);
+  }
 
   res.status(200).json({
     success: true,
@@ -176,6 +265,22 @@ exports.getProject = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.createProject = asyncHandler(async (req, res, next) => {
   const payload = stripRemovedProjectFields(req.body);
+  const { motive } = payload;
+  delete payload.motive;
+
+  const naming = await resolveProjectNaming({
+    motive,
+    name: payload.name,
+    clientId: payload.client
+  });
+  if (naming.error) return next(naming.error);
+
+  payload.name = naming.name;
+
+  const duplicateError = await assertUniqueProjectName(payload.name);
+  if (duplicateError) return next(duplicateError);
+
+  payload.code = await nextProjectCode(naming.prefix);
 
   // Non-admins can only create projects with themselves as project manager
   if (!isAdmin(req.user)) {
@@ -229,6 +334,25 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
 
   const previousStatus = project.status;
   const payload = stripRemovedProjectFields(req.body);
+  const { motive } = payload;
+  delete payload.motive;
+
+  if (motive !== undefined || payload.name !== undefined) {
+    const naming = await resolveProjectNaming({
+      motive,
+      name: payload.name,
+      clientId: payload.client,
+      fallbackClientId: project.client
+    });
+    if (naming.error) return next(naming.error);
+
+    payload.name = naming.name;
+
+    const duplicateError = await assertUniqueProjectName(payload.name, req.params.id);
+    if (duplicateError) return next(duplicateError);
+
+    payload.code = await nextProjectCode(naming.prefix, req.params.id);
+  }
 
   project = await Project.findByIdAndUpdate(req.params.id, payload, {
     new: true,
