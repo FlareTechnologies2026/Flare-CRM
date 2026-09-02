@@ -233,6 +233,36 @@ const emailTemplates = {
     });
   },
 
+  leaveApplied: async (leave, admin) => {
+    const applicant = leave.user
+      ? `${leave.user.firstName} ${leave.user.lastName}`
+      : '—';
+    const startDate = new Date(leave.startDate).toLocaleDateString();
+    const endDate = new Date(leave.endDate).toLocaleDateString();
+    const dateRange = startDate === endDate ? startDate : `${startDate} – ${endDate}`;
+    const dayLabel = leave.days === 1 ? '1 day' : `${leave.days} days`;
+    const expiresAt = new Date(new Date(leave.createdAt).getTime() + 24 * 60 * 60 * 1000)
+      .toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return await sendEmail({
+      to: admin.email,
+      subject: `Leave Application: ${applicant}`,
+      html: wrapInLayout(`
+        <h2>New Leave Application</h2>
+        <p>Dear Admin,</p>
+        <p>${applicant} has applied for leave.</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Applicant</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${applicant}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Reason</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${leave.reason || '—'}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date(s)</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${dateRange} (${dayLabel})</td></tr>
+        </table>
+        <p style="margin-top: 20px;">
+          <a href="${process.env.FRONTEND_URL}/leave" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Review Leave</a>
+        </p>
+        <p>Dear Admin, please accept/reject leave before expiry. This request expires at ${expiresAt}.</p>
+      `)
+    });
+  },
+
   expenseLoggedConfirmation: async (expense) => {
     const paidByName = expense.paidBy
       ? `${expense.paidBy.firstName} ${expense.paidBy.lastName}`

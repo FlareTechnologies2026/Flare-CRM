@@ -268,7 +268,7 @@ const schemas = {
       'string.uri': 'File link must be a valid URL'
     }),
     status: Joi.string().valid('todo', 'in_progress', 'done'),
-    assignees: Joi.array().items(Joi.string()),
+    assignees: Joi.array().items(Joi.string()).min(1).required(),
     deadline: Joi.date().allow(null),
     recurrence: Joi.object({
       type: Joi.string().valid('none', 'daily', 'weekly', 'monthly'),

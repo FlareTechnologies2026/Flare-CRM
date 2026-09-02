@@ -1,5 +1,6 @@
 const Card = require('../models/Card');
 const User = require('../models/User');
+const Leave = require('../models/Leave');
 const Settings = require('../models/Settings');
 const { emailTemplates } = require('./emailService');
 
@@ -37,7 +38,27 @@ const notifyExpenseLogged = async (expense) => {
   }
 };
 
+const notifyLeaveApplication = async (leaveId) => {
+  const leave = await Leave.findById(leaveId).populate('user', 'firstName lastName email');
+  if (!leave) {
+    console.warn('[notifications] Skipping leave application email — leave not found', { leaveId });
+    return;
+  }
+  const admins = await User.find({
+    role: { $in: ['admin', 'superadmin'] },
+    isActive: true,
+    isServiceAccount: { $ne: true }
+  });
+  for (const admin of admins) {
+    const result = await emailTemplates.leaveApplied(leave, admin);
+    if (!result?.success) {
+      console.error('[notifications] Leave application email failed for', admin.email, result?.error);
+    }
+  }
+};
+
 module.exports = {
   notifyCardAssignment,
-  notifyExpenseLogged
+  notifyExpenseLogged,
+  notifyLeaveApplication
 };

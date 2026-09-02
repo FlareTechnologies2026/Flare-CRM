@@ -27,7 +27,8 @@ const leaveTypeLabel = (type) => (type === 'monthly_paid' ? 'Monthly Paid' : 'Lo
 const statusClasses = {
   Pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   Approved: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
+  Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+  Expired: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
 };
 
 const emptyForm = {
@@ -273,6 +274,7 @@ const Leave = () => {
               <option value="Pending">Pending</option>
               <option value="Approved">Approved</option>
               <option value="Rejected">Rejected</option>
+              <option value="Expired">Expired</option>
             </select>
             <button type="submit" className="btn btn-secondary">Search</button>
           </form>

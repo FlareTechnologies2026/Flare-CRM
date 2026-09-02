@@ -1,6 +1,7 @@
 const Leave = require('../models/Leave');
 const User = require('../models/User');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
+const { notifyLeaveApplication } = require('../utils/notifications');
 const {
   countBusinessDays,
   attributedMonthKey,
@@ -179,6 +180,9 @@ const createLeave = asyncHandler(async (req, res) => {
     reason,
     status: 'Pending'
   });
+
+  notifyLeaveApplication(leave._id)
+    .catch(err => console.error('[notifications] Leave application email failed:', err));
 
   const populated = await populateLeave(leave._id);
 

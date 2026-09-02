@@ -523,6 +523,10 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
     }
   }
 
+  if (req.body.assignees !== undefined && req.body.assignees.length === 0 && card.assignees.length > 0) {
+    return next(new AppError('A card must have at least one assigned team member.', 400));
+  }
+
   const previousAssignees = card.assignees.map(id => id.toString());
   const transitioningToDone = req.body.status === 'done' && card.status !== 'done';
 

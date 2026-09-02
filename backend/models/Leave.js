@@ -24,7 +24,7 @@ const leaveSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Pending', 'Approved', 'Rejected'],
+    enum: ['Pending', 'Approved', 'Rejected', 'Expired'],
     default: 'Pending'
   },
   adminComments: { type: String, trim: true, maxlength: 500 },

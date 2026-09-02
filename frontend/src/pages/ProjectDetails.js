@@ -293,6 +293,10 @@ const ProjectDetails = () => {
         return;
       }
     }
+    if (cardForm.assignees.length === 0 && (!editingCard || editingCard.assignees.length > 0)) {
+      toast.error('Select at least one team member');
+      return;
+    }
     setSavingCard(true);
     try {
       const recurrence = { type: cardForm.recurrence.type };
@@ -957,17 +961,22 @@ const ProjectDetails = () => {
               />
             </div>
           )}
-          {cardAssigneeOptions.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Add team members to this project before assigning cards
-            </p>
-          ) : (
-            <EmployeePicker
-              value={cardForm.assignees}
-              onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
-              options={cardAssigneeOptions}
-            />
-          )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Assigned Team Members <span className="text-red-500">*</span>
+            </label>
+            {cardAssigneeOptions.length === 0 ? (
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Add team members to this project before assigning cards
+              </p>
+            ) : (
+              <EmployeePicker
+                value={cardForm.assignees}
+                onChange={(assignees) => setCardForm({ ...cardForm, assignees })}
+                options={cardAssigneeOptions}
+              />
+            )}
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <button onClick={() => setCardModalOpen(false)} className="btn btn-secondary">Cancel</button>
             <button onClick={handleSaveCard} disabled={savingCard} className="btn btn-primary">

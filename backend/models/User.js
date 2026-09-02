@@ -79,6 +79,10 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  isServiceAccount: {
+    type: Boolean,
+    default: false
+  },
   lastLogin: {
     type: Date
   },
