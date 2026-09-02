@@ -1,7 +1,7 @@
 const Expense = require('../models/Expense');
+const User = require('../models/User');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
-const { notifyExpenseLogged } = require('../utils/notifications');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -72,12 +72,6 @@ const createExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
-  if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
-    notifyExpenseLogged(populated).catch(err =>
-      console.error('[expenses] Notification email failed:', err)
-    );
-  }
-
   res.status(201).json({
     success: true,
     data: populated,
@@ -133,12 +127,6 @@ const updateExpense = asyncHandler(async (req, res) => {
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
 
-  if (req.body.notifyByEmail === true || req.body.notifyByEmail === 'true') {
-    notifyExpenseLogged(expense).catch(err =>
-      console.error('[expenses] Notification email failed:', err)
-    );
-  }
-
   res.status(200).json({
     success: true,
     data: expense,
@@ -173,10 +161,39 @@ const deleteExpense = asyncHandler(async (req, res) => {
   });
 });
 
+// @desc    Unsettled expense totals grouped by paidBy (current cycle)
+// @route   GET /api/expenses/current-cycle-summary
+// @access  Private
+const getCurrentCycleSummary = asyncHandler(async (req, res) => {
+  const grouped = await Expense.aggregate([
+    { $match: { isActive: true, settledAt: null } },
+    { $group: { _id: '$paidBy', total: { $sum: '$amount' } } }
+  ]);
+
+  const users = await User.find({ _id: { $in: grouped.map((g) => g._id) } })
+    .select('firstName lastName');
+  const userById = new Map(users.map((u) => [u._id.toString(), u]));
+
+  const data = grouped
+    .map((g) => {
+      const user = userById.get(g._id.toString());
+      if (!user) return null;
+      return {
+        user: { _id: user._id, firstName: user.firstName, lastName: user.lastName },
+        total: g.total
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.total - a.total);
+
+  res.status(200).json({ success: true, data });
+});
+
 module.exports = {
   getExpenses,
   getExpense,
   createExpense,
   updateExpense,
-  deleteExpense
+  deleteExpense,
+  getCurrentCycleSummary
 };

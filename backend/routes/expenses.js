@@ -8,7 +8,8 @@ const {
   getExpense,
   createExpense,
   updateExpense,
-  deleteExpense
+  deleteExpense,
+  getCurrentCycleSummary
 } = require('../controllers/expenseController');
 
 const upload = multer({
@@ -38,6 +39,8 @@ router.use(protect);
 router.route('/')
   .get(checkPermission('expenses.view'), getExpenses)
   .post(checkPermission('expenses.create'), upload.single('receipt'), attachReceipt, validate(schemas.createExpense), createExpense);
+
+router.get('/current-cycle-summary', checkPermission('expenses.view'), getCurrentCycleSummary);
 
 router.route('/:id')
   .get(checkPermission('expenses.view'), getExpense)

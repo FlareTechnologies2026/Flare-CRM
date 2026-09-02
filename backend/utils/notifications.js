@@ -57,8 +57,13 @@ const notifyLeaveApplication = async (leaveId) => {
   }
 };
 
+const notifyExpenseCycleConsolidated = async (employeeUser, expenses) => {
+  return await emailTemplates.expenseCycleConsolidated(employeeUser, expenses);
+};
+
 module.exports = {
   notifyCardAssignment,
   notifyExpenseLogged,
-  notifyLeaveApplication
+  notifyLeaveApplication,
+  notifyExpenseCycleConsolidated
 };

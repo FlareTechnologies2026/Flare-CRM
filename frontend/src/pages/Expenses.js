@@ -34,6 +34,7 @@ const Expenses = () => {
   const [editingExpense, setEditingExpense] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [receiptFile, setReceiptFile] = useState(null);
+  const [cycleSummary, setCycleSummary] = useState([]);
   const MAX_RECEIPT_BYTES = 250 * 1024;
 
   const emptyForm = {
@@ -48,6 +49,7 @@ const Expenses = () => {
 
   useEffect(() => {
     fetchUsers();
+    fetchCycleSummary();
   }, []);
 
   useEffect(() => {
@@ -60,6 +62,15 @@ const Expenses = () => {
       setUsers(response.data.data);
     } catch (error) {
       console.error('Error fetching users:', error);
+    }
+  };
+
+  const fetchCycleSummary = async () => {
+    try {
+      const response = await expenseAPI.getCurrentCycleSummary();
+      setCycleSummary(response.data.data || []);
+    } catch (error) {
+      console.error('Error fetching cycle summary:', error);
     }
   };
 
@@ -134,7 +145,6 @@ const Expenses = () => {
       fd.append('remarks', formData.remarks || '');
       fd.append('paidBy', formData.paidBy);
       fd.append('date', formData.date);
-      fd.append('notifyByEmail', true);
       if (receiptFile) fd.append('receipt', receiptFile);
       if (editingExpense) {
         await expenseAPI.update(editingExpense._id, fd);
@@ -145,6 +155,7 @@ const Expenses = () => {
       }
       handleCloseModal();
       fetchExpenses();
+      fetchCycleSummary();
     } catch (error) {
       console.error('Error saving expense:', error);
       toast.error(error.response?.data?.message || 'Failed to save expense');
@@ -160,6 +171,7 @@ const Expenses = () => {
       await expenseAPI.delete(id);
       toast.success('Expense deleted');
       fetchExpenses();
+      fetchCycleSummary();
     } catch (error) {
       console.error('Error deleting expense:', error);
     }
@@ -220,6 +232,24 @@ const Expenses = () => {
           <PlusIcon className="h-5 w-5 mr-2" />
           Add Expense
         </button>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Expenses — Current Cycle</h3>
+        {cycleSummary.length === 0 ? (
+          <p className="text-sm text-gray-500 dark:text-gray-400">No expenses logged this cycle yet</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {cycleSummary.map((row) => (
+              <Card key={row.user._id}>
+                <CardBody className="py-4">
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{getUserName(row.user)}</p>
+                  <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">{formatAmount(row.total)}</p>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Filters */}

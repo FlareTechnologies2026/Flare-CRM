@@ -8,6 +8,7 @@ const connectDB = require('./config/db');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { startDoneCardExpirationJob } = require('./jobs/expireDoneCards');
 const { startLeaveExpirationJob } = require('./jobs/expireLeaveApplications');
+const { startExpenseCycleJob } = require('./jobs/processExpenseCycle');
 
 // Route files
 const authRoutes = require('./routes/auth');
@@ -29,6 +30,7 @@ const contactRoutes = require('./routes/contact');
 connectDB();
 startDoneCardExpirationJob();
 startLeaveExpirationJob();
+startExpenseCycleJob();
 
 const app = express();
 

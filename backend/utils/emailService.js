@@ -1,6 +1,7 @@
 const { Resend } = require('resend');
 const fs = require('fs');
 const EmailTemplate = require('../models/EmailTemplate');
+const Settings = require('../models/Settings');
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -8,7 +9,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const sendEmail = async (options) => {
   try {
     const payload = {
-      from: `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
+      from: options.from || `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
       to: options.to,
       subject: options.subject,
       html: options.html,
@@ -259,6 +260,48 @@ const emailTemplates = {
           <a href="${process.env.FRONTEND_URL}/leave" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Review Leave</a>
         </p>
         <p>Dear Admin, please accept/reject leave before expiry. This request expires at ${expiresAt}.</p>
+      `)
+    });
+  },
+
+  expenseCycleConsolidated: async (employeeUser, expenses) => {
+    const recipient = await Settings.getValue('expense_notification_recipient', '');
+    if (!recipient) {
+      return { success: false, error: 'No expense_notification_recipient configured' };
+    }
+    const labelDate = expenses[0]?.date ? new Date(expenses[0].date) : new Date();
+    const month = labelDate.toLocaleString('en-US', { month: 'short' });
+    const cycleLabel = labelDate.getDate() < 15 ? `${month} 1–15` : `${month} 15–1`;
+    const total = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const rows = expenses.map((e) => {
+      const date = e.date ? new Date(e.date).toLocaleDateString() : '—';
+      const amount = Number(e.amount || 0).toLocaleString();
+      return `<tr>
+        <td style="padding: 8px; border: 1px solid #ddd;">${date}</td>
+        <td style="padding: 8px; border: 1px solid #ddd;">${e.description || '—'}</td>
+        <td style="padding: 8px; border: 1px solid #ddd; text-align: right;">${amount}</td>
+      </tr>`;
+    }).join('');
+    const employeeName = `${employeeUser.firstName} ${employeeUser.lastName}`;
+    return await sendEmail({
+      from: `${employeeName} <${employeeUser.email}>`,
+      to: recipient,
+      subject: `Expense Summary: ${cycleLabel}`,
+      html: wrapInLayout(`
+        <h2>Expenses — ${cycleLabel}</h2>
+        <p>Expense summary for ${employeeName}:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <tr>
+            <td style="padding: 8px; border: 1px solid #ddd;"><strong>Date</strong></td>
+            <td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td>
+            <td style="padding: 8px; border: 1px solid #ddd; text-align: right;"><strong>Amount</strong></td>
+          </tr>
+          ${rows}
+          <tr>
+            <td style="padding: 8px; border: 1px solid #ddd;" colspan="2"><strong>Total</strong></td>
+            <td style="padding: 8px; border: 1px solid #ddd; text-align: right;"><strong>${total.toLocaleString()}</strong></td>
+          </tr>
+        </table>
       `)
     });
   },

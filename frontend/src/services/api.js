@@ -156,6 +156,7 @@ export const invoiceAPI = {
 
 export const expenseAPI = {
   getAll: (params) => api.get('/expenses', { params }),
+  getCurrentCycleSummary: () => api.get('/expenses/current-cycle-summary'),
   create: (formData) => api.post('/expenses', formData),
   update: (id, formData) => api.put(`/expenses/${id}`, formData),
   delete: (id) => api.delete(`/expenses/${id}`)
