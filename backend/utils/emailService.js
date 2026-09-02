@@ -264,14 +264,11 @@ const emailTemplates = {
     });
   },
 
-  expenseCycleConsolidated: async (employeeUser, expenses) => {
+  expenseCycleConsolidated: async (employeeUser, expenses, cycleLabel) => {
     const recipient = await Settings.getValue('expense_notification_recipient', '');
     if (!recipient) {
       return { success: false, error: 'No expense_notification_recipient configured' };
     }
-    const labelDate = expenses[0]?.date ? new Date(expenses[0].date) : new Date();
-    const month = labelDate.toLocaleString('en-US', { month: 'short' });
-    const cycleLabel = labelDate.getDate() < 15 ? `${month} 1–15` : `${month} 15–1`;
     const total = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const rows = expenses.map((e) => {
       const date = e.date ? new Date(e.date).toLocaleDateString() : '—';

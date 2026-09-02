@@ -1,9 +1,11 @@
 const cron = require('node-cron');
 const Expense = require('../models/Expense');
 const { notifyExpenseCycleConsolidated } = require('../utils/notifications');
+const { getJustCompletedCycleBounds } = require('../utils/expenseCycle');
 
 async function processExpenseCycle() {
-  const unsettled = await Expense.find({ isActive: true, settledAt: null, date: { $lte: new Date() } })
+  const { end: cutoff, label: cycleLabel } = getJustCompletedCycleBounds();
+  const unsettled = await Expense.find({ isActive: true, settledAt: null, date: { $lte: cutoff } })
     .populate('paidBy', 'firstName lastName email')
     .sort({ date: 1 });
 
@@ -17,7 +19,7 @@ async function processExpenseCycle() {
 
   for (const { user, expenses } of byEmployee.values()) {
     try {
-      const result = await notifyExpenseCycleConsolidated(user, expenses);
+      const result = await notifyExpenseCycleConsolidated(user, expenses, cycleLabel);
       if (!result?.success) {
         console.error(`[processExpenseCycle] Email failed for ${user.email}:`, result?.error);
         continue; // do NOT settle — leave these expenses unsettled for the next run

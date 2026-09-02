@@ -2,6 +2,7 @@ const Expense = require('../models/Expense');
 const User = require('../models/User');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
+const { getCurrentCycleBounds } = require('../utils/expenseCycle');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -165,8 +166,9 @@ const deleteExpense = asyncHandler(async (req, res) => {
 // @route   GET /api/expenses/current-cycle-summary
 // @access  Private
 const getCurrentCycleSummary = asyncHandler(async (req, res) => {
+  const { start, end } = getCurrentCycleBounds();
   const grouped = await Expense.aggregate([
-    { $match: { isActive: true, settledAt: null } },
+    { $match: { isActive: true, settledAt: null, date: { $gte: start, $lte: end } } },
     { $group: { _id: '$paidBy', total: { $sum: '$amount' } } }
   ]);
 
