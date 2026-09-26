@@ -281,7 +281,6 @@ const emailTemplates = {
     }).join('');
     const employeeName = `${employeeUser.firstName} ${employeeUser.lastName}`;
     return await sendEmail({
-      from: `${employeeName} <${employeeUser.email}>`,
       to: recipient,
       subject: `Expense Summary: ${cycleLabel}`,
       html: wrapInLayout(`
