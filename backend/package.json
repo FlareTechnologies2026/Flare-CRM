@@ -7,7 +7,10 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed": "node seeds/index.js",
-    "cleanup:project-fields": "node scripts/cleanup-project-fields.js"
+    "cleanup:project-fields": "node scripts/cleanup-project-fields.js",
+    "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
+    "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
+    "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -20,7 +23,6 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.3",
     "multer": "^1.4.5-lts.1",
-    "node-cron": "^4.6.0",
     "pdfkit": "^0.14.0",
     "resend": "^6.20.0",
     "uuid": "^14.0.1"

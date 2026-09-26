@@ -1,0 +1,84 @@
+I have a Node.js/Express + MongoDB CRM app (Flare CRM) deployed on Railway. A scheduled
+job that emails consolidated expense reports every 1st and 15th of the month failed to
+fire this cycle, and I need you to diagnose it and implement a reliable fix.
+
+CURRENT ARCHITECTURE (already confirmed in code — don't re-derive this, start from it):
+- backend/server.js starts three in-process cron jobs on boot using `node-cron`:
+  - startExpenseCycleJob() → backend/jobs/processExpenseCycle.js
+    schedule: '0 2 1,15 * *' (2am on the 1st and 15th) — sends the consolidated
+    expense email per employee for the just-completed 15-day cycle, then marks
+    those expenses `settledAt`.
+  - startLeaveExpirationJob() → backend/jobs/expireLeaveApplications.js
+    schedule: '*/15 * * * *' (every 15 minutes)
+  - startDoneCardExpirationJob() → backend/jobs/expireDoneCards.js
+    schedule: '0 2 * * *' (2am daily)
+- All three depend entirely on the Node process being alive at the exact scheduled
+  moment. There is no persistence, queue, or catch-up/retry logic — a missed tick
+  is gone permanently, not delayed.
+- processExpenseCycle() is already idempotent/safe to re-run: it only sets
+  `settledAt` on an expense AFTER a successful email send (see the code), and
+  unsettled expenses just roll into the next run if the email fails. So any fix
+  that re-triggers this job manually or via an external call will NOT cause
+  duplicate charges or double-billing.
+
+SUSPECTED ROOT CAUSE (needs verification, not assumed):
+I recently ran out of Railway credits and am now on Railway's free/hobby tier.
+I suspect Railway is spinning down or cold-starting this service when it's
+been idle, or otherwise not keeping the container continuously running the
+way it did on a paid plan. If that's true, any in-process cron schedule
+(node-cron) is fundamentally unreliable on this hosting tier going forward —
+not just for this one job, but for all three — because the process simply
+isn't guaranteed to be alive at 2am, or every 15 minutes, when the tick is
+due.
+
+WHAT I NEED YOU TO DO:
+
+1. VERIFY the hypothesis first. Check Railway's dashboard/deployment logs/docs
+   for this project's current plan to confirm whether the service is being
+   put to sleep, cold-started, or otherwise not running continuously (as
+   opposed to some other cause — e.g. an unhandled exception, an email-service
+   auth/quota failure in utils/notifications.js, a timezone mismatch in the
+   cron expression, or the process having restarted and missed the exact
+   2am tick due to deploy timing). Don't assume the Railway-sleep theory is
+   correct — confirm it against actual evidence before designing the fix
+   around it.
+
+2. If the Railway-sleep/cold-start theory is confirmed, design and implement
+   a hosting-agnostic replacement that doesn't depend on the process being
+   continuously alive at an exact clock time. Concretely, I want:
+   - A protected internal HTTP endpoint (e.g. POST /api/internal/jobs/expense-cycle,
+     /api/internal/jobs/leave-expiration, /api/internal/jobs/done-card-expiration)
+     that triggers each job's existing logic on demand. Reuse the existing
+     job functions (processExpenseCycle, expireLeaveApplications, expireDoneCards)
+     rather than rewriting their logic. Protect these endpoints with a
+     shared-secret header or token (via env var), not just being unauthenticated
+     internal routes.
+   - An external scheduler that calls these endpoints on the right cadence —
+     use whichever is simplest and cheapest given this is a small side project:
+     a GitHub Actions scheduled workflow (cron trigger + curl), Railway's own
+     native Cron Job service type if it's available on the current plan, or a
+     free external scheduler (cron-job.org, EasyCron) as a fallback. Pick one
+     and justify the choice briefly; don't need multiple options implemented.
+   - Keep the existing node-cron code as a secondary/backup trigger only if
+     it's harmless to leave in (it doesn't hurt to have it fire when the app
+     happens to be awake), but the source of truth for reliability should be
+     the external trigger, not the in-process timer.
+
+3. If the theory is NOT confirmed (i.e. Railway isn't sleeping the service),
+   diagnose the actual cause instead — check for: unhandled errors in
+   notifyExpenseCycleConsolidated (backend/utils/notifications.js), email
+   provider auth/quota issues, or a mismatch between the server's timezone
+   and the intended 2am-IST-or-whatever-timezone the cron expression assumes.
+
+4. Add basic visibility so a missed run isn't discovered only when someone
+   manually notices a month later: log clearly on job start/success/failure,
+   and consider a lightweight failure notification (e.g. an alert email to
+   the admin, or logging that's visible in Railway's log stream) if a run
+   errors out entirely or finds zero data unexpectedly.
+
+5. Give me a short summary before writing code: what you found running the
+   diagnosis in step 1, and the plan for the fix — then implement it.
+
+Files to start from: backend/server.js, backend/jobs/processExpenseCycle.js,
+backend/jobs/expireLeaveApplications.js, backend/jobs/expireDoneCards.js,
+backend/utils/notifications.js, backend/utils/expenseCycle.js.

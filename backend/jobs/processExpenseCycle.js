@@ -1,4 +1,3 @@
-const cron = require('node-cron');
 const Expense = require('../models/Expense');
 const { notifyExpenseCycleConsolidated } = require('../utils/notifications');
 const { getJustCompletedCycleBounds } = require('../utils/expenseCycle');
@@ -38,9 +37,4 @@ async function processExpenseCycle() {
   }
 }
 
-function startExpenseCycleJob() {
-  // 02:00 on the 1st and 15th of every month
-  cron.schedule('0 2 1,15 * *', processExpenseCycle);
-}
-
-module.exports = { startExpenseCycleJob, processExpenseCycle };
+module.exports = { processExpenseCycle };

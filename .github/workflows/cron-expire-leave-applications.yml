@@ -1,0 +1,32 @@
+name: Cron - Expire Leave Applications
+
+on:
+  schedule:
+    # UTC. Matches the original node-cron schedule '*/15 * * * *', assuming the
+    # old server ran in UTC (no TZ env var is set in this codebase).
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: cron-expire-leave-applications
+  cancel-in-progress: false
+
+jobs:
+  run-job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci --omit=dev
+      - name: Run expireLeaveApplications
+        working-directory: backend
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: node scripts/cron/run-expire-leave-applications.js
