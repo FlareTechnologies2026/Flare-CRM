@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlusIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowLeftIcon, BanknotesIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowLeftIcon, BanknotesIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { Card, CardBody } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import Modal from '../components/common/Modal';
@@ -35,7 +35,12 @@ const Expenses = () => {
   const [submitting, setSubmitting] = useState(false);
   const [receiptFile, setReceiptFile] = useState(null);
   const [cycleSummary, setCycleSummary] = useState([]);
-  const MAX_RECEIPT_BYTES = 250 * 1024;
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [clearPreview, setClearPreview] = useState(null);
+  const [clearPreviewLoading, setClearPreviewLoading] = useState(false);
+  const [clearConfirmText, setClearConfirmText] = useState('');
+  const [clearing, setClearing] = useState(false);
+  const MAX_RECEIPT_BYTES = 300 * 1024;
 
   const emptyForm = {
     description: '',
@@ -117,8 +122,15 @@ const Expenses = () => {
   const handleReceiptChange = (e) => {
     const file = e.target.files[0];
     if (!file) { setReceiptFile(null); return; }
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      toast.error('Receipt must be a PDF file');
+      e.target.value = '';
+      setReceiptFile(null);
+      return;
+    }
     if (file.size > MAX_RECEIPT_BYTES) {
-      toast.error('Receipt image must be under 250KB — try a smaller photo or a screenshot.');
+      toast.error('Receipt PDF must be under 300KB.');
       e.target.value = '';
       setReceiptFile(null);
       return;
@@ -133,7 +145,7 @@ const Expenses = () => {
       return;
     }
     if (!receiptFile && !editingExpense?.receipt?.data) {
-      toast.error('Please attach a receipt image');
+      toast.error('Please attach a receipt PDF');
       return;
     }
     try {
@@ -176,6 +188,51 @@ const Expenses = () => {
       console.error('Error deleting expense:', error);
     }
   };
+
+  const handleOpenClearModal = async () => {
+    setShowClearModal(true);
+    setClearConfirmText('');
+    setClearPreview(null);
+    setClearPreviewLoading(true);
+    try {
+      const response = await expenseAPI.getPreviousCycle();
+      setClearPreview(response.data.data);
+    } catch (error) {
+      console.error('Error fetching previous cycle info:', error);
+      toast.error(error.response?.data?.message || 'Failed to load previous cycle info');
+    } finally {
+      setClearPreviewLoading(false);
+    }
+  };
+
+  const handleCloseClearModal = () => {
+    setShowClearModal(false);
+    setClearConfirmText('');
+    setClearPreview(null);
+  };
+
+  const handleConfirmClear = async () => {
+    if (!clearPreview) return;
+    try {
+      setClearing(true);
+      const response = await expenseAPI.clearPreviousCycle({
+        confirmation: clearConfirmText,
+        cycleEnd: clearPreview.end
+      });
+      toast.success(`Cleared ${response.data.data.deletedCount} expense(s)`);
+      handleCloseClearModal();
+      setPagination(prev => ({ ...prev, page: 1 }));
+      fetchExpenses();
+      fetchCycleSummary();
+    } catch (error) {
+      console.error('Error clearing previous cycle expenses:', error);
+      toast.error(error.response?.data?.message || 'Failed to clear expenses');
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const isClearConfirmValid = clearConfirmText.trim().toLowerCase() === 'clear previous expenses';
 
   const getUserName = (user) => `${user.firstName} ${user.lastName}`;
 
@@ -228,10 +285,18 @@ const Expenses = () => {
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Common Expenses</h2>
           <p className="text-gray-500 dark:text-gray-400">Track shared expenses between directors</p>
         </div>
-        <button onClick={() => handleOpenModal()} className="btn btn-primary mt-4 sm:mt-0">
-          <PlusIcon className="h-5 w-5 mr-2" />
-          Add Expense
-        </button>
+        <div className="flex flex-wrap items-center gap-3 mt-4 sm:mt-0">
+          {user?.role === 'superadmin' && (
+            <button onClick={handleOpenClearModal} className="btn btn-danger">
+              <TrashIcon className="h-5 w-5 mr-2" />
+              Clear Previous Expenses
+            </button>
+          )}
+          <button onClick={() => handleOpenModal()} className="btn btn-primary">
+            <PlusIcon className="h-5 w-5 mr-2" />
+            Add Expense
+          </button>
+        </div>
       </div>
 
       <div>
@@ -331,7 +396,7 @@ const Expenses = () => {
                     {expense.receipt?.data ? (
                       <a
                         href={`data:${expense.receipt.contentType};base64,${expense.receipt.data}`}
-                        download={expense.receipt.filename || 'receipt'}
+                        download={expense.receipt.filename || (expense.receipt.contentType === 'application/pdf' ? 'receipt.pdf' : 'receipt')}
                         className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400"
                       >
                         View
@@ -479,10 +544,11 @@ const Expenses = () => {
               )}
               <input
                 type="file"
-                accept="image/*"
+                accept="application/pdf,.pdf"
                 onChange={handleReceiptChange}
                 className="input"
               />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">PDF only, max 300 KB</p>
               {receiptFile && (
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {receiptFile.name} ({(receiptFile.size / 1024).toFixed(0)} KB)
@@ -500,6 +566,70 @@ const Expenses = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Clear Previous Cycle Expenses Modal */}
+      <Modal isOpen={showClearModal} onClose={handleCloseClearModal} title="Clear Previous Cycle Expenses" size="md">
+        {clearPreviewLoading ? (
+          <div className="flex justify-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900"></div>
+          </div>
+        ) : clearPreview ? (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              You are about to permanently delete the expenses of the previous cycle.
+            </p>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Type "clear previous expenses" to confirm
+              </label>
+              <input
+                type="text"
+                value={clearConfirmText}
+                onChange={(e) => setClearConfirmText(e.target.value)}
+                placeholder="clear previous expenses"
+                autoComplete="off"
+                className="input"
+              />
+            </div>
+
+            <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-900/20 p-3">
+              <ExclamationTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0" />
+              <p className="text-sm text-red-800 dark:text-red-300">
+                {clearPreview.clearableCount > 0 ? (
+                  <>
+                    This will permanently delete {clearPreview.clearableCount} settled expense(s), including
+                    their receipts, for the previous cycle: {clearPreview.label} ({formatDate(clearPreview.start, 'dd MMM yyyy')} to{' '}
+                    {formatDate(clearPreview.end, 'dd MMM yyyy')}). Today's date: {format(new Date(), 'dd MMM yyyy')}. This action cannot be undone.
+                  </>
+                ) : (
+                  'There are no expenses to clear for this cycle.'
+                )}
+              </p>
+            </div>
+
+            {clearPreview.skippedUnsettledCount > 0 && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                {clearPreview.skippedUnsettledCount} expense(s) in this cycle are not yet settled and will NOT be deleted.
+              </p>
+            )}
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+              <button type="button" onClick={handleCloseClearModal} className="btn btn-secondary">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmClear}
+                disabled={!isClearConfirmValid || clearPreview.clearableCount === 0 || clearing}
+                className="btn btn-danger"
+              >
+                {clearing ? 'Clearing...' : 'Clear Expenses'}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
       </main>
     </div>

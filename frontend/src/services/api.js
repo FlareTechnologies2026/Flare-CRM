@@ -159,7 +159,9 @@ export const expenseAPI = {
   getCurrentCycleSummary: () => api.get('/expenses/current-cycle-summary'),
   create: (formData) => api.post('/expenses', formData),
   update: (id, formData) => api.put(`/expenses/${id}`, formData),
-  delete: (id) => api.delete(`/expenses/${id}`)
+  delete: (id) => api.delete(`/expenses/${id}`),
+  getPreviousCycle: () => api.get('/expenses/previous-cycle'),
+  clearPreviousCycle: (data) => api.post('/expenses/clear-previous-cycle', data)
 };
 
 export const leaveAPI = {

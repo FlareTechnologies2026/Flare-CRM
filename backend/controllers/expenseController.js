@@ -1,8 +1,9 @@
 const Expense = require('../models/Expense');
 const User = require('../models/User');
+const AuditLog = require('../models/AuditLog');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
-const { getCurrentCycleBounds } = require('../utils/expenseCycle');
+const { getCurrentCycleBounds, getJustCompletedCycleBounds } = require('../utils/expenseCycle');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -191,11 +192,82 @@ const getCurrentCycleSummary = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data });
 });
 
+// Expenses in the previous cycle that are safe to permanently delete:
+// settled, or already soft-deleted — never active and unsettled.
+const buildClearableFilter = (start, end) => ({
+  date: { $gte: start, $lte: end },
+  $or: [{ settledAt: { $ne: null } }, { isActive: false }]
+});
+
+const buildSkippedUnsettledFilter = (start, end) => ({
+  date: { $gte: start, $lte: end },
+  isActive: true,
+  settledAt: null
+});
+
+// @desc    Preview of what "Clear Previous Expenses" would delete
+// @route   GET /api/expenses/previous-cycle
+// @access  Private/Superadmin
+const getPreviousCycleInfo = asyncHandler(async (req, res) => {
+  const { start, end, label } = getJustCompletedCycleBounds();
+
+  const [clearableCount, skippedUnsettledCount] = await Promise.all([
+    Expense.countDocuments(buildClearableFilter(start, end)),
+    Expense.countDocuments(buildSkippedUnsettledFilter(start, end))
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: { label, start, end, clearableCount, skippedUnsettledCount }
+  });
+});
+
+// @desc    Permanently delete the previous cycle's settled/soft-deleted expenses
+// @route   POST /api/expenses/clear-previous-cycle
+// @access  Private/Superadmin
+const clearPreviousCycle = asyncHandler(async (req, res) => {
+  const { confirmation, cycleEnd } = req.body;
+
+  if (!confirmation || confirmation.trim().toLowerCase() !== 'clear previous expenses') {
+    throw new AppError('Confirmation phrase does not match', 400);
+  }
+
+  const { start, end, label } = getJustCompletedCycleBounds();
+
+  if (!cycleEnd || new Date(cycleEnd).getTime() !== end.getTime()) {
+    throw new AppError(
+      'The previous cycle changed while this dialog was open. Please reopen it and try again.',
+      409
+    );
+  }
+
+  const skippedUnsettledCount = await Expense.countDocuments(buildSkippedUnsettledFilter(start, end));
+
+  const result = await Expense.deleteMany(buildClearableFilter(start, end));
+  const deletedCount = result.deletedCount || 0;
+
+  await AuditLog.log({
+    user: req.user._id,
+    action: 'delete',
+    entity: 'expense',
+    description: `Cleared ${deletedCount} expense(s) for cycle ${label}`,
+    ipAddress: req.ip
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `Cleared ${deletedCount} expense(s) for cycle ${label}`,
+    data: { deletedCount, skippedUnsettledCount, label, start, end }
+  });
+});
+
 module.exports = {
   getExpenses,
   getExpense,
   createExpense,
   updateExpense,
   deleteExpense,
-  getCurrentCycleSummary
+  getCurrentCycleSummary,
+  getPreviousCycleInfo,
+  clearPreviousCycle
 };
