@@ -15,7 +15,7 @@ const expenseSchema = new mongoose.Schema({
   category: {
     type: String,
     required: [true, 'Please select a category'],
-    enum: ['Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous']
+    enum: ['Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous']
   },
   remarks: {
     type: String,

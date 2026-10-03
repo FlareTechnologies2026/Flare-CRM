@@ -41,6 +41,29 @@ const ROLES = [
   { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', selected: 'border-slate-500 bg-slate-50/50 dark:bg-slate-900/10', description: 'Leads, clients, projects, and leave — permissions can be fine-tuned afterward (editable)' }
 ];
 
+// Suggested permissions per role, used ONLY to pre-fill the create-user panel.
+// Mirrors backend/utils/accessLevelDefaults.js (superadmin has none: it bypasses checks).
+// What gets saved is whatever the panel shows at submit time.
+const crud = (m) => [`${m}.view`, `${m}.create`, `${m}.edit`, `${m}.delete`];
+const ROLE_DEFAULT_PERMISSIONS = {
+  admin: [
+    ...crud('leads'), ...crud('clients'), ...crud('credentials'), ...crud('projects'),
+    ...crud('quotes'), ...crud('invoices'), ...crud('expenses'),
+    'leaves.view', 'leaves.create', 'leaves.manage',
+    'reports.view', 'reports.export',
+    'team.view', 'team.manage'
+  ],
+  fte: [
+    ...crud('leads'), ...crud('clients'), ...crud('projects'), ...crud('expenses'),
+    'leaves.view', 'leaves.create'
+  ],
+  intern: [
+    ...crud('leads'), ...crud('clients'), ...crud('projects'),
+    'leaves.view', 'leaves.create'
+  ],
+  superadmin: []
+};
+
 const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[2];
 
 const UserManagement = () => {
@@ -55,9 +78,10 @@ const UserManagement = () => {
   const [showPermissionsModal, setShowPermissionsModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [permsDirty, setPermsDirty] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: 'fte', phone: '', department: '', permissions: []
+    role: '', phone: '', department: '', permissions: []
   });
 
   useEffect(() => {
@@ -78,8 +102,18 @@ const UserManagement = () => {
   const resetForm = () => {
     setFormData({
       firstName: '', lastName: '', email: '', password: '',
-      role: 'fte', phone: '', department: '', permissions: []
+      role: '', phone: '', department: '', permissions: []
     });
+    setPermsDirty(false);
+  };
+
+  // Selecting a role in the create form pre-fills the permissions panel with that
+  // role's defaults. If the admin already edited the panel, confirm before discarding.
+  const handleCreateRoleChange = (newRole) => {
+    if (newRole === formData.role) return;
+    if (permsDirty && !window.confirm('Changing the role will replace your permission edits with the defaults for the new role. Continue?')) return;
+    setFormData(p => ({ ...p, role: newRole, permissions: [...(ROLE_DEFAULT_PERMISSIONS[newRole] || [])] }));
+    setPermsDirty(false);
   };
 
   const filteredUsers = users.filter(u => {
@@ -102,6 +136,10 @@ const UserManagement = () => {
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
+    if (!formData.role) {
+      toast.error('Please select an access level');
+      return;
+    }
     setSaving(true);
     try {
       await userAPI.create(formData);
@@ -212,6 +250,7 @@ const UserManagement = () => {
   };
 
   const togglePermission = (perm) => {
+    setPermsDirty(true);
     setFormData(prev => ({
       ...prev,
       permissions: prev.permissions.includes(perm)
@@ -222,6 +261,7 @@ const UserManagement = () => {
 
   const toggleGroupPermissions = (perms) => {
     const allSelected = perms.every(p => formData.permissions.includes(p));
+    setPermsDirty(true);
     setFormData(prev => ({
       ...prev,
       permissions: allSelected
@@ -232,10 +272,12 @@ const UserManagement = () => {
 
   const selectAllPermissions = () => {
     const all = AVAILABLE_PERMISSIONS.flatMap(g => g.perms);
+    setPermsDirty(true);
     setFormData(prev => ({ ...prev, permissions: all }));
   };
 
   const clearAllPermissions = () => {
+    setPermsDirty(true);
     setFormData(prev => ({ ...prev, permissions: [] }));
   };
 
@@ -460,7 +502,7 @@ const UserManagement = () => {
               with the logged-in admin's saved credentials. */}
           <input type="text" name="fake-username" autoComplete="username" tabIndex={-1} aria-hidden="true" className="hidden" />
           <input type="password" name="fake-password" autoComplete="current-password" tabIndex={-1} aria-hidden="true" className="hidden" />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 gap-6 ${formData.role ? 'lg:grid-cols-2' : ''}`}>
             {/* Left: Basic Info */}
             <div className="space-y-4">
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Basic Information</h4>
@@ -501,7 +543,7 @@ const UserManagement = () => {
                       ? `${role.selected} shadow-sm`
                       : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}>
-                    <input type="radio" name="role" value={role.value} checked={formData.role === role.value} onChange={(e) => setFormData(p => ({ ...p, role: e.target.value }))} className="sr-only" />
+                    <input type="radio" name="role" value={role.value} checked={formData.role === role.value} onChange={(e) => handleCreateRoleChange(e.target.value)} className="sr-only" />
                     <div className={`h-8 w-8 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
                       <ShieldCheckIcon className="h-4 w-4 text-white" />
                     </div>
@@ -517,7 +559,8 @@ const UserManagement = () => {
               </div>
             </div>
 
-            {/* Right: Permissions */}
+            {/* Right: Permissions — hidden until a role is selected */}
+            {formData.role && (
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Permissions</h4>
@@ -583,11 +626,12 @@ const UserManagement = () => {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="flex justify-between items-center pt-6 mt-6 border-t border-slate-200 dark:border-slate-700">
             <p className="text-xs text-slate-400">
-              {formData.role !== 'superadmin' && `${formData.permissions.length} permissions selected`}
+              {formData.role && formData.role !== 'superadmin' && `${formData.permissions.length} permissions selected`}
             </p>
             <div className="flex gap-3">
               <button type="button" onClick={() => setShowCreateModal(false)} className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 rounded-xl transition-colors">Cancel</button>

@@ -10,11 +10,11 @@ import { format } from 'date-fns';
 import { formatDate } from '../utils/dateUtils';
 import toast from 'react-hot-toast';
 
-const CATEGORIES = ['Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'];
+const CATEGORIES = ['Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'];
 
 const categoryColors = {
   'Travel': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-  'Food': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300',
+  'Snacks': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300',
   'Office Supplies': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
   'Software': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-300',
   'Marketing': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-300',
@@ -40,6 +40,8 @@ const Expenses = () => {
   const [clearPreviewLoading, setClearPreviewLoading] = useState(false);
   const [clearConfirmText, setClearConfirmText] = useState('');
   const [clearing, setClearing] = useState(false);
+  const [snacksBudget, setSnacksBudget] = useState(null);
+  const [limitWarning, setLimitWarning] = useState('');
   const MAX_RECEIPT_BYTES = 300 * 1024;
 
   const emptyForm = {
@@ -92,6 +94,17 @@ const Expenses = () => {
       setLoading(false);
     }
   };
+
+  // Remaining shared Snacks budget for the month of the selected expense date.
+  // Informational only — the server enforces the limit at submit time.
+  useEffect(() => {
+    if (!showModal || formData.category !== 'Snacks') return;
+    let cancelled = false;
+    expenseAPI.getSnacksBudget({ date: formData.date })
+      .then((res) => { if (!cancelled) setSnacksBudget(res.data.data); })
+      .catch(() => { if (!cancelled) setSnacksBudget(null); });
+    return () => { cancelled = true; };
+  }, [showModal, formData.category, formData.date]);
 
   const handleOpenModal = (expense = null) => {
     if (expense) {
@@ -170,7 +183,14 @@ const Expenses = () => {
       fetchCycleSummary();
     } catch (error) {
       console.error('Error saving expense:', error);
-      toast.error(error.response?.data?.message || 'Failed to save expense');
+      if (error.response?.data?.code === 'SNACKS_LIMIT_EXCEEDED') {
+        setLimitWarning(error.response.data.message);
+        expenseAPI.getSnacksBudget({ date: formData.date })
+          .then((res) => setSnacksBudget(res.data.data))
+          .catch(() => {});
+      } else {
+        toast.error(error.response?.data?.message || 'Failed to save expense');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -491,6 +511,12 @@ const Expenses = () => {
               </select>
             </div>
 
+            {formData.category === 'Snacks' && snacksBudget && (
+              <p className={`sm:col-span-2 -mt-2 text-xs ${snacksBudget.remaining === 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                Snacks budget for {snacksBudget.month} (shared by everyone): {formatAmount(snacksBudget.remaining)} left of {formatAmount(snacksBudget.limit)}
+              </p>
+            )}
+
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Date
@@ -566,6 +592,20 @@ const Expenses = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Snacks monthly limit warning */}
+      <Modal isOpen={!!limitWarning} onClose={() => setLimitWarning('')} title="Monthly Snacks Limit" size="sm">
+        <div className="space-y-4">
+          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3">
+            <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <p className="text-sm text-amber-800 dark:text-amber-300">{limitWarning}</p>
+          </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">The expense was not saved.</p>
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setLimitWarning('')} className="btn btn-primary">OK</button>
+          </div>
+        </div>
       </Modal>
 
       {/* Clear Previous Cycle Expenses Modal */}

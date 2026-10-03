@@ -4,6 +4,12 @@ const AuditLog = require('../models/AuditLog');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 const { getCurrentCycleBounds, getJustCompletedCycleBounds } = require('../utils/expenseCycle');
+const {
+  SNACKS_CATEGORY,
+  getSnacksBudget,
+  withSnacksLock,
+  assertSnacksWithinLimit
+} = require('../utils/snacksLimit');
 
 const EXPENSE_OWNERSHIP_FIELDS = ['createdBy', 'paidBy'];
 
@@ -68,7 +74,18 @@ const getExpenses = asyncHandler(async (req, res) => {
 const createExpense = asyncHandler(async (req, res) => {
   req.body.createdBy = req.user.id;
 
-  const expense = await Expense.create(req.body);
+  let expense;
+  if (req.body.category === SNACKS_CATEGORY) {
+    // Check + insert under a per-month lock so concurrent submissions can't both
+    // pass the check and push the shared total past the limit.
+    const expenseDate = req.body.date || new Date();
+    expense = await withSnacksLock(expenseDate, async () => {
+      await assertSnacksWithinLimit({ amount: req.body.amount, date: expenseDate });
+      return Expense.create(req.body);
+    });
+  } else {
+    expense = await Expense.create(req.body);
+  }
 
   const populated = await Expense.findById(expense._id)
     .populate('paidBy', 'firstName lastName email')
@@ -122,12 +139,27 @@ const updateExpense = asyncHandler(async (req, res) => {
     throw new AppError('This expense is missing a receipt — please attach one', 400);
   }
 
-  expense = await Expense.findByIdAndUpdate(req.params.id, req.body, {
+  const applyUpdate = () => Expense.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
     runValidators: true
   })
     .populate('paidBy', 'firstName lastName email')
     .populate('createdBy', 'firstName lastName');
+
+  // Re-check the Snacks limit when the update touches category/amount/date and the
+  // result is a Snacks expense (the expense itself is excluded from the total).
+  const touchesLimit = ['category', 'amount', 'date'].some((f) => req.body[f] !== undefined);
+  const finalCategory = req.body.category ?? expense.category;
+  if (touchesLimit && finalCategory === SNACKS_CATEGORY) {
+    const finalDate = req.body.date ?? expense.date;
+    const finalAmount = req.body.amount ?? expense.amount;
+    expense = await withSnacksLock(finalDate, async () => {
+      await assertSnacksWithinLimit({ amount: finalAmount, date: finalDate, excludeId: expense._id });
+      return applyUpdate();
+    });
+  } else {
+    expense = await applyUpdate();
+  }
 
   res.status(200).json({
     success: true,
@@ -190,6 +222,17 @@ const getCurrentCycleSummary = asyncHandler(async (req, res) => {
     .sort((a, b) => b.total - a.total);
 
   res.status(200).json({ success: true, data });
+});
+
+// @desc    Shared monthly Snacks budget (IST calendar month of ?date, default today)
+// @route   GET /api/expenses/snacks-budget
+// @access  Private
+const getSnacksBudgetInfo = asyncHandler(async (req, res) => {
+  const date = req.query.date ? new Date(req.query.date) : new Date();
+  if (isNaN(date.getTime())) {
+    throw new AppError('Invalid date', 400);
+  }
+  res.status(200).json({ success: true, data: await getSnacksBudget(date) });
 });
 
 // Expenses in the previous cycle that are safe to permanently delete:
@@ -268,6 +311,7 @@ module.exports = {
   updateExpense,
   deleteExpense,
   getCurrentCycleSummary,
+  getSnacksBudgetInfo,
   getPreviousCycleInfo,
   clearPreviousCycle
 };

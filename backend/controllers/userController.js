@@ -70,8 +70,15 @@ exports.getUser = asyncHandler(async (req, res, next) => {
 // @access  Private/Admin
 exports.createUser = asyncHandler(async (req, res, next) => {
   const payload = { ...req.body };
-  if (payload.role && payload.role !== 'superadmin') {
+  // Permissions the admin set in the create form are saved as-is. Role defaults are
+  // only a fallback when none were sent. Editing permissions is otherwise
+  // superadmin-only (see admin routes), so a non-superadmin creator can't use this
+  // endpoint to grant a custom set — they always get the role defaults.
+  const canSetPermissions = req.user.role === 'superadmin' && Array.isArray(payload.permissions);
+  if (!canSetPermissions && payload.role && payload.role !== 'superadmin') {
     payload.permissions = ACCESS_LEVEL_DEFAULTS[payload.role] || [];
+  } else if (canSetPermissions) {
+    payload.permissions = [...new Set(payload.permissions)];
   }
   const user = await User.create(payload);
 

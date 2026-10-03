@@ -11,6 +11,7 @@ const {
   updateExpense,
   deleteExpense,
   getCurrentCycleSummary,
+  getSnacksBudgetInfo,
   getPreviousCycleInfo,
   clearPreviousCycle
 } = require('../controllers/expenseController');
@@ -50,6 +51,7 @@ router.route('/')
   .post(checkPermission('expenses.create'), upload.single('receipt'), attachReceipt, validate(schemas.createExpense), createExpense);
 
 router.get('/current-cycle-summary', checkPermission('expenses.view'), getCurrentCycleSummary);
+router.get('/snacks-budget', checkPermission('expenses.view'), getSnacksBudgetInfo);
 router.get('/previous-cycle', superadminOnly, getPreviousCycleInfo);
 router.post('/clear-previous-cycle', superadminOnly, clearPreviousCycle);
 

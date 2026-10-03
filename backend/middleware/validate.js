@@ -413,7 +413,7 @@ const schemas = {
   createExpense: Joi.object({
     description: Joi.string().required().max(200),
     amount: Joi.number().required().min(0),
-    category: Joi.string().valid('Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous').required(),
+    category: Joi.string().valid('Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous').required(),
     remarks: Joi.string().allow('').max(500),
     paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
     receipt: Joi.object({
@@ -429,7 +429,7 @@ const schemas = {
   updateExpense: Joi.object({
     description: Joi.string().max(200),
     amount: Joi.number().min(0),
-    category: Joi.string().valid('Travel', 'Food', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'),
+    category: Joi.string().valid('Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'),
     remarks: Joi.string().allow('').max(500),
     paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
     // Optional here (not sending a new file is valid — existing receipt is kept).

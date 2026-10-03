@@ -160,6 +160,7 @@ export const expenseAPI = {
   create: (formData) => api.post('/expenses', formData),
   update: (id, formData) => api.put(`/expenses/${id}`, formData),
   delete: (id) => api.delete(`/expenses/${id}`),
+  getSnacksBudget: (params) => api.get('/expenses/snacks-budget', { params }),
   getPreviousCycle: () => api.get('/expenses/previous-cycle'),
   clearPreviousCycle: (data) => api.post('/expenses/clear-previous-cycle', data)
 };
