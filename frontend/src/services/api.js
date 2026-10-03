@@ -106,6 +106,7 @@ export const credentialFolderAPI = {
 
 export const projectAPI = {
   getAll: (params) => api.get('/projects', { params }),
+  getClients: () => api.get('/projects/clients'),
   getOne: (id) => api.get(`/projects/${id}`),
   create: (data) => api.post('/projects', data),
   update: (id, data) => api.put(`/projects/${id}`, data),

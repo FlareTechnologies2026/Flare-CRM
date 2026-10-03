@@ -4,6 +4,7 @@ const { protect, checkPermission, superadminOnly } = require('../middleware/auth
 const { validate, schemas } = require('../middleware/validate');
 const {
   getProjects,
+  getProjectClients,
   getProject,
   createProject,
   updateProject,
@@ -26,6 +27,7 @@ router.route('/')
   .post(checkPermission('projects.create'), validate(schemas.createProject), createProject);
 
 router.get('/stats', checkPermission('projects.view'), getProjectStats);
+router.get('/clients', checkPermission('projects.view'), getProjectClients);
 
 router.route('/:id')
   .get(checkPermission('projects.view'), getProject)

@@ -162,6 +162,28 @@ const assertAssigneesEligible = (assigneeIds, eligibleIds) => {
   return null;
 };
 
+// @desc    Clients that have at least one active project, with project counts
+// @route   GET /api/projects/clients
+// @access  Private
+exports.getProjectClients = asyncHandler(async (req, res) => {
+  // Same scope as getProjects, so users only see clients that have a project they can view.
+  const filter = { isActive: true, client: { $ne: null }, ...buildScopeFilter(req.user, PROJECT_OWNERSHIP_FIELDS) };
+  const projects = await Project.find(filter).select('client');
+
+  const counts = new Map();
+  projects.forEach((p) => {
+    const id = p.client.toString();
+    counts.set(id, (counts.get(id) || 0) + 1);
+  });
+
+  const clients = await Client.find({ _id: { $in: [...counts.keys()] } }).select('companyName');
+  const data = clients
+    .map((c) => ({ _id: c._id, companyName: c.companyName, projectCount: counts.get(c._id.toString()) }))
+    .sort((a, b) => (a.companyName || '').localeCompare(b.companyName || ''));
+
+  res.status(200).json({ success: true, data });
+});
+
 // @desc    Get all projects
 // @route   GET /api/projects
 // @access  Private
