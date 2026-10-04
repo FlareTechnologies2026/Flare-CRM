@@ -114,7 +114,7 @@ const Expenses = () => {
         amount: expense.amount,
         category: expense.category,
         remarks: expense.remarks || '',
-        paidBy: expense.paidBy._id,
+        paidBy: expense.paidBy?._id || '',
         date: formatDate(expense.date, 'yyyy-MM-dd'),
       });
     } else {
@@ -254,7 +254,8 @@ const Expenses = () => {
 
   const isClearConfirmValid = clearConfirmText.trim().toLowerCase() === 'clear previous expenses';
 
-  const getUserName = (user) => `${user.firstName} ${user.lastName}`;
+  // paidBy comes back null if that user was deleted, so don't assume it's populated.
+  const getUserName = (user) => (user ? `${user.firstName} ${user.lastName}` : 'Unknown user');
 
   const formatAmount = (amount) => {
     return '₹' + Math.round(amount || 0).toLocaleString('en-IN');
