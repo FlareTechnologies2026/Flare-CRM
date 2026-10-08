@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
@@ -12,6 +12,17 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 
 const emptyCredentialRow = () => ({ identifier: '', password: '' });
+
+const DOC_DESCRIPTION_MAX = 50;
+const emptyDocForm = { title: '', driveLink: '', description: '' };
+const isValidHttpUrl = (value) => {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch (_) {
+    return false;
+  }
+};
 
 const ClientDetails = () => {
   const { id } = useParams();
@@ -33,6 +44,10 @@ const ClientDetails = () => {
   const [savingFolder, setSavingFolder] = useState(false);
   const [folderName, setFolderName] = useState('');
   const [credentialRows, setCredentialRows] = useState([emptyCredentialRow()]);
+  const [showDocModal, setShowDocModal] = useState(false);
+  const [editingDoc, setEditingDoc] = useState(null);
+  const [docForm, setDocForm] = useState(emptyDocForm);
+  const [savingDoc, setSavingDoc] = useState(false);
 
   useEffect(() => {
     fetchClient();
@@ -90,6 +105,65 @@ const ClientDetails = () => {
       navigate('/clients');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openDocModal = (doc = null) => {
+    setEditingDoc(doc);
+    setDocForm(doc
+      ? { title: doc.title, driveLink: doc.driveLink, description: doc.description || '' }
+      : emptyDocForm);
+    setShowDocModal(true);
+  };
+
+  const closeDocModal = () => {
+    setShowDocModal(false);
+    setEditingDoc(null);
+    setDocForm(emptyDocForm);
+  };
+
+  const handleSaveDoc = async (e) => {
+    e.preventDefault();
+    const payload = {
+      title: docForm.title.trim(),
+      driveLink: docForm.driveLink.trim(),
+      description: docForm.description.trim()
+    };
+    if (!payload.title) {
+      toast.error('File title is required');
+      return;
+    }
+    if (!payload.driveLink || !isValidHttpUrl(payload.driveLink)) {
+      toast.error('Please enter a valid link starting with http:// or https://');
+      return;
+    }
+    if (payload.description.length > DOC_DESCRIPTION_MAX) {
+      toast.error(`Description can be at most ${DOC_DESCRIPTION_MAX} characters`);
+      return;
+    }
+    setSavingDoc(true);
+    try {
+      const response = editingDoc
+        ? await clientAPI.updateDocumentation(id, editingDoc._id, payload)
+        : await clientAPI.addDocumentation(id, payload);
+      setClient((prev) => ({ ...prev, documentation: response.data.data }));
+      toast.success(editingDoc ? 'File updated' : 'File added');
+      closeDocModal();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to save file');
+    } finally {
+      setSavingDoc(false);
+    }
+  };
+
+  const handleDeleteDoc = async (doc) => {
+    if (!window.confirm(`Remove "${doc.title}" from Documentation?`)) return;
+    try {
+      const response = await clientAPI.deleteDocumentation(id, doc._id);
+      setClient((prev) => ({ ...prev, documentation: response.data.data }));
+      toast.success('File removed');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to remove file');
     }
   };
 
@@ -305,6 +379,58 @@ const ClientDetails = () => {
             </CardBody>
           </Card>
 
+          <Card>
+            <CardHeader
+              action={
+                canEditClient ? (
+                  <button type="button" onClick={() => openDocModal()} className="btn btn-secondary text-sm">
+                    <PlusIcon className="h-4 w-4 mr-1" /> Add File
+                  </button>
+                ) : null
+              }
+            >
+              <h3 className="text-lg font-semibold">Documentation</h3>
+            </CardHeader>
+            <CardBody className="py-2">
+              {client.documentation?.length > 0 ? (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                  {client.documentation.map((doc) => (
+                    <li key={doc._id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+                      <p className="font-medium text-sm text-gray-900 dark:text-white truncate sm:w-1/3" title={doc.title}>
+                        {doc.title}
+                      </p>
+                      <div className="flex items-center gap-4 sm:flex-1 min-w-0">
+                        <a
+                          href={doc.driveLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
+                        >
+                          FILE LINK
+                        </a>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0" title={doc.description || undefined}>
+                          {doc.description || '—'}
+                        </p>
+                        {canEditClient && (
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <button type="button" onClick={() => openDocModal(doc)} className="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400" title="Edit">
+                              <PencilIcon className="h-4 w-4" />
+                            </button>
+                            <button type="button" onClick={() => handleDeleteDoc(doc)} className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400" title="Delete">
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500 text-center py-3">No files added yet</p>
+              )}
+            </CardBody>
+          </Card>
+
           {canViewCredentials && (
           <Card>
             <CardHeader
@@ -483,6 +609,60 @@ const ClientDetails = () => {
           </Card>
         </div>
       </div>
+
+      <Modal isOpen={showDocModal} onClose={closeDocModal} title={editingDoc ? 'Edit File' : 'Add File'} size="md">
+        <form onSubmit={handleSaveDoc} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              File Title <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={docForm.title}
+              onChange={(e) => setDocForm((p) => ({ ...p, title: e.target.value }))}
+              maxLength={100}
+              placeholder="e.g., Client Contract"
+              className="input"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Drive Link <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="url"
+              value={docForm.driveLink}
+              onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
+              placeholder="https://drive.google.com/..."
+              className="input"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Description / Use
+            </label>
+            <input
+              type="text"
+              value={docForm.description}
+              onChange={(e) => setDocForm((p) => ({ ...p, description: e.target.value }))}
+              maxLength={DOC_DESCRIPTION_MAX}
+              placeholder="e.g., Signed agreement"
+              className="input"
+            />
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Maximum {DOC_DESCRIPTION_MAX} characters ({docForm.description.length}/{DOC_DESCRIPTION_MAX})
+            </p>
+          </div>
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <button type="button" onClick={closeDocModal} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingDoc} className="btn btn-primary">
+              {savingDoc ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         isOpen={showCredentialModal}

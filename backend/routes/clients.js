@@ -8,6 +8,9 @@ const {
   createClient,
   updateClient,
   getBudgetSummary,
+  addDocumentation,
+  updateDocumentation,
+  deleteDocumentation,
   addContact,
   updateContact,
   deleteContact,
@@ -56,6 +59,11 @@ router.route('/:id')
 router.post('/:id/contacts', checkPermission('clients.edit'), addContact);
 router.put('/:id/contacts/:contactId', checkPermission('clients.edit'), updateContact);
 router.delete('/:id/contacts/:contactId', checkPermission('clients.edit'), deleteContact);
+
+// Documentation (reference links)
+router.post('/:id/documentation', checkPermission('clients.edit'), validate(schemas.createClientDocumentation), addDocumentation);
+router.put('/:id/documentation/:docId', checkPermission('clients.edit'), validate(schemas.updateClientDocumentation), updateDocumentation);
+router.delete('/:id/documentation/:docId', checkPermission('clients.edit'), deleteDocumentation);
 
 // Communications
 router.post('/:id/communications', checkPermission('clients.edit'), addCommunication);

@@ -457,6 +457,17 @@ const schemas = {
     adminComments: Joi.string().allow('').max(500)
   }),
 
+  createClientDocumentation: Joi.object({
+    title: Joi.string().trim().required().max(100),
+    driveLink: Joi.string().trim().uri({ scheme: ['http', 'https'] }).required().max(2000),
+    description: Joi.string().trim().allow('').max(50)
+  }),
+  updateClientDocumentation: Joi.object({
+    title: Joi.string().trim().max(100),
+    driveLink: Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(2000),
+    description: Joi.string().trim().allow('').max(50)
+  }),
+
   createCredentialFolder: Joi.object({
     name: Joi.string().required(),
     credentials: Joi.array().items(Joi.object({

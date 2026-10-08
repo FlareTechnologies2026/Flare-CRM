@@ -152,6 +152,76 @@ exports.updateClient = asyncHandler(async (req, res, next) => {
   });
 });
 
+// Documentation entries live on the client document, so every lookup is scoped to
+// the client in the URL: an entry id from another client can never match.
+const loadClientForDocumentation = async (req, next) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) {
+    next(new AppError('Client not found', 404));
+    return null;
+  }
+  if (!canAccessRecord(req.user, client, CLIENT_OWNERSHIP_FIELDS)) {
+    next(new AppError('Not authorized to modify this client', 403));
+    return null;
+  }
+  return client;
+};
+
+// @desc    Add documentation entry to client
+// @route   POST /api/clients/:id/documentation
+// @access  Private
+exports.addDocumentation = asyncHandler(async (req, res, next) => {
+  const client = await loadClientForDocumentation(req, next);
+  if (!client) return;
+
+  client.documentation.push({
+    title: req.body.title,
+    driveLink: req.body.driveLink,
+    description: req.body.description || ''
+  });
+  await client.save();
+
+  res.status(201).json({ success: true, data: client.documentation });
+});
+
+// @desc    Update documentation entry
+// @route   PUT /api/clients/:id/documentation/:docId
+// @access  Private
+exports.updateDocumentation = asyncHandler(async (req, res, next) => {
+  const client = await loadClientForDocumentation(req, next);
+  if (!client) return;
+
+  const entry = client.documentation.id(req.params.docId);
+  if (!entry) {
+    return next(new AppError('Documentation entry not found', 404));
+  }
+
+  ['title', 'driveLink', 'description'].forEach((field) => {
+    if (req.body[field] !== undefined) entry[field] = req.body[field];
+  });
+  await client.save();
+
+  res.status(200).json({ success: true, data: client.documentation });
+});
+
+// @desc    Delete documentation entry
+// @route   DELETE /api/clients/:id/documentation/:docId
+// @access  Private
+exports.deleteDocumentation = asyncHandler(async (req, res, next) => {
+  const client = await loadClientForDocumentation(req, next);
+  if (!client) return;
+
+  const entry = client.documentation.id(req.params.docId);
+  if (!entry) {
+    return next(new AppError('Documentation entry not found', 404));
+  }
+
+  entry.deleteOne();
+  await client.save();
+
+  res.status(200).json({ success: true, data: client.documentation });
+});
+
 // @desc    Add contact to client
 // @route   POST /api/clients/:id/contacts
 // @access  Private

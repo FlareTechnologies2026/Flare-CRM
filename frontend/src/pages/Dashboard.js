@@ -14,6 +14,8 @@ import { getTheme } from '../theme/roleThemes';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler } from 'chart.js';
 import { Doughnut, Bar, Line } from 'react-chartjs-2';
 import { formatDate } from '../utils/dateUtils';
+import { StatusBadge } from '../components/common/Badge';
+import { HealthCell } from '../components/common/HealthIndicator';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
 
@@ -24,6 +26,82 @@ const Card = ({ children, theme, className = '' }) => (
     {children}
   </div>
 );
+
+// ── "Your Cards" + "Your Projects" for employee dashboards ───────────────────
+// Fetched from /dashboard/my-work, which is keyed to the logged-in user on the server.
+const MyWork = ({ theme }) => {
+  const [work, setWork] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    dashboardAPI.getMyWork()
+      .then((res) => { if (!cancelled) setWork(res.data.data); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const now = new Date();
+  const emptyText = (text) => (
+    <p className="text-center py-6 text-sm" style={{ color: theme.textMuted }}>{text}</p>
+  );
+  const body = (items, empty, render) => {
+    if (failed) return emptyText('Could not load this right now');
+    if (!work) return emptyText('Loading…');
+    if (items.length === 0) return emptyText(empty);
+    return <div className="space-y-2 max-h-72 overflow-y-auto pr-1">{items.map(render)}</div>;
+  };
+
+  const cards = work?.cards || [];
+  const projects = work?.projects || [];
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <Card theme={theme}>
+        <p className="font-semibold text-sm mb-3" style={{ color: theme.textPrimary }}>Your Cards</p>
+        {body(cards, 'No cards assigned to you.', (card) => {
+          const overdue = card.deadline && new Date(card.deadline) < now;
+          return (
+            <Link key={card._id} to={`/projects/${card.project._id}`}
+              className="flex items-center justify-between gap-3 p-2.5 rounded-xl transition-opacity hover:opacity-80"
+              style={{ background: theme.rowBg }}>
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{card.title}</p>
+                <p className="text-xs truncate" style={{ color: theme.textMuted }}>
+                  {card.project.name}
+                  {card.deadline && (
+                    <span className={overdue ? 'text-red-500 font-medium' : ''}>
+                      {' · '}{overdue ? 'Overdue' : 'Due'} {formatDate(card.deadline, 'MMM d, h:mm a')}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div className="flex-shrink-0"><StatusBadge status={card.status} /></div>
+            </Link>
+          );
+        })}
+      </Card>
+
+      <Card theme={theme}>
+        <p className="font-semibold text-sm mb-3" style={{ color: theme.textPrimary }}>Your Projects</p>
+        {body(projects, 'No projects assigned to you.', (project) => (
+          <Link key={project._id} to={`/projects/${project._id}`}
+            className="flex items-center justify-between gap-3 p-2.5 rounded-xl transition-opacity hover:opacity-80"
+            style={{ background: theme.rowBg }}>
+            <div className="min-w-0">
+              <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{project.name}</p>
+              <p className="text-xs truncate" style={{ color: theme.textMuted }}>{project.client?.companyName || project.code}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <HealthCell percentage={project.deadlineHealth} status={project.healthStatus} />
+              <StatusBadge status={project.status} />
+            </div>
+          </Link>
+        ))}
+      </Card>
+    </div>
+  );
+};
 
 // ── Super Admin full dashboard ───────────────────────────────────────────────
 const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
@@ -265,6 +343,7 @@ const DevDashboard = ({ data, theme, user }) => {
         <h1 className="text-2xl font-bold" style={{ color: theme.textPrimary }}>Hey, {user?.firstName} 👋</h1>
         <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>Your assigned projects and tasks.</p>
       </div>
+      <MyWork theme={theme} />
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {stats.map((s,i) => (
           <Link key={i} to={s.link} className="rounded-2xl p-5 hover:-translate-y-1 transition-all duration-300"
@@ -315,6 +394,7 @@ const InternDashboard = ({ data, theme, user }) => {
           {user?.title || 'Intern'} · Flare Technologies
         </p>
       </div>
+      <MyWork theme={theme} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {taskStats.map((s,i) => (
           <Link key={i} to={s.link} className="rounded-2xl p-6 hover:-translate-y-1 transition-all duration-300"

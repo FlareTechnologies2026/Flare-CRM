@@ -45,6 +45,58 @@ exports.getDashboard = asyncHandler(async (req, res, next) => {
   });
 });
 
+// @desc    Cards and projects assigned to the logged-in user
+// @route   GET /api/dashboard/my-work
+// @access  Private
+// Always keyed off req.user: there is deliberately no way to ask for another user's work.
+exports.getMyWork = asyncHandler(async (req, res, next) => {
+  const userId = req.user._id;
+
+  const projects = await Project.find({
+    isActive: true,
+    status: { $in: ['planning', 'in_progress', 'review', 'on_hold'] },
+    $or: [{ projectManager: userId }, { 'team.user': userId }]
+  })
+    .populate('client', 'companyName')
+    .select('name code status client')
+    .sort({ updatedAt: -1 })
+    .limit(50);
+
+  const projectIds = projects.map((p) => p._id);
+  const projectCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
+  const cardsByProject = {};
+  projectCards.forEach((c) => {
+    const pid = c.project.toString();
+    if (!cardsByProject[pid]) cardsByProject[pid] = [];
+    cardsByProject[pid].push(c);
+  });
+
+  const projectsWithHealth = projects.map((p) => {
+    const deadlineHealth = calculateDeadlineHealth(cardsByProject[p._id.toString()] || []);
+    return { ...p.toObject(), deadlineHealth, healthStatus: getHealthStatus(deadlineHealth) };
+  });
+
+  // Open cards only (a finished card is no longer something to act on), nearest deadline first.
+  const cards = await Card.find({ assignees: userId, status: { $in: ['todo', 'in_progress'] } })
+    .populate({ path: 'project', select: 'name code isActive', match: { isActive: true } })
+    .select('title description status deadline project')
+    .limit(100);
+
+  const myCards = cards
+    .filter((c) => c.project)
+    .sort((a, b) => {
+      if (!a.deadline && !b.deadline) return 0;
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(a.deadline) - new Date(b.deadline);
+    });
+
+  res.status(200).json({
+    success: true,
+    data: { cards: myCards, projects: projectsWithHealth }
+  });
+});
+
 // @desc    Get revenue analytics
 // @route   GET /api/dashboard/revenue
 // @access  Private

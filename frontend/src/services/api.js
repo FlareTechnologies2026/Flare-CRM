@@ -87,6 +87,9 @@ export const clientAPI = {
   updateContact: (id, contactId, data) => api.put(`/clients/${id}/contacts/${contactId}`, data),
   deleteContact: (id, contactId) => api.delete(`/clients/${id}/contacts/${contactId}`),
   addCommunication: (id, data) => api.post(`/clients/${id}/communications`, data),
+  addDocumentation: (id, data) => api.post(`/clients/${id}/documentation`, data),
+  updateDocumentation: (id, docId, data) => api.put(`/clients/${id}/documentation/${docId}`, data),
+  deleteDocumentation: (id, docId) => api.delete(`/clients/${id}/documentation/${docId}`),
   addContract: (id, data) => api.post(`/clients/${id}/contracts`, data),
   delete: (id) => api.delete(`/clients/${id}`),
   getStats: () => api.get('/clients/stats'),
@@ -203,7 +206,8 @@ export const dashboardAPI = {
   getPipeline: () => api.get('/dashboard/pipeline'),
   getTeamUtilization: () => api.get('/dashboard/team-utilization'),
   getActivities: (params) => api.get('/dashboard/activities', { params }),
-  getProjectHealth: () => api.get('/dashboard/project-health')
+  getProjectHealth: () => api.get('/dashboard/project-health'),
+  getMyWork: () => api.get('/dashboard/my-work')
 };
 
 export const reportAPI = {
