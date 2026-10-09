@@ -13,6 +13,7 @@ const Expense = require('./Expense');
 const Leave = require('./Leave');
 const CredentialFolder = require('./CredentialFolder');
 const Credential = require('./Credential');
+const Investor = require('./Investor');
 const Broadcast = require('./Broadcast');
 const BroadcastDelivery = require('./BroadcastDelivery');
 const BroadcastAttachment = require('./BroadcastAttachment');
@@ -33,6 +34,7 @@ module.exports = {
   Leave,
   CredentialFolder,
   Credential,
+  Investor,
   Broadcast,
   BroadcastDelivery,
   BroadcastAttachment

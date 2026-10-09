@@ -27,7 +27,7 @@ const Broadcasts = () => {
   const can = (p) => user?.role === 'superadmin' || (user?.permissions || []).includes(p);
 
   const [items, setItems] = useState([]);
-  const [meta, setMeta] = useState({ emailConfigured: true, sender: null, leadCount: 0 });
+  const [meta, setMeta] = useState({ emailConfigured: true, sender: null, senders: [], maxManualRecipients: 10, leadCount: 0 });
   const [loading, setLoading] = useState(true);
   const [editor, setEditor] = useState({ open: false, broadcast: null });
   const [viewing, setViewing] = useState(null);
@@ -134,7 +134,9 @@ const Broadcasts = () => {
     const { kind, item } = confirm;
     if (kind === 'send') return {
       title: 'Broadcast now?',
-      body: `This email will be sent immediately to all existing leads (about ${meta.leadCount} recipients). This can't be undone.`,
+      body: item.audienceMode === 'selected'
+        ? `This email will be sent immediately from ${item.senderEmail} to ${item.audienceSummary.unique.toLocaleString()} ${item.audienceSummary.unique === 1 ? 'recipient' : 'recipients'}. Everyone gets it once, even if they appear more than once in your selection. This can't be undone.`
+        : `This email will be sent immediately to all existing leads (about ${meta.leadCount} recipients). This can't be undone.`,
       cta: 'Send now', cls: 'btn-primary',
     };
     if (kind === 'retry') return {
@@ -195,6 +197,16 @@ const Broadcasts = () => {
                         )}
                       </div>
                       <p className="text-sm text-slate-500 truncate">{b.preview}</p>
+                      {(b.status === 'draft' || b.status === 'scheduled') && (
+                        <p className="text-xs text-slate-500 mt-1">
+                          {b.audienceMode === 'selected'
+                            ? <>{b.senderEmail ? <>From {b.senderEmail}</> : <span className="text-amber-700">No sender chosen</span>} · {b.audienceSummary.unique > 0 ? `${b.audienceSummary.unique.toLocaleString()} ${b.audienceSummary.unique === 1 ? 'recipient' : 'recipients'}` : <span className="text-amber-700">No recipients yet</span>}</>
+                            : 'Goes to all active leads (choose recipients when you edit)'}
+                        </p>
+                      )}
+                      {(b.status === 'sending' || b.status === 'sent' || b.status === 'failed') && b.fromEmail && (
+                        <p className="text-xs text-slate-500 mt-1">From {b.fromEmail}</p>
+                      )}
                       <p className="text-xs text-slate-500 mt-1">
                         {b.status === 'scheduled' && `Scheduled for ${fmt(b.scheduledAt)}`}
                         {b.status === 'draft' && `Draft · updated ${fmt(b.updatedAt)}`}
@@ -239,6 +251,8 @@ const Broadcasts = () => {
           broadcast={editor.broadcast}
           allBroadcasts={items}
           canSchedule={can('broadcasts.send')}
+          senders={meta.senders}
+          maxManual={meta.maxManualRecipients}
           onClose={() => setEditor({ open: false, broadcast: null })}
           onSaved={() => { setEditor({ open: false, broadcast: null }); load(true); }}
         />

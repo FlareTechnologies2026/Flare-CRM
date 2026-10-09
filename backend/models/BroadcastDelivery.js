@@ -4,6 +4,9 @@ const mongoose = require('mongoose');
 const broadcastDeliverySchema = new mongoose.Schema({
   broadcast: { type: mongoose.Schema.Types.ObjectId, ref: 'Broadcast', required: true },
   lead: { type: mongoose.Schema.Types.ObjectId, ref: 'Lead' },
+  investor: { type: mongoose.Schema.Types.ObjectId, ref: 'Investor' },
+  // Where the address came from (the first source that supplied it; an address is only ever sent once).
+  source: { type: String, enum: ['lead', 'investor', 'manual'] },
   email: { type: String, required: true, lowercase: true, trim: true },
   firstName: { type: String, trim: true },
   status: { type: String, enum: ['pending', 'sent', 'failed'], default: 'pending' },

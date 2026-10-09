@@ -78,6 +78,15 @@ export const leadAPI = {
   getStats: () => api.get('/leads/stats')
 };
 
+export const investorAPI = {
+  getAll: (params) => api.get('/investors', { params }),
+  getOne: (id) => api.get(`/investors/${id}`),
+  create: (data) => api.post('/investors', data),
+  update: (id, data) => api.put(`/investors/${id}`, data),
+  addActivity: (id, data) => api.post(`/investors/${id}/activities`, data),
+  delete: (id) => api.delete(`/investors/${id}`)
+};
+
 export const clientAPI = {
   getAll: (params) => api.get('/clients', { params }),
   getOne: (id) => api.get(`/clients/${id}`),
@@ -183,8 +192,12 @@ export const broadcastAPI = {
   update: (id, data) => api.put(`/broadcasts/${id}`, data),
   delete: (id) => api.delete(`/broadcasts/${id}`),
   // Sending may take up to ~40s server-side while the first batches go out
-  send: (id) => api.post(`/broadcasts/${id}/send`, null, { timeout: 120000 }),
-  retry: (id) => api.post(`/broadcasts/${id}/retry`, null, { timeout: 120000 }),
+  send: (id) => api.post(`/broadcasts/${id}/send`, {}, { timeout: 120000 }),
+  retry: (id) => api.post(`/broadcasts/${id}/retry`, {}, { timeout: 120000 }),
+  // Recipient picker (Leads + Investors) and live de-duplicated summary
+  searchRecipients: (params) => api.get('/broadcasts/recipients', { params }),
+  matchingRecipients: (params) => api.get('/broadcasts/recipients/matching', { params }),
+  previewRecipients: (data) => api.post('/broadcasts/recipients/preview', data),
   downloadAttachment: (id, attId) => api.get(`/broadcasts/${id}/attachments/${attId}`, { responseType: 'blob' })
 };
 

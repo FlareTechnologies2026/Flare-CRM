@@ -20,7 +20,7 @@ import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
 
 const AVAILABLE_PERMISSIONS = [
-  { group: 'Leads',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
+  { group: 'Leads and Investors',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
   { group: 'Clients', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
   { group: 'Credentials', icon: '🔑', perms: ['credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete'] },
   { group: 'Projects', perms: ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'] },

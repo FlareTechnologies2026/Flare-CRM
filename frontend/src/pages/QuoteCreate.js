@@ -179,7 +179,7 @@ const QuoteCreate = () => {
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Lead</label>
                     <select name="lead" value={formData.lead} onChange={handleChange} className="input">
                       <option value="">Select Lead</option>
-                      {leads.map(l => <option key={l._id} value={l._id}>{l.firstName} {l.lastName} - {l.company}</option>)}
+                      {leads.map(l => <option key={l._id} value={l._id}>{l.entityType === 'company' ? l.company : `${l.firstName} ${l.lastName} - ${l.company}`}</option>)}
                     </select>
                   </div>
                 </div>

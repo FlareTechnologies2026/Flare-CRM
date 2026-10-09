@@ -33,3 +33,8 @@ Sidebar → **Broadcasts**. Write one email and send it to every active lead (no
 6. Check your Resend plan limits before a big send, and try a small test audience first.
 
 Scheduled sends go out at the first scheduler tick at/after their time (up to ~5 min late). Broadcasts with attachments send one email per recipient (~150 per tick), so large lists take several ticks.
+
+### Sender, recipients and Investors
+- **Sender:** each broadcast is sent from one of three approved addresses (`ceo@`, `marketing@`, `finance@flaretechnologies.in`), defined in `backend/utils/broadcastSenders.js` and enforced on the server when saving, scheduling, sending and again at delivery. `flaretechnologies.in` must be verified in Resend, or sends fail with a clear error.
+- **Recipients:** up to 10 manual addresses, plus any number of selected Leads and Investors. Everything is resolved server-side by `services/broadcastRecipients.js` into one list de-duplicated by trimmed, lower-cased address, so nobody is emailed twice. The list is frozen when sending starts (so records archived or edited after scheduling are handled); the unique `{broadcast, email}` index guarantees one delivery per address even across retries and overlapping scheduler runs.
+- **Leads and Investors:** one page, two tabs. Investors are their own collection (`Investor`), use the existing `leads.*` permissions, and never appear in pipeline, dashboard or report numbers. Both Leads and Investors have an independent `entityType` (`individual` | `company`); records created before this existed are individuals.

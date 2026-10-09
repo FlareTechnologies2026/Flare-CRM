@@ -61,6 +61,9 @@ const buildSearchQuery = (searchTerm, searchFields) => {
   return { $or: searchConditions };
 };
 
+// Escape user input before using it inside a RegExp (search boxes must not be regex injection points)
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // Format currency
 const formatCurrency = (amount, currency = 'USD') => {
   return new Intl.NumberFormat('en-US', {
@@ -177,6 +180,7 @@ module.exports = {
   buildSort,
   buildFilter,
   buildSearchQuery,
+  escapeRegex,
   formatCurrency,
   generateCode,
   dateDiffInDays,

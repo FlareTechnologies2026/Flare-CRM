@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusIcon,
   ArrowUpTrayIcon,
@@ -11,41 +11,65 @@ import {
   ArrowTrendingUpIcon,
   ChevronDownIcon,
   XMarkIcon,
-  TrashIcon
+  TrashIcon,
+  BanknotesIcon,
+  BuildingOffice2Icon
 } from '@heroicons/react/24/outline';
 import { Card, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
-import { leadAPI, serviceAPI, userAPI } from '../services/api';
+import EntityTypeSwitch, { EntityBadge } from '../components/leads/EntityTypeSwitch';
+import InvestorsPanel from '../components/leads/InvestorsPanel';
+import { leadAPI, investorAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+
+const hasPerm = (user, p) => user?.role === 'superadmin' || (user?.permissions || []).includes(p);
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
 
 const Leads = () => {
   const navigate = useNavigate();
-  const { isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'investors' ? 'investors' : 'leads';
+  const [counts, setCounts] = useState({ leads: null, investors: null });
+  const [investorCreateRequest, setInvestorCreateRequest] = useState(0);
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ stage: '', source: '', priority: '' });
+  const [filters, setFilters] = useState({ stage: '', source: '', priority: '', entityType: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [services, setServices] = useState([]);
   const [salesReps, setSalesReps] = useState([]);
   const [formData, setFormData] = useState({
-    firstName: '', lastName: '', email: '', phone: '', company: '',
+    entityType: 'individual', firstName: '', lastName: '', email: '', phone: '', company: '',
     jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
     assignedTo: ''
   });
 
   useEffect(() => {
-    fetchLeads();
+    if (tab === 'leads') fetchLeads();
     fetchServices();
     fetchSalesReps();
-  }, [pagination.page, filters]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagination.page, filters, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refreshCounts = async () => {
+    try {
+      const [l, i] = await Promise.all([leadAPI.getAll({ limit: 1 }), investorAPI.getAll({ limit: 1 })]);
+      setCounts({ leads: l.data.pagination?.total ?? 0, investors: i.data.pagination?.total ?? 0 });
+    } catch (e) { /* counts are decoration; the lists report their own errors */ }
+  };
+  useEffect(() => { refreshCounts(); }, []);
+
+  const switchTab = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'investors') params.set('tab', 'investors'); else params.delete('tab');
+    setSearchParams(params, { replace: true });
+  };
 
   const fetchLeads = async () => {
     try {
@@ -88,11 +112,16 @@ const Leads = () => {
   const handleCreateLead = async (e) => {
     e.preventDefault();
     try {
-      await leadAPI.create(formData);
-      toast.success('Lead created successfully');
+      const { entityType } = formData;
+      const body = entityType === 'company'
+        ? { ...formData, firstName: undefined, lastName: undefined, jobTitle: undefined }
+        : formData;
+      await leadAPI.create(body);
+      toast.success(formData.entityType === 'company' ? 'Company lead created successfully' : 'Lead created successfully');
       setShowModal(false);
+      refreshCounts();
       setFormData({
-        firstName: '', lastName: '', email: '', phone: '', company: '',
+        entityType: 'individual', firstName: '', lastName: '', email: '', phone: '', company: '',
         jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
         assignedTo: ''
       });
@@ -117,10 +146,10 @@ const Leads = () => {
   };
 
   const clearFilters = () => {
-    setFilters({ stage: '', source: '', priority: '' });
+    setFilters({ stage: '', source: '', priority: '', entityType: '' });
   };
 
-  const hasActiveFilters = filters.stage || filters.source || filters.priority;
+  const hasActiveFilters = filters.stage || filters.source || filters.priority || filters.entityType;
 
   // Stats calculations
   const stats = {
@@ -151,10 +180,11 @@ const Leads = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Lead Management</h1>
-          <p className="text-gray-500 dark:text-gray-400">Track and manage your sales pipeline</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leads and Investors</h1>
+          <p className="text-gray-500 dark:text-gray-400">Track your sales pipeline and the investors you keep in touch with</p>
         </div>
         <div className="flex items-center gap-3 mt-4 sm:mt-0">
+          {tab === 'leads' && (
           <button
             onClick={() => setShowImportModal(true)}
             className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
@@ -162,15 +192,66 @@ const Leads = () => {
             <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
             Import CSV
           </button>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-          >
-            <PlusIcon className="h-4 w-4 mr-2" />
-            Add Lead
-          </button>
+          )}
+          {tab === 'leads' ? (
+            hasPerm(user, 'leads.create') && (
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+            >
+              <PlusIcon className="h-4 w-4 mr-2" />
+              Add Lead
+            </button>
+            )
+          ) : (
+            hasPerm(user, 'leads.create') && (
+            <button
+              onClick={() => setInvestorCreateRequest((n) => n + 1)}
+              className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+            >
+              <PlusIcon className="h-4 w-4 mr-2" />
+              Add Investor
+            </button>
+            )
+          )}
         </div>
       </div>
+
+      {/* Leads / Investors */}
+      <div role="tablist" aria-label="Record type" className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
+        {[
+          { key: 'leads', label: 'Leads', Icon: UserGroupIcon, count: counts.leads },
+          { key: 'investors', label: 'Investors', Icon: BanknotesIcon, count: counts.investors },
+        ].map(({ key, label, Icon, count }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => switchTab(key)}
+            className={`inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+              tab === key ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+            }`}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+            {count != null && (
+              <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString()}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'investors' ? (
+        <InvestorsPanel
+          canCreate={hasPerm(user, 'leads.create')}
+          canEdit={hasPerm(user, 'leads.edit')}
+          canDelete={hasPerm(user, 'leads.delete')}
+          createRequest={investorCreateRequest}
+          onChanged={refreshCounts}
+        />
+      ) : (
+      <>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -236,7 +317,8 @@ const Leads = () => {
                 />
               </div>
             </form>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setFilters((prev) => ({ ...prev, entityType: v }))} label="Show" />
               {hasActiveFilters && (
                 <button
                   onClick={clearFilters}
@@ -258,7 +340,7 @@ const Leads = () => {
                 Filters
                 {hasActiveFilters && (
                   <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/20 rounded-full">
-                    {[filters.stage, filters.source, filters.priority].filter(Boolean).length}
+                    {[filters.stage, filters.source, filters.priority, filters.entityType].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDownIcon className={`h-4 w-4 ml-2 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
@@ -370,19 +452,29 @@ const Leads = () => {
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center flex-shrink-0">
-                          <span className="text-sm font-medium text-white">
-                            {lead.firstName?.[0]}{lead.lastName?.[0]}
-                          </span>
+                        <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                          lead.entityType === 'company' ? 'bg-gradient-to-br from-indigo-500 to-indigo-700' : 'bg-gradient-to-br from-primary-500 to-primary-700'
+                        }`}>
+                          {lead.entityType === 'company' ? (
+                            <BuildingOffice2Icon className="h-5 w-5 text-white" aria-hidden="true" />
+                          ) : (
+                            <span className="text-sm font-medium text-white">
+                              {lead.firstName?.[0]}{lead.lastName?.[0]}
+                            </span>
+                          )}
                         </div>
-                        <div className="ml-3">
-                          <p className="font-medium text-gray-900 dark:text-white">{lead.firstName} {lead.lastName}</p>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">{lead.email}</p>
+                        <div className="ml-3 min-w-0">
+                          <p className="font-medium text-gray-900 dark:text-white truncate max-w-[16rem]">{lead.fullName}</p>
+                          <p className="text-sm text-gray-500 dark:text-gray-400 break-words">{lead.email}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="text-gray-900 dark:text-white">{lead.company}</p>
+                      {lead.entityType === 'company' ? (
+                        <EntityBadge type="company" />
+                      ) : (
+                        <p className="text-gray-900 dark:text-white">{lead.company}</p>
+                      )}
                       {lead.jobTitle && (
                         <p className="text-sm text-gray-500 dark:text-gray-400">{lead.jobTitle}</p>
                       )}
@@ -434,7 +526,7 @@ const Leads = () => {
                     {isSuperAdmin && (
                       <td className="px-6 py-4">
                         <button
-                          onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${lead.firstName} ${lead.lastName}"?`)) { leadAPI.delete(lead._id).then(() => { toast.success('Lead deleted'); fetchLeads(); }).catch(() => toast.error('Failed to delete')); } }}
+                          onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${lead.fullName}"?`)) { leadAPI.delete(lead._id).then(() => { toast.success('Lead deleted'); fetchLeads(); refreshCounts(); }).catch(() => toast.error('Failed to delete')); } }}
                           className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                           title="Delete lead"
                         >
@@ -480,18 +572,32 @@ const Leads = () => {
         )}
       </Card>
 
+      </>
+      )}
+
       {/* Create Lead Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Add New Lead" size="lg">
         <form onSubmit={handleCreateLead} className="space-y-4">
+          <div>
+            <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">This lead is a</span>
+            <EntityTypeSwitch value={formData.entityType} onChange={(v) => setFormData((prev) => ({ ...prev, entityType: v }))} label="Lead is an individual or a company" />
+            {formData.entityType === 'company' && (
+              <p className="mt-1 text-xs text-gray-500">A company lead is just the organisation — no contact person needed. Email goes to the address below.</p>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-              <input type="text" name="firstName" value={formData.firstName} onChange={handleInputChange} className="input" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-              <input type="text" name="lastName" value={formData.lastName} onChange={handleInputChange} className="input" required />
-            </div>
+            {formData.entityType !== 'company' && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
+                  <input type="text" name="firstName" value={formData.firstName} onChange={handleInputChange} className="input" required />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
+                  <input type="text" name="lastName" value={formData.lastName} onChange={handleInputChange} className="input" required />
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email *</label>
               <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="input" required />
@@ -501,13 +607,15 @@ const Leads = () => {
               <input type="text" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company *</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{formData.entityType === 'company' ? 'Company name *' : 'Company *'}</label>
               <input type="text" name="company" value={formData.company} onChange={handleInputChange} className="input" required />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job Title</label>
-              <input type="text" name="jobTitle" value={formData.jobTitle} onChange={handleInputChange} className="input" />
-            </div>
+            {formData.entityType !== 'company' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job Title</label>
+                <input type="text" name="jobTitle" value={formData.jobTitle} onChange={handleInputChange} className="input" />
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Source</label>
               <select name="source" value={formData.source} onChange={handleInputChange} className="input">

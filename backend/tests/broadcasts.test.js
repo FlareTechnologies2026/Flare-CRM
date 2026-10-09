@@ -10,6 +10,7 @@ process.env.FROM_NAME = 'Flare Test';
 const Broadcast = require('../models/Broadcast');
 const BroadcastDelivery = require('../models/BroadcastDelivery');
 const BroadcastAttachment = require('../models/BroadcastAttachment');
+const Investor = require('../models/Investor');
 const Lead = require('../models/Lead');
 const svc = require('../services/broadcasts');
 const { sanitizeBroadcastHtml, htmlToText, renderBroadcastHtml, mergeHtml } = require('../utils/broadcastEmail');
@@ -32,7 +33,7 @@ after(async () => {
   await mongod.stop();
 });
 beforeEach(async () => {
-  await Promise.all([Broadcast.deleteMany({}), BroadcastDelivery.deleteMany({}), BroadcastAttachment.deleteMany({}), Lead.deleteMany({})]);
+  await Promise.all([Broadcast.deleteMany({}), BroadcastDelivery.deleteMany({}), BroadcastAttachment.deleteMany({}), Lead.deleteMany({}), Investor.deleteMany({})]);
 });
 
 const addLeads = (n, extra = {}) =>
@@ -55,7 +56,12 @@ function fakeSender(script = []) {
   return fn;
 }
 
-const draft = (over = {}) => svc.create(admin, { subject: 'Hello {{first_name}}', preview: 'Preview', content: '<p>Hi {{first_name}},</p>', ...over });
+const SENDER = 'marketing@flaretechnologies.in';
+// Like the wizard: an approved sender plus explicit recipients (by default every active lead currently in the CRM).
+const draft = async (over = {}) => {
+  const leadIds = over.leadIds || (await Lead.find({ isActive: true }).select('_id').lean()).map((l) => String(l._id));
+  return svc.create(admin, { subject: 'Hello {{first_name}}', preview: 'Preview', content: '<p>Hi {{first_name}},</p>', senderEmail: SENDER, leadIds, ...over });
+};
 const past = () => new Date(Date.now() - 1000);
 
 // ---- validation / sanitising -----------------------------------------------------------------
@@ -109,7 +115,7 @@ test('broadcast now: batches of 100, correct sender, merged names, counters', as
   const sender = fakeSender();
   const done = await svc.sendNow(admin, b.id, { sender, ...FAST });
   assert.deepEqual(sender.calls.map((c) => c.emails.length), [100, 100, 30]);
-  assert.equal(sender.calls[0].emails[0].from, 'Flare Test <news@example.com>');
+  assert.equal(sender.calls[0].emails[0].from, 'Flare Test <marketing@flaretechnologies.in>');
   assert.equal(sender.calls[0].emails[0].subject, 'Hello F0');
   assert.match(sender.calls[0].emails[0].html, /Hi F0,/);
   assert.equal(done.status, 'sent');
@@ -172,11 +178,24 @@ test('immutability: sent/sending cannot be edited, deleted or sent again; leads 
   assert.equal((await svc.get(b.id)).recipientCount, 2);
 });
 
-test('no leads: failed with a clear message', async () => {
+test('no recipients: refused up front; a legacy all-leads broadcast with no leads fails clearly', async () => {
   const b = await draft();
-  const done = await svc.sendNow(admin, b.id, { sender: fakeSender(), ...FAST });
+  await assert.rejects(svc.sendNow(admin, b.id, { sender: fakeSender(), ...FAST }), (e) => e.statusCode === 400 && e.errors[0].field === 'recipients');
+
+  // created before recipients could be chosen: no senderEmail, audienceMode defaults to all_leads
+  const legacy = await Broadcast.create({ subject: 's', preview: 'p', content: '<p>x</p>', status: 'draft' });
+  const done = await svc.sendNow(admin, String(legacy._id), { sender: fakeSender(), ...FAST });
   assert.equal(done.status, 'failed');
   assert.match(done.lastError, /no leads/i);
+});
+
+test('legacy all-leads broadcast still sends to every active lead using the configured sender', async () => {
+  await addLeads(3);
+  const legacy = await Broadcast.create({ subject: 'Old', preview: 'p', content: '<p>x</p>', status: 'draft' });
+  const sender = fakeSender();
+  const done = await svc.sendNow(admin, String(legacy._id), { sender, ...FAST });
+  assert.equal(done.sentCount, 3);
+  assert.equal(sender.calls[0].emails[0].from, 'Flare Test <news@example.com>');
 });
 
 // ---- failure handling ------------------------------------------------------------------------

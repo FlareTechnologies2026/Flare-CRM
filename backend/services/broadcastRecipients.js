@@ -1,0 +1,203 @@
+const mongoose = require('mongoose');
+const Lead = require('../models/Lead');
+const Investor = require('../models/Investor');
+const { isValidEmail } = require('../utils/broadcastEmail');
+const { escapeRegex } = require('../utils/helpers');
+
+// Who a broadcast goes to = manual addresses + selected Leads + selected Investors, resolved into ONE list
+// of unique, validated addresses. This module is the single place that does the resolving; the preview shown
+// in the wizard and the real send both go through resolveSelection().
+
+const MAX_MANUAL_RECIPIENTS = 10;
+const MAX_SELECT_ALL = 5000; // upper bound for "select all matching" so one click can't pull in an unbounded set
+const KINDS = { lead: Lead, investor: Investor };
+
+// Trim + lower-case only. Dots and +tags in the local part are NOT touched: they are significant for some providers.
+const normalizeEmail = (e) => String(e == null ? '' : e).trim().toLowerCase();
+
+const httpError = (statusCode, message, errors) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.isOperational = true;
+  if (errors) err.errors = errors;
+  return err;
+};
+
+// Validates the manual field: normalises, removes duplicates, rejects invalid addresses and enforces the
+// 10-unique-address limit. Throws a 400 with a `manualEmails` field error; returns the clean list.
+function cleanManualEmails(input) {
+  const seen = new Set();
+  const invalid = [];
+  const emails = [];
+  for (const raw of input || []) {
+    const email = normalizeEmail(raw);
+    if (!email) continue;
+    if (!isValidEmail(email)) { invalid.push(email); continue; }
+    if (!seen.has(email)) { seen.add(email); emails.push(email); }
+  }
+  if (invalid.length) {
+    const message = `Not a valid email address: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '…' : ''}`;
+    throw httpError(400, message, [{ field: 'manualEmails', message }]);
+  }
+  if (emails.length > MAX_MANUAL_RECIPIENTS) {
+    const message = `You can add up to ${MAX_MANUAL_RECIPIENTS} email addresses manually. Select the rest from Leads and Investors.`;
+    throw httpError(400, message, [{ field: 'manualEmails', message }]);
+  }
+  return emails;
+}
+
+const uniqueIds = (ids) => [...new Set((ids || []).map(String))].filter((id) => mongoose.isValidObjectId(id));
+
+const displayName = (r) => `${r.firstName || ''} ${r.lastName || ''}`.trim() || r.company || r.email;
+
+// Resolves a selection into recipients.
+//  - manual addresses are always included (they never create CRM records);
+//  - selected records are loaded fresh from the database (archived/deleted ones are skipped, records without a
+//    usable email are excluded and reported);
+//  - everything is de-duplicated by normalised email, so an address that appears as a manual entry, a Lead and
+//    an Investor still yields ONE recipient. Precedence for the personalised first name: Lead, then Investor,
+//    then (for a manual address that happens to exist in the CRM) the matching CRM record.
+async function resolveSelection({ manualEmails = [], leadIds = [], investorIds = [] }) {
+  const manual = [...new Set(manualEmails.map(normalizeEmail).filter(isValidEmail))];
+  const lIds = uniqueIds(leadIds);
+  const iIds = uniqueIds(investorIds);
+
+  const [leads, investors] = await Promise.all([
+    lIds.length ? Lead.find({ _id: { $in: lIds }, isActive: true }).select('email firstName lastName company entityType').sort({ _id: 1 }).lean() : [],
+    iIds.length ? Investor.find({ _id: { $in: iIds }, isActive: true }).select('email firstName lastName company entityType').sort({ _id: 1 }).lean() : [],
+  ]);
+
+  const excluded = [];
+  const byEmail = new Map();
+  let leadCount = 0;
+  let investorCount = 0;
+
+  const addRecord = (kind, r) => {
+    const email = normalizeEmail(r.email);
+    if (!isValidEmail(email)) {
+      excluded.push({ id: String(r._id), kind, name: displayName(r), reason: 'no valid email address' });
+      return;
+    }
+    if (kind === 'lead') leadCount++; else investorCount++;
+    if (byEmail.has(email)) return; // already covered by an earlier source
+    byEmail.set(email, {
+      email,
+      source: kind,
+      firstName: r.entityType === 'company' ? undefined : r.firstName,
+      lead: kind === 'lead' ? r._id : undefined,
+      investor: kind === 'investor' ? r._id : undefined,
+    });
+  };
+  leads.forEach((r) => addRecord('lead', r));
+  investors.forEach((r) => addRecord('investor', r));
+
+  const foundLeadIds = new Set(leads.map((r) => String(r._id)));
+  const foundInvestorIds = new Set(investors.map((r) => String(r._id)));
+  lIds.filter((id) => !foundLeadIds.has(id)).forEach((id) => excluded.push({ id, kind: 'lead', reason: 'no longer available' }));
+  iIds.filter((id) => !foundInvestorIds.has(id)).forEach((id) => excluded.push({ id, kind: 'investor', reason: 'no longer available' }));
+
+  // Manual addresses: included once each; if the address is already in the CRM, borrow its first name.
+  const existingMap = await findExisting(manual);
+  for (const email of manual) {
+    if (byEmail.has(email)) continue;
+    const known = existingMap.get(email);
+    byEmail.set(email, { email, source: 'manual', firstName: known ? known.firstName : undefined });
+  }
+
+  const recipients = [...byEmail.values()];
+  const entries = manual.length + leadCount + investorCount;
+  return {
+    recipients,
+    existingManual: manual.filter((e) => existingMap.has(e)),
+    excluded,
+    summary: {
+      manual: manual.length,
+      leads: leadCount,
+      investors: investorCount,
+      unique: recipients.length,
+      duplicatesRemoved: entries - recipients.length,
+      excluded: excluded.length,
+    },
+  };
+}
+
+// Which of these (normalised) addresses already belong to an active Lead or Investor? Map email -> {firstName}.
+async function findExisting(emails) {
+  const map = new Map();
+  if (!emails.length) return map;
+  const [leads, investors] = await Promise.all([
+    Lead.find({ email: { $in: emails }, isActive: true }).select('email firstName entityType').lean(),
+    Investor.find({ email: { $in: emails }, isActive: true }).select('email firstName entityType').lean(),
+  ]);
+  for (const r of [...leads, ...investors]) {
+    const e = normalizeEmail(r.email);
+    if (!map.has(e)) map.set(e, { firstName: r.entityType === 'company' ? undefined : r.firstName });
+  }
+  return map;
+}
+
+const toItem = (kind, r) => ({
+  id: String(r._id),
+  kind,
+  entityType: r.entityType === 'company' ? 'company' : 'individual',
+  name: displayName(r),
+  company: r.company || '',
+  email: r.email || '',
+  hasValidEmail: isValidEmail(normalizeEmail(r.email)),
+});
+
+function searchFilter(search) {
+  const filter = { isActive: true };
+  const term = String(search || '').trim().slice(0, 100);
+  if (term) {
+    const rx = { $regex: escapeRegex(term), $options: 'i' };
+    filter.$or = [{ firstName: rx }, { lastName: rx }, { email: rx }, { company: rx }];
+    // "first last" typed in full
+    const parts = term.split(/\s+/);
+    if (parts.length === 2) {
+      const a = { $regex: escapeRegex(parts[0]), $options: 'i' };
+      const b = { $regex: escapeRegex(parts[1]), $options: 'i' };
+      filter.$or.push({ $and: [{ firstName: a }, { lastName: b }] });
+    }
+  }
+  return filter;
+}
+
+// One page of selectable records of a kind, for the picker.
+async function searchRecipients({ kind, search, page = 1, limit = 50 }) {
+  const Model = KINDS[kind];
+  if (!Model) throw httpError(400, 'Unknown recipient type');
+  const lim = Math.min(Math.max(parseInt(limit) || 50, 1), 100);
+  const pg = Math.max(parseInt(page) || 1, 1);
+  const filter = searchFilter(search);
+  const [rows, total] = await Promise.all([
+    Model.find(filter).select('firstName lastName company email entityType').sort({ createdAt: -1, _id: 1 }).skip((pg - 1) * lim).limit(lim).lean(),
+    Model.countDocuments(filter),
+  ]);
+  return { items: rows.map((r) => toItem(kind, r)), total, page: pg, limit: lim, hasMore: pg * lim < total };
+}
+
+// Every selectable (valid-email) record matching the current tab + search, capped. This is what "Select all" selects.
+async function matchingRecipients({ kind, search }) {
+  const Model = KINDS[kind];
+  if (!Model) throw httpError(400, 'Unknown recipient type');
+  const filter = searchFilter(search);
+  const [rows, total] = await Promise.all([
+    Model.find(filter).select('firstName lastName company email entityType').sort({ createdAt: -1, _id: 1 }).limit(MAX_SELECT_ALL + 1).lean(),
+    Model.countDocuments(filter),
+  ]);
+  const items = rows.slice(0, MAX_SELECT_ALL).map((r) => toItem(kind, r));
+  return { items: items.filter((i) => i.hasValidEmail), total, truncated: rows.length > MAX_SELECT_ALL, cap: MAX_SELECT_ALL };
+}
+
+module.exports = {
+  MAX_MANUAL_RECIPIENTS,
+  MAX_SELECT_ALL,
+  normalizeEmail,
+  cleanManualEmails,
+  uniqueIds,
+  resolveSelection,
+  findExisting,
+  searchRecipients,
+  matchingRecipients,
+};

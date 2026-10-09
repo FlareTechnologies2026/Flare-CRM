@@ -11,7 +11,10 @@ const {
   deleteBroadcast,
   sendBroadcast,
   retryBroadcast,
-  downloadAttachment
+  downloadAttachment,
+  searchRecipients,
+  matchingRecipients,
+  previewRecipients
 } = require('../controllers/broadcastController');
 
 router.use(protect);
@@ -20,6 +23,13 @@ router.use(protect);
 router.route('/')
   .get(checkPermission('broadcasts.view'), getBroadcasts)
   .post(checkPermission('broadcasts.create'), validate(createSchema), createBroadcast);
+
+// Recipient picker. Declared before '/:id' so 'recipients' is not read as an id. Anyone who can build or send a
+// broadcast can search the records they may email; the endpoints return only names, emails and ids.
+const canPickRecipients = checkPermission('broadcasts.create', 'broadcasts.edit', 'broadcasts.send');
+router.get('/recipients', canPickRecipients, searchRecipients);
+router.get('/recipients/matching', canPickRecipients, matchingRecipients);
+router.post('/recipients/preview', canPickRecipients, previewRecipients);
 
 router.route('/:id')
   .get(checkPermission('broadcasts.view'), getBroadcast)

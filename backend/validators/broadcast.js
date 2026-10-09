@@ -1,6 +1,7 @@
 const Joi = require('joi');
 const { sanitizeBroadcastHtml, htmlToText } = require('../utils/broadcastEmail');
 const { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES } = require('../utils/broadcastAttachments');
+const { BROADCAST_SENDERS } = require('../utils/broadcastSenders');
 
 const text = (label, max) =>
   Joi.string().trim().min(1).max(max).required().messages({
@@ -42,7 +43,19 @@ const attachments = Joi.array()
   .max(MAX_ATTACHMENTS)
   .messages({ 'array.max': `You can attach up to ${MAX_ATTACHMENTS} files` });
 
+// Sender and recipients. The server re-validates all of it (allowlist, 10-address limit, record existence) in the
+// service; this only checks shape. Unknown/arbitrary sender addresses are rejected here and again there.
+const senderEmail = Joi.string().trim().lowercase().valid(...BROADCAST_SENDERS).allow(null).messages({
+  'any.only': 'Choose one of the approved sender addresses'
+});
+const manualEmails = Joi.array().items(Joi.string().trim().max(254)).max(50);
+const recordIds = Joi.array().items(Joi.string().hex().length(24)).max(20000);
+
 const createBroadcast = Joi.object({
+  senderEmail,
+  manualEmails,
+  leadIds: recordIds,
+  investorIds: recordIds,
   subject: text('Subject', 300),
   preview: text('Preview', 300),
   content,
@@ -51,6 +64,10 @@ const createBroadcast = Joi.object({
 });
 
 const updateBroadcast = Joi.object({
+  senderEmail,
+  manualEmails,
+  leadIds: recordIds,
+  investorIds: recordIds,
   subject: text('Subject', 300),
   preview: text('Preview', 300),
   content,

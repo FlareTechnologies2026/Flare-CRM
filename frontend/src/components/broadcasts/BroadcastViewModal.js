@@ -33,8 +33,14 @@ const BroadcastViewModal = ({ isOpen, onClose, broadcast, actions }) => {
           <span className={`inline-flex px-2.5 py-0.5 text-xs font-medium rounded-full ${statusClasses(broadcast.status)}`}>{STATUS[broadcast.status]?.label}</span>
           {broadcast.scheduledAt && broadcast.status === 'scheduled' && <span>Scheduled: {fmt(broadcast.scheduledAt)}</span>}
           {broadcast.sentAt && <span>Sent: {fmt(broadcast.sentAt)}</span>}
-          {broadcast.fromEmail && <span>From: {broadcast.fromEmail}</span>}
+          {(broadcast.senderEmail || broadcast.fromEmail) && <span>From: {broadcast.senderEmail || broadcast.fromEmail}</span>}
           {broadcast.recipientCount > 0 && <span>{broadcast.sentCount} delivered{broadcast.failedCount > 0 ? ` · ${broadcast.failedCount} rejected` : ''} of {broadcast.recipientCount}</span>}
+          {broadcast.audienceMode === 'selected' && (
+            <span>
+              To: {broadcast.audienceSummary.unique.toLocaleString()} unique ({broadcast.audience.manualEmails.length} manual · {broadcast.audience.leadCount} {broadcast.audience.leadCount === 1 ? 'lead' : 'leads'} · {broadcast.audience.investorCount} {broadcast.audience.investorCount === 1 ? 'investor' : 'investors'} selected)
+            </span>
+          )}
+          {broadcast.audienceMode !== 'selected' && <span>To: all active leads (sent before recipients could be chosen)</span>}
         </div>
         {broadcast.lastError && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{broadcast.lastError}</p>}
         <div>

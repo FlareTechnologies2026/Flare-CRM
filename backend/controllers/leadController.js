@@ -1,11 +1,18 @@
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
-const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
+const { paginationResponse, buildSort, buildSearchQuery, escapeRegex } = require('../utils/helpers');
 const { emailTemplates } = require('../utils/emailService');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 
 const LEAD_OWNERSHIP_FIELDS = ['assignedTo'];
+
+// A company lead is just the organisation: any person fields sent along are discarded.
+const stripPersonFields = (body) => {
+  delete body.firstName;
+  delete body.lastName;
+  delete body.jobTitle;
+};
 
 const userCanCreateClient = (user) =>
   user.role === 'superadmin' || (user.permissions || []).includes('clients.create');
@@ -32,7 +39,8 @@ const convertLeadToClientRecord = async (lead, user) => {
       400
     );
   }
-  if (!lead.firstName?.trim() || !lead.lastName?.trim() || !lead.email?.trim()) {
+  const isCompany = lead.entityType === 'company';
+  if (!lead.email?.trim() || (!isCompany && (!lead.firstName?.trim() || !lead.lastName?.trim()))) {
     throw new AppError(
       'Could not convert lead to client: contact name and email are required. Please update the lead and try again.',
       400
@@ -50,12 +58,14 @@ const convertLeadToClientRecord = async (lead, user) => {
       industry: lead.industry,
       companySize: lead.companySize,
       website: lead.website,
+      // A company lead has no person: its general address becomes the contact, named after the company,
+      // so quote/invoice emails (which address the primary contact) keep working.
       contacts: [{
-        firstName: lead.firstName.trim(),
-        lastName: lead.lastName.trim(),
+        firstName: isCompany ? lead.company.trim() : lead.firstName.trim(),
+        lastName: isCompany ? 'Contact' : lead.lastName.trim(),
         email: lead.email.trim(),
         phone: lead.phone,
-        jobTitle: lead.jobTitle,
+        jobTitle: isCompany ? undefined : lead.jobTitle,
         isPrimary: true
       }],
       source: 'lead_conversion',
@@ -112,6 +122,10 @@ exports.getLeads = asyncHandler(async (req, res, next) => {
   // Build filter — non-admins only see leads assigned to them
   const filter = { isActive: true, ...buildScopeFilter(req.user, LEAD_OWNERSHIP_FIELDS) };
 
+  // Records created before entityType existed have no value: they are individuals.
+  if (req.query.entityType === 'company') filter.entityType = 'company';
+  else if (req.query.entityType === 'individual') filter.entityType = { $ne: 'company' };
+
   if (req.query.stage) filter.stage = req.query.stage;
   if (req.query.source) filter.source = req.query.source;
   if (req.query.priority) filter.priority = req.query.priority;
@@ -122,7 +136,7 @@ exports.getLeads = asyncHandler(async (req, res, next) => {
 
   // Search
   if (req.query.search) {
-    const searchQuery = buildSearchQuery(req.query.search, [
+    const searchQuery = buildSearchQuery(escapeRegex(req.query.search), [
       'firstName', 'lastName', 'email', 'company', 'phone'
     ]);
     Object.assign(filter, searchQuery);
@@ -192,6 +206,8 @@ exports.createLead = asyncHandler(async (req, res, next) => {
     req.body.assignedTo = req.user._id;
   }
 
+  if (req.body.entityType === 'company') stripPersonFields(req.body);
+
   const lead = await Lead.create(req.body);
 
   // Calculate initial score
@@ -239,6 +255,8 @@ exports.updateLead = asyncHandler(async (req, res, next) => {
       req.body.assignedTo.toString() !== req.user._id.toString()) {
     return next(new AppError('Not authorized to reassign this lead', 403));
   }
+
+  if (lead.entityType === 'company') stripPersonFields(req.body);
 
   const previousAssignee = lead.assignedTo?.toString();
 

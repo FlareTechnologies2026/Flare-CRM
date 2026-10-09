@@ -7,6 +7,8 @@ const AuditLog = require('../models/AuditLog');
 const { isValidEmail, renderBroadcastHtml, renderBroadcastText, mergeText } = require('../utils/broadcastEmail');
 const { resendBatchSender, isConfigured } = require('../utils/resendBatch');
 const { decodeUpload } = require('../utils/broadcastAttachments');
+const { BROADCAST_SENDERS, isAllowedSender } = require('../utils/broadcastSenders');
+const recipients = require('./broadcastRecipients');
 
 // ---------------------------------------------------------------------------------------------
 // Tunables. Resend: 100 emails per batch call, 10 requests/second per team (default).
@@ -49,6 +51,12 @@ function getSenderConfig() {
   // The CRM is served under /admin in production (see server.js); the logo lives in the frontend's public folder.
   const logoUrl = base && /^https:\/\//.test(base) ? `${base}/admin/logo.png.png` : undefined;
   return { email, from: name ? `${name} <${email}>` : email, logoUrl };
+}
+
+// The "From" header for an allowlisted sender address (display name comes from config).
+function fromFor(email) {
+  const name = (process.env.RESEND_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
+  return name ? `${name} <${email}>` : email;
 }
 
 // Cheap estimate for the "Broadcast now" confirmation (the exact audience is frozen at send time).
@@ -102,6 +110,18 @@ function serializeBroadcast(o, withContent = false) {
     createdAt: iso(o.createdAt),
     updatedAt: iso(o.updatedAt),
     fromEmail: o.fromEmail || null,
+    senderEmail: o.senderEmail || null,
+    audienceMode: o.audienceMode || 'all_leads',
+    audience: {
+      manualEmails: (o.audience && o.audience.manualEmails) || [],
+      leadCount: ((o.audience && o.audience.leadIds) || []).length,
+      investorCount: ((o.audience && o.audience.investorIds) || []).length,
+      ...(withContent ? {
+        leadIds: ((o.audience && o.audience.leadIds) || []).map(String),
+        investorIds: ((o.audience && o.audience.investorIds) || []).map(String)
+      } : {})
+    },
+    audienceSummary: o.audienceSummary || { manual: 0, leads: 0, investors: 0, unique: 0 },
     recipientCount: o.recipientCount || 0,
     sentCount: o.sentCount || 0,
     failedCount: o.failedCount || 0,
@@ -138,11 +158,52 @@ function assertMaySchedule(actor) {
   }
 }
 
+// Validates the sender/recipient part of a request (merged with what is already stored when editing) and
+// returns the fields to store. `resolution` is the live preview of who would receive it.
+async function buildAudience(input, current) {
+  const stored = (current && current.audienceMode === 'selected' && current.audience) || {};
+  const senderEmail = input.senderEmail !== undefined ? input.senderEmail : (current && current.senderEmail) || null;
+  if (senderEmail && !isAllowedSender(senderEmail)) {
+    const message = 'Choose one of the approved sender addresses';
+    throw httpError(400, message, [{ field: 'senderEmail', message }]);
+  }
+  const manualEmails = input.manualEmails !== undefined ? recipients.cleanManualEmails(input.manualEmails) : stored.manualEmails || [];
+  const leadIds = input.leadIds !== undefined ? recipients.uniqueIds(input.leadIds) : (stored.leadIds || []).map(String);
+  const investorIds = input.investorIds !== undefined ? recipients.uniqueIds(input.investorIds) : (stored.investorIds || []).map(String);
+  const resolution = await recipients.resolveSelection({ manualEmails, leadIds, investorIds });
+  const { manual, leads, investors, unique } = resolution.summary;
+  const normalizedSender = senderEmail ? senderEmail.trim().toLowerCase() : null;
+  return {
+    senderEmail: normalizedSender,
+    resolution,
+    fields: {
+      senderEmail: normalizedSender,
+      audienceMode: 'selected',
+      audience: { manualEmails, leadIds, investorIds },
+      audienceSummary: { manual, leads, investors, unique }
+    }
+  };
+}
+
+// A broadcast may only be scheduled or sent with an approved sender and at least one real recipient.
+function assertReadyToSend(senderEmail, resolution) {
+  const errors = [];
+  if (!isAllowedSender(senderEmail)) errors.push({ field: 'senderEmail', message: 'Choose a sender address' });
+  if (resolution.summary.unique === 0) errors.push({ field: 'recipients', message: 'Add at least one recipient' });
+  if (errors.length) throw httpError(400, errors[0].message, errors);
+}
+
+const wantsAudience = (input) =>
+  input.senderEmail !== undefined || input.manualEmails !== undefined || input.leadIds !== undefined || input.investorIds !== undefined;
+
 async function create(actor, input, now = new Date()) {
   if (input.scheduledAt) {
     assertMaySchedule(actor);
     assertFuture(input.scheduledAt, now);
   }
+  // New broadcasts always use explicit recipients (never the legacy "every lead").
+  const built = await buildAudience(input, null);
+  if (input.scheduledAt) assertReadyToSend(built.senderEmail, built.resolution);
   const _id = new mongoose.Types.ObjectId();
   const { metas } = await saveNewAttachments(_id, input.attachments || [], []);
   let b;
@@ -156,7 +217,8 @@ async function create(actor, input, now = new Date()) {
       status: input.scheduledAt ? 'scheduled' : 'draft',
       scheduledAt: input.scheduledAt || null,
       createdBy: actor._id,
-      fromEmail: getSenderConfig().email
+      fromEmail: built.senderEmail || getSenderConfig().email,
+      ...built.fields
     });
   } catch (err) {
     await BroadcastAttachment.deleteMany({ broadcast: _id });
@@ -169,7 +231,7 @@ async function create(actor, input, now = new Date()) {
 // Only draft/scheduled broadcasts are editable. The status condition is part of the write itself, so an
 // edit can never slip in after a send has been claimed.
 async function update(actor, id, input, now = new Date()) {
-  const current = await Broadcast.findById(id).select('status attachments').lean();
+  const current = await Broadcast.findById(id).select('status attachments senderEmail audienceMode audience').lean();
   if (!current) throw httpError(404, 'Broadcast not found');
   if (current.status === 'scheduled' || input.scheduledAt) assertMaySchedule(actor);
 
@@ -186,6 +248,14 @@ async function update(actor, id, input, now = new Date()) {
       $set.scheduledAt = null;
       $set.status = 'draft';
     }
+  }
+
+  // Sender / recipients. Editing any of them converts a legacy "all leads" broadcast to explicit recipients.
+  const willBeScheduled = input.scheduledAt !== undefined ? !!input.scheduledAt : current.status === 'scheduled';
+  if (wantsAudience(input) || (willBeScheduled && current.audienceMode === 'selected')) {
+    const built = await buildAudience(input, current);
+    if (willBeScheduled) assertReadyToSend(built.senderEmail, built.resolution);
+    if (wantsAudience(input)) Object.assign($set, built.fields);
   }
 
   // New files are stored first and removed again if the edit is refused (e.g. it started sending meanwhile).
@@ -275,6 +345,16 @@ async function throwNotEditable(id, verb) {
 // the scheduler finishes the rest.
 async function sendNow(actor, id, opts = {}) {
   const now = (opts.now || (() => new Date()))();
+  const before = await Broadcast.findById(id).select('status senderEmail audienceMode audience').lean();
+  if (!before) throw httpError(404, 'Broadcast not found');
+  if (before.audienceMode === 'selected' && (before.status === 'draft' || before.status === 'scheduled')) {
+    const live = await recipients.resolveSelection({
+      manualEmails: before.audience.manualEmails,
+      leadIds: before.audience.leadIds,
+      investorIds: before.audience.investorIds
+    });
+    assertReadyToSend(before.senderEmail, live);
+  }
   const claimed = await Broadcast.findOneAndUpdate(
     { _id: id, status: { $in: ['draft', 'scheduled'] } },
     { $set: { status: 'sending', startedAt: now, lockedUntil: new Date(now.getTime() + LEASE_MS), lastError: null, transientFailures: 0, fromEmail: getSenderConfig().email } },
@@ -346,6 +426,20 @@ async function runClaimed(id, opts) {
   const b = await Broadcast.findById(id).lean();
   if (!b || b.status !== 'sending') return 'lost-lease';
 
+  // The sender is re-validated against the allowlist here, at the last moment, whatever was stored.
+  // Broadcasts that predate sender selection (no senderEmail, legacy audience) use the configured default.
+  const usesChosenSender = b.audienceMode === 'selected' || Boolean(b.senderEmail);
+  if (usesChosenSender && !isAllowedSender(b.senderEmail)) {
+    await Broadcast.updateOne(
+      { _id: id, status: 'sending' },
+      { $set: { status: 'failed', lockedUntil: null, lastError: 'This broadcast has no approved sender address, so nothing was sent. Edit it and choose a sender.' } }
+    );
+    return 'failed';
+  }
+  const senderEmail = usesChosenSender ? b.senderEmail.trim().toLowerCase() : cfg.email;
+  const fromHeader = usesChosenSender ? fromFor(senderEmail) : cfg.from;
+  if (b.fromEmail !== senderEmail) await Broadcast.updateOne({ _id: id }, { $set: { fromEmail: senderEmail } });
+
   const attachmentIds = (b.attachments || []).map((a) => a._id);
   const hasAttachments = attachmentIds.length > 0;
   const pauseMs = opts.pauseMs ?? (hasAttachments ? ATTACHMENT_PAUSE_MS : PAUSE_BETWEEN_CHUNKS_MS);
@@ -368,7 +462,7 @@ async function runClaimed(id, opts) {
     });
   }
 
-  if (!cfg.email) {
+  if (!senderEmail) {
     await Broadcast.updateOne(
       { _id: id, status: 'sending' },
       { $set: { status: 'failed', lockedUntil: null, lastError: 'No sender address is configured (set RESEND_FROM_EMAIL or FROM_EMAIL), so nothing was sent.' } }
@@ -376,7 +470,7 @@ async function runClaimed(id, opts) {
     return 'failed';
   }
 
-  if (!b.audienceSnapshotAt) await snapshotAudience(id, nowFn());
+  if (!b.audienceSnapshotAt) await snapshotAudience(b, nowFn());
 
   const release = (extra = {}) =>
     Broadcast.updateOne({ _id: id, status: 'sending' }, { $set: { lockedUntil: null, ...extra } });
@@ -395,7 +489,7 @@ async function runClaimed(id, opts) {
     if (held.matchedCount === 0) return 'lost-lease';
 
     const emails = pending.map((d) => ({
-      from: cfg.from,
+      from: fromHeader,
       to: [d.email],
       subject: mergeText(b.subject, d.firstName),
       html: renderBroadcastHtml({ content: b.content, preview: b.preview, firstName: d.firstName, logoUrl: cfg.logoUrl }),
@@ -458,12 +552,23 @@ async function runClaimed(id, opts) {
   return 'finished';
 }
 
-async function snapshotAudience(id, at) {
-  const { recipients } = await resolveAudience();
-  if (recipients.length > 0) {
+// Freezes who receives the broadcast. Selected records and manual addresses are resolved NOW (so a record that
+// was archived or whose email changed after scheduling is handled correctly), de-duplicated by address, and
+// written as one delivery row per address. The unique {broadcast, email} index is the final guard: even if this
+// ran twice, an address can only ever have one delivery row, so it can only ever be emailed once.
+async function snapshotAudience(b, at) {
+  const id = String(b._id);
+  const list = b.audienceMode === 'selected'
+    ? (await recipients.resolveSelection({
+        manualEmails: (b.audience && b.audience.manualEmails) || [],
+        leadIds: (b.audience && b.audience.leadIds) || [],
+        investorIds: (b.audience && b.audience.investorIds) || []
+      })).recipients
+    : (await resolveAudience()).recipients.map((r) => ({ ...r, source: 'lead' }));
+  if (list.length > 0) {
     try {
       await BroadcastDelivery.insertMany(
-        recipients.map((r) => ({ broadcast: id, lead: r.lead, email: r.email, firstName: r.firstName, status: 'pending' })),
+        list.map((r) => ({ broadcast: id, lead: r.lead, investor: r.investor, source: r.source, email: r.email, firstName: r.firstName, status: 'pending' })),
         { ordered: false }
       );
     } catch (err) {
@@ -509,6 +614,8 @@ module.exports = {
   getSenderConfig,
   emailConfigured: () => isConfigured() && Boolean(getSenderConfig().email),
   audienceEstimate,
+  BROADCAST_SENDERS,
+  buildAudience,
   resolveAudience,
   serializeBroadcast,
   list,

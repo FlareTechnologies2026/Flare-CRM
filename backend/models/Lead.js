@@ -21,16 +21,27 @@ const activitySchema = new mongoose.Schema({
   timestamps: true
 });
 
+const isCompanyEntity = function() { return this.entityType === 'company'; };
+
 const leadSchema = new mongoose.Schema({
+  // 'individual' (default — also what every record created before this field existed is) or 'company'.
+  // A company lead is an organisation with no person's name: firstName/lastName stay blank and
+  // `company` is its name. Independent of whether the record is a lead or an investor.
+  entityType: {
+    type: String,
+    enum: ['individual', 'company'],
+    default: 'individual'
+  },
+
   // Contact Information
   firstName: {
     type: String,
-    required: [true, 'First name is required'],
+    required: [function() { return !isCompanyEntity.call(this); }, 'First name is required'],
     trim: true
   },
   lastName: {
     type: String,
-    required: [true, 'Last name is required'],
+    required: [function() { return !isCompanyEntity.call(this); }, 'Last name is required'],
     trim: true
   },
   email: {
@@ -175,7 +186,8 @@ const leadSchema = new mongoose.Schema({
 
 // Virtual for full name
 leadSchema.virtual('fullName').get(function() {
-  return `${this.firstName} ${this.lastName}`;
+  // A company lead has no person's name, so the company is its name wherever a lead is shown by name.
+  return `${this.firstName || ''} ${this.lastName || ''}`.trim() || this.company;
 });
 
 // Index for search
@@ -185,6 +197,9 @@ leadSchema.index({
   email: 'text',
   company: 'text'
 });
+
+leadSchema.index({ isActive: 1, entityType: 1, createdAt: -1 });
+leadSchema.index({ email: 1 });
 
 // Pre-save middleware to track stage changes
 leadSchema.pre('save', function(next) {

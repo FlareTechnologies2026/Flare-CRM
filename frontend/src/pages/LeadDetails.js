@@ -159,7 +159,11 @@ const LeadDetails = () => {
 
   const handleEditSubmit = async () => {
     try {
-      await leadAPI.update(id, editForm);
+      // A company lead has no person: don't send blank name fields (the API would reject them).
+      const body = lead.entityType === 'company'
+        ? (({ firstName, lastName, jobTitle, ...rest }) => rest)(editForm)
+        : editForm;
+      await leadAPI.update(id, body);
       toast.success('Lead updated successfully');
       setShowEditModal(false);
       fetchLead();
@@ -262,9 +266,11 @@ const LeadDetails = () => {
           </button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {lead.firstName} {lead.lastName}
+              {lead.fullName || `${lead.firstName || ''} ${lead.lastName || ''}`.trim() || lead.company}
             </h1>
-            <p className="text-gray-500 dark:text-gray-400">{lead.company}</p>
+            <p className="text-gray-500 dark:text-gray-400">
+              {lead.entityType === 'company' ? 'Company' : lead.company}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -875,6 +881,7 @@ const LeadDetails = () => {
       {/* Edit Lead Modal */}
       <Modal isOpen={showEditModal} onClose={() => setShowEditModal(false)} title="Edit Lead" size="lg">
         <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+          {lead.entityType !== 'company' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="label">First Name *</label>
@@ -897,6 +904,7 @@ const LeadDetails = () => {
               />
             </div>
           </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -1112,7 +1120,7 @@ const LeadDetails = () => {
           </p>
           <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
             <p className="text-red-800 dark:text-red-200 font-medium">
-              {lead.firstName} {lead.lastName} - {lead.company}
+              {lead.entityType === 'company' ? lead.company : `${lead.firstName} ${lead.lastName} - ${lead.company}`}
             </p>
           </div>
           <div className="flex justify-end gap-3 pt-4">

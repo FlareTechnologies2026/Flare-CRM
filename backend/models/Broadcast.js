@@ -20,8 +20,26 @@ const broadcastSchema = new mongoose.Schema({
   startedAt: { type: Date, default: null },
   sentAt: { type: Date, default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  // Snapshotted at send time so history stays accurate if the sender config changes.
+  // Chosen in the wizard (one of BROADCAST_SENDERS, re-checked at send time). Broadcasts created before the
+  // sender could be chosen have none and use the configured default sender.
+  senderEmail: { type: String },
+  // What was actually used, recorded when sending starts so history stays accurate.
   fromEmail: { type: String },
+  // 'selected' = the explicit recipients below. 'all_leads' = broadcasts created before recipients could be
+  // chosen, which went to every active lead; kept so those records still mean what they always meant.
+  audienceMode: { type: String, enum: ['selected', 'all_leads'], default: 'all_leads' },
+  audience: {
+    manualEmails: { type: [String], default: [] },
+    leadIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+    investorIds: { type: [mongoose.Schema.Types.ObjectId], default: [] }
+  },
+  // Counts computed when the selection was last saved (the real audience is frozen when sending starts).
+  audienceSummary: {
+    manual: { type: Number, default: 0 },
+    leads: { type: Number, default: 0 },
+    investors: { type: Number, default: 0 },
+    unique: { type: Number, default: 0 }
+  },
   // Lease: a worker owns this broadcast until this time. Null/expired = claimable.
   lockedUntil: { type: Date, default: null },
   audienceSnapshotAt: { type: Date, default: null },

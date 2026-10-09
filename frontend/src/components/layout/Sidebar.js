@@ -22,7 +22,7 @@ import {
 
 const ALL_NAV_ITEMS = [
   { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, permission: null },
-  { name: 'Leads', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
+  { name: 'Leads and Investors', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
   { name: 'Clients', href: '/clients', icon: BuildingOfficeIcon, permission: 'clients.view' },
   { name: 'Projects', href: '/projects', icon: FolderIcon, permission: 'projects.view' },
   { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon, permission: 'quotes.view' },

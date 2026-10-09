@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const broadcasts = require('../services/broadcasts');
+const recipients = require('../services/broadcastRecipients');
 
 // Reject malformed ids up front (404 rather than a Mongoose CastError further down).
 const checkId = (id, name = 'Broadcast') => {
@@ -18,6 +19,8 @@ exports.getBroadcasts = asyncHandler(async (req, res) => {
       items,
       emailConfigured: broadcasts.emailConfigured(),
       sender: broadcasts.getSenderConfig().email || null,
+      senders: broadcasts.BROADCAST_SENDERS,
+      maxManualRecipients: recipients.MAX_MANUAL_RECIPIENTS,
       leadCount
     }
   });
@@ -76,4 +79,28 @@ exports.downloadAttachment = asyncHandler(async (req, res) => {
     'Cache-Control': 'private, no-store'
   });
   res.send(file.data);
+});
+
+// @desc    One page of selectable Leads or Investors for the recipient picker
+// @route   GET /api/broadcasts/recipients?kind=lead|investor&search=&page=&limit=
+exports.searchRecipients = asyncHandler(async (req, res) => {
+  const kind = req.query.kind === 'investor' ? 'investor' : 'lead';
+  res.json({ success: true, data: await recipients.searchRecipients({ kind, search: req.query.search, page: req.query.page, limit: req.query.limit }) });
+});
+
+// @desc    Everything matching the picker's current tab + search ("Select all" scope), capped
+// @route   GET /api/broadcasts/recipients/matching?kind=&search=
+exports.matchingRecipients = asyncHandler(async (req, res) => {
+  const kind = req.query.kind === 'investor' ? 'investor' : 'lead';
+  res.json({ success: true, data: await recipients.matchingRecipients({ kind, search: req.query.search }) });
+});
+
+// @desc    Live summary of a selection: unique count after de-duplication, and which manual addresses already
+//          exist in Leads/Investors. Uses the same resolver as the real send.
+// @route   POST /api/broadcasts/recipients/preview
+exports.previewRecipients = asyncHandler(async (req, res) => {
+  const { manualEmails = [], leadIds = [], investorIds = [] } = req.body || {};
+  const normalized = [...new Set((manualEmails || []).map(recipients.normalizeEmail).filter(Boolean))].slice(0, 50);
+  const result = await recipients.resolveSelection({ manualEmails: normalized, leadIds, investorIds });
+  res.json({ success: true, data: { summary: result.summary, existingManual: result.existingManual, excluded: result.excluded.slice(0, 50) } });
 });

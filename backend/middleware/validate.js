@@ -96,8 +96,10 @@ const schemas = {
 
   // Lead schemas
   createLead: Joi.object({
-    firstName: Joi.string().required(),
-    lastName: Joi.string().required(),
+    // individual (default) needs a first and last name; a company lead is just the organisation
+    entityType: Joi.string().valid('individual', 'company').default('individual'),
+    firstName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
+    lastName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
     email: Joi.string().email().required(),
     phone: Joi.string().allow(''),
     jobTitle: Joi.string().allow(''),
@@ -145,6 +147,45 @@ const schemas = {
     tags: Joi.array().items(Joi.string()),
     priority: Joi.string().valid('low', 'medium', 'high', 'urgent').empty(''),
     assignedTo: Joi.string().allow(null, '')
+  }),
+
+  // Investors (own collection, shares the individual/company dimension with leads)
+  createInvestor: Joi.object({
+    entityType: Joi.string().valid('individual', 'company').default('individual'),
+    firstName: Joi.string().trim().max(50).when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
+    lastName: Joi.string().trim().max(50).when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
+    company: Joi.string().trim().max(200).when('entityType', { is: 'company', then: Joi.string().required(), otherwise: Joi.string().allow('').optional() }),
+    jobTitle: Joi.string().allow(''),
+    email: Joi.string().email().required(),
+    phone: Joi.string().allow(''),
+    website: Joi.string().allow(''),
+    investorType: Joi.string().valid('angel', 'venture_capital', 'private_equity', 'family_office', 'corporate', 'other').empty(''),
+    status: Joi.string().valid('prospect', 'contacted', 'interested', 'committed', 'passed').empty(''),
+    investmentFocus: Joi.string().allow('').max(200),
+    ticketSize: Joi.object({ min: Joi.number().min(0), max: Joi.number().min(0), currency: Joi.string() }),
+    source: Joi.string().allow('').max(100),
+    assignedTo: Joi.string().allow(null, ''),
+    notes: Joi.string().allow('').max(5000),
+    tags: Joi.array().items(Joi.string())
+  }),
+
+  // entityType is deliberately absent: it cannot be changed after creation (stripUnknown drops it)
+  updateInvestor: Joi.object({
+    firstName: Joi.string().trim().max(50),
+    lastName: Joi.string().trim().max(50),
+    company: Joi.string().trim().max(200),
+    jobTitle: Joi.string().allow(''),
+    email: Joi.string().email(),
+    phone: Joi.string().allow(''),
+    website: Joi.string().allow(''),
+    investorType: Joi.string().valid('angel', 'venture_capital', 'private_equity', 'family_office', 'corporate', 'other').empty(''),
+    status: Joi.string().valid('prospect', 'contacted', 'interested', 'committed', 'passed').empty(''),
+    investmentFocus: Joi.string().allow('').max(200),
+    ticketSize: Joi.object({ min: Joi.number().min(0), max: Joi.number().min(0), currency: Joi.string() }),
+    source: Joi.string().allow('').max(100),
+    assignedTo: Joi.string().allow(null, ''),
+    notes: Joi.string().allow('').max(5000),
+    tags: Joi.array().items(Joi.string())
   }),
 
   updateLeadStage: Joi.object({
