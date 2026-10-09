@@ -28,6 +28,7 @@ const AVAILABLE_PERMISSIONS = [
   { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
   { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'] },
   { group: 'Leave', icon: '🌴', perms: ['leaves.view', 'leaves.create', 'leaves.manage'] },
+  { group: 'Broadcasts', icon: '📣', perms: ['broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'] },
   { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },
   { group: 'Team', icon: '👥', perms: ['team.view', 'team.manage'] },
   { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },

@@ -1,0 +1,523 @@
+const mongoose = require('mongoose');
+const Broadcast = require('../models/Broadcast');
+const BroadcastDelivery = require('../models/BroadcastDelivery');
+const BroadcastAttachment = require('../models/BroadcastAttachment');
+const Lead = require('../models/Lead');
+const AuditLog = require('../models/AuditLog');
+const { isValidEmail, renderBroadcastHtml, renderBroadcastText, mergeText } = require('../utils/broadcastEmail');
+const { resendBatchSender, isConfigured } = require('../utils/resendBatch');
+const { decodeUpload } = require('../utils/broadcastAttachments');
+
+// ---------------------------------------------------------------------------------------------
+// Tunables. Resend: 100 emails per batch call, 10 requests/second per team (default).
+// ---------------------------------------------------------------------------------------------
+const CHUNK_SIZE = 100;
+const LEASE_MS = 90_000; // a worker owns a broadcast this long; re-extended before every chunk
+const PAUSE_BETWEEN_CHUNKS_MS = 250; // ~4 req/s, comfortably under the 10 req/s limit
+const MAX_TRANSIENT_FAILURES = 5;
+// Resend's batch endpoint can't carry attachments, so broadcasts with files go out one request per recipient.
+// Small chunks in parallel, then a pause, keep that under Resend's default 5 requests/second.
+const ATTACHMENT_CHUNK_SIZE = 4;
+const ATTACHMENT_PAUSE_MS = 1000;
+const DEFAULT_BUDGET_MS = 40_000; // per tick/request; the rest resumes on the next tick
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function httpError(statusCode, message, errors) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.isOperational = true;
+  if (errors) err.errors = errors;
+  return err;
+}
+
+const hasPermission = (actor, perm) =>
+  actor.role === 'superadmin' || (actor.permissions || []).includes(perm);
+
+const audit = (actor, action, id, description) =>
+  AuditLog.log({ user: actor._id, action, entity: 'broadcast', entityId: id, description });
+
+function publicBaseUrl() {
+  const raw = process.env.APP_URL || (process.env.FRONTEND_URL || '').split(',')[0] || '';
+  return raw.trim().replace(/\/$/, '');
+}
+
+function getSenderConfig() {
+  const email = (process.env.RESEND_FROM_EMAIL || process.env.FROM_EMAIL || '').trim();
+  const name = (process.env.RESEND_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
+  const base = publicBaseUrl();
+  // The CRM is served under /admin in production (see server.js); the logo lives in the frontend's public folder.
+  const logoUrl = base && /^https:\/\//.test(base) ? `${base}/admin/logo.png.png` : undefined;
+  return { email, from: name ? `${name} <${email}>` : email, logoUrl };
+}
+
+// Cheap estimate for the "Broadcast now" confirmation (the exact audience is frozen at send time).
+const audienceEstimate = () => Lead.countDocuments({ isActive: true });
+
+// ---------------------------------------------------------------------------------------------
+// Audience. The ONE place that decides who receives a broadcast — segmentation can change this
+// function later without touching sending, scheduling or the UI.
+//
+// Rule: every *active* lead (isActive: true; archived leads are excluded) in any stage, using
+// Lead.email. Invalid addresses are skipped; duplicates (case-insensitive) collapse to one recipient.
+// ---------------------------------------------------------------------------------------------
+async function resolveAudience() {
+  const leads = await Lead.find({ isActive: true }).select('email firstName').sort({ _id: 1 }).lean();
+  const seen = new Set();
+  const recipients = [];
+  let skippedInvalid = 0;
+  let duplicates = 0;
+  for (const l of leads) {
+    const email = String(l.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) { skippedInvalid++; continue; }
+    if (seen.has(email)) { duplicates++; continue; }
+    seen.add(email);
+    recipients.push({ lead: l._id, email, firstName: l.firstName });
+  }
+  return { recipients, skippedInvalid, duplicates };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Serialisation
+// ---------------------------------------------------------------------------------------------
+function serializeBroadcast(o, withContent = false) {
+  const cfg = getSenderConfig();
+  const iso = (d) => (d ? new Date(d).toISOString() : null);
+  return {
+    id: String(o._id),
+    subject: o.subject,
+    preview: o.preview,
+    ...(withContent
+      ? {
+          content: o.content,
+          // Exactly what a recipient sees (brand shell, preheader), with the literal {{first_name}} token left visible.
+          previewHtml: renderBroadcastHtml({ content: o.content, preview: o.preview, keepTokens: true, logoUrl: cfg.logoUrl })
+        }
+      : {}),
+    attachments: (o.attachments || []).map((a) => ({ id: String(a._id), filename: a.filename, contentType: a.contentType, size: a.size })),
+    status: o.status,
+    scheduledAt: iso(o.scheduledAt),
+    startedAt: iso(o.startedAt),
+    sentAt: iso(o.sentAt),
+    createdAt: iso(o.createdAt),
+    updatedAt: iso(o.updatedAt),
+    fromEmail: o.fromEmail || null,
+    recipientCount: o.recipientCount || 0,
+    sentCount: o.sentCount || 0,
+    failedCount: o.failedCount || 0,
+    lastError: o.lastError || null
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// CRUD
+// ---------------------------------------------------------------------------------------------
+async function list() {
+  // Content is excluded: the list only needs metadata, and bodies are fetched when one is opened.
+  const items = await Broadcast.find().select('-content').sort({ createdAt: -1 }).lean();
+  return items.map((b) => serializeBroadcast(b));
+}
+
+async function get(id) {
+  const b = await Broadcast.findById(id).lean();
+  if (!b) throw httpError(404, 'Broadcast not found');
+  return serializeBroadcast(b, true);
+}
+
+function assertFuture(date, now) {
+  if (date.getTime() <= now.getTime()) {
+    const message = 'Choose a date and time in the future';
+    throw httpError(400, message, [{ field: 'scheduledAt', message }]);
+  }
+}
+
+// Scheduling authorises a future send to every lead, so it needs the send permission, not just create/edit.
+function assertMaySchedule(actor) {
+  if (!hasPermission(actor, 'broadcasts.send')) {
+    throw httpError(403, "You don't have permission to schedule or send broadcasts");
+  }
+}
+
+async function create(actor, input, now = new Date()) {
+  if (input.scheduledAt) {
+    assertMaySchedule(actor);
+    assertFuture(input.scheduledAt, now);
+  }
+  const _id = new mongoose.Types.ObjectId();
+  const { metas } = await saveNewAttachments(_id, input.attachments || [], []);
+  let b;
+  try {
+    b = await Broadcast.create({
+      _id,
+      subject: input.subject,
+      preview: input.preview,
+      content: input.content,
+      attachments: metas,
+      status: input.scheduledAt ? 'scheduled' : 'draft',
+      scheduledAt: input.scheduledAt || null,
+      createdBy: actor._id,
+      fromEmail: getSenderConfig().email
+    });
+  } catch (err) {
+    await BroadcastAttachment.deleteMany({ broadcast: _id });
+    throw err;
+  }
+  await audit(actor, 'create', b._id, `Created broadcast "${b.subject}" (${b.status})`);
+  return serializeBroadcast(b.toObject(), true);
+}
+
+// Only draft/scheduled broadcasts are editable. The status condition is part of the write itself, so an
+// edit can never slip in after a send has been claimed.
+async function update(actor, id, input, now = new Date()) {
+  const current = await Broadcast.findById(id).select('status attachments').lean();
+  if (!current) throw httpError(404, 'Broadcast not found');
+  if (current.status === 'scheduled' || input.scheduledAt) assertMaySchedule(actor);
+
+  const $set = {};
+  if (input.subject !== undefined) $set.subject = input.subject;
+  if (input.preview !== undefined) $set.preview = input.preview;
+  if (input.content !== undefined) $set.content = input.content;
+  if (input.scheduledAt !== undefined) {
+    if (input.scheduledAt) {
+      assertFuture(input.scheduledAt, now);
+      $set.scheduledAt = input.scheduledAt;
+      $set.status = 'scheduled';
+    } else {
+      $set.scheduledAt = null;
+      $set.status = 'draft';
+    }
+  }
+
+  // New files are stored first and removed again if the edit is refused (e.g. it started sending meanwhile).
+  let addedIds = [];
+  if (input.attachments !== undefined) {
+    const saved = await saveNewAttachments(new mongoose.Types.ObjectId(id), input.attachments, current.attachments || []);
+    $set.attachments = saved.metas;
+    addedIds = saved.addedIds;
+  }
+
+  const updated = await Broadcast.findOneAndUpdate(
+    { _id: id, status: { $in: ['draft', 'scheduled'] } },
+    { $set },
+    { new: true }
+  ).lean();
+  if (!updated) {
+    if (addedIds.length) await BroadcastAttachment.deleteMany({ _id: { $in: addedIds } });
+    await throwNotEditable(id, 'edited');
+  }
+  if (input.attachments !== undefined) {
+    await BroadcastAttachment.deleteMany({ broadcast: id, _id: { $nin: updated.attachments.map((a) => a._id) } });
+  }
+  await audit(actor, 'update', updated._id, `Updated broadcast "${updated.subject}"`);
+  return serializeBroadcast(updated, true);
+}
+
+// Drafts, scheduled broadcasts and failed ones that never delivered anything may be deleted. Anything that
+// has been (even partly) sent is kept as a historical record.
+async function remove(actor, id) {
+  const res = await Broadcast.findOneAndDelete({ _id: id, status: { $in: ['draft', 'scheduled', 'failed'] }, sentCount: 0 }).lean();
+  if (!res) {
+    const existing = await Broadcast.findById(id).select('status').lean();
+    if (!existing) throw httpError(404, 'Broadcast not found');
+    throw httpError(409, "This broadcast has been sent (or is sending), so it's kept as a record and can't be deleted.");
+  }
+  await BroadcastDelivery.deleteMany({ broadcast: id });
+  await BroadcastAttachment.deleteMany({ broadcast: id });
+  await audit(actor, 'delete', res._id, `Deleted broadcast "${res.subject}"`);
+}
+
+// Turns the attachment list from a request (ids to keep + new uploads) into the metadata stored on the
+// broadcast, and stores the bytes of the new uploads. Throws before storing anything if a file is invalid.
+async function saveNewAttachments(broadcastId, items, existing) {
+  const keep = new Map(existing.map((a) => [String(a._id), a]));
+  const seen = new Set();
+  const metas = [];
+  const docs = [];
+
+  for (const item of items) {
+    if (item.id) {
+      const kept = keep.get(item.id);
+      if (!kept) {
+        const message = 'An attached file no longer exists. Please attach it again.';
+        throw httpError(400, message, [{ field: 'attachments', message }]);
+      }
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      metas.push({ _id: kept._id, filename: kept.filename, contentType: kept.contentType, size: kept.size });
+    } else {
+      const f = decodeUpload(item);
+      const _id = new mongoose.Types.ObjectId();
+      metas.push({ _id, filename: f.filename, contentType: f.contentType, size: f.size });
+      docs.push({ _id, broadcast: broadcastId, filename: f.filename, contentType: f.contentType, size: f.size, data: f.data });
+    }
+  }
+  if (docs.length) await BroadcastAttachment.insertMany(docs);
+  return { metas, addedIds: docs.map((d) => d._id) };
+}
+
+async function getAttachment(broadcastId, attachmentId) {
+  const doc = await BroadcastAttachment.findOne({ _id: attachmentId, broadcast: broadcastId });
+  if (!doc) throw httpError(404, 'Attachment not found');
+  return { filename: doc.filename, contentType: doc.contentType, data: doc.data };
+}
+
+async function throwNotEditable(id, verb) {
+  const existing = await Broadcast.findById(id).select('status').lean();
+  if (!existing) throw httpError(404, 'Broadcast not found');
+  throw httpError(409, `This broadcast is ${existing.status} and can't be ${verb}.`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sending
+// ---------------------------------------------------------------------------------------------
+
+// Broadcast now: bypass the schedule. Claims atomically, then sends as much as the time budget allows;
+// the scheduler finishes the rest.
+async function sendNow(actor, id, opts = {}) {
+  const now = (opts.now || (() => new Date()))();
+  const claimed = await Broadcast.findOneAndUpdate(
+    { _id: id, status: { $in: ['draft', 'scheduled'] } },
+    { $set: { status: 'sending', startedAt: now, lockedUntil: new Date(now.getTime() + LEASE_MS), lastError: null, transientFailures: 0, fromEmail: getSenderConfig().email } },
+    { new: true }
+  ).lean();
+  if (!claimed) await throwNotEditable(id, 'sent now');
+  await audit(actor, 'status_change', claimed._id, `Broadcast now: "${claimed.subject}"`);
+  await runClaimed(id, opts);
+  return get(id);
+}
+
+// Retry a failed broadcast, or re-send only the rejected recipients of one that finished with failures.
+// Already-delivered recipients are never re-sent.
+async function retry(actor, id, opts = {}) {
+  const now = (opts.now || (() => new Date()))();
+  const claimed = await Broadcast.findOneAndUpdate(
+    { _id: id, $or: [{ status: 'failed' }, { status: 'sent', failedCount: { $gt: 0 } }] },
+    { $set: { status: 'sending', lockedUntil: new Date(now.getTime() + LEASE_MS), lastError: null, transientFailures: 0, startedAt: now } },
+    { new: true }
+  ).lean();
+  if (!claimed) await throwNotEditable(id, 'retried');
+  await BroadcastDelivery.updateMany({ broadcast: id, status: 'failed' }, { $set: { status: 'pending', error: null } });
+  if (claimed.recipientCount === 0) await Broadcast.updateOne({ _id: id }, { $set: { audienceSnapshotAt: null } });
+  await audit(actor, 'status_change', claimed._id, `Retry: "${claimed.subject}"`);
+  await runClaimed(id, opts);
+  return get(id);
+}
+
+// Scheduler entry point. Stateless: everything it needs is in the database, so a restart, redeploy or
+// missed tick only delays a send — it never loses or repeats one.
+//  1. Claims scheduled broadcasts whose time has come.
+//  2. Resumes broadcasts left in "sending" whose worker died or ran out of time (lease expired).
+async function processDue(opts = {}) {
+  const nowFn = opts.now || (() => new Date());
+  const deadline = Date.now() + (opts.budgetMs ?? DEFAULT_BUDGET_MS);
+  const handled = [];
+
+  while (Date.now() < deadline) {
+    const now = nowFn();
+    let claimed = await Broadcast.findOneAndUpdate(
+      { status: 'scheduled', scheduledAt: { $lte: now } },
+      { $set: { status: 'sending', startedAt: now, lockedUntil: new Date(now.getTime() + LEASE_MS), lastError: null, transientFailures: 0, fromEmail: getSenderConfig().email } },
+      { sort: { scheduledAt: 1 }, new: true }
+    ).lean();
+
+    if (!claimed) {
+      claimed = await Broadcast.findOneAndUpdate(
+        { status: 'sending', _id: { $nin: handled }, $or: [{ lockedUntil: null }, { lockedUntil: { $lt: now } }] },
+        { $set: { lockedUntil: new Date(now.getTime() + LEASE_MS) } },
+        { sort: { updatedAt: 1 }, new: true }
+      ).lean();
+    }
+    if (!claimed) break;
+
+    const id = String(claimed._id);
+    handled.push(id);
+    await runClaimed(id, { ...opts, budgetMs: Math.max(1000, deadline - Date.now()) });
+  }
+  return { handled };
+}
+
+// Sends pending recipients of a broadcast this worker has already claimed (status 'sending' + lease).
+async function runClaimed(id, opts) {
+  const sender = opts.sender || resendBatchSender;
+  const nowFn = opts.now || (() => new Date());
+  const deadline = Date.now() + (opts.budgetMs ?? DEFAULT_BUDGET_MS);
+  const cfg = getSenderConfig();
+
+  const b = await Broadcast.findById(id).lean();
+  if (!b || b.status !== 'sending') return 'lost-lease';
+
+  const attachmentIds = (b.attachments || []).map((a) => a._id);
+  const hasAttachments = attachmentIds.length > 0;
+  const pauseMs = opts.pauseMs ?? (hasAttachments ? ATTACHMENT_PAUSE_MS : PAUSE_BETWEEN_CHUNKS_MS);
+  const chunkSize = opts.chunkSize ?? (hasAttachments ? ATTACHMENT_CHUNK_SIZE : CHUNK_SIZE);
+
+  let attachments;
+  if (hasAttachments) {
+    const docs = await BroadcastAttachment.find({ _id: { $in: attachmentIds } });
+    if (docs.length !== attachmentIds.length) {
+      // Never send recipients an email that is missing its files.
+      await Broadcast.updateOne(
+        { _id: id, status: 'sending' },
+        { $set: { status: 'failed', lockedUntil: null, lastError: 'One of the attached files is missing, so nothing was sent. Edit the broadcast and attach the files again.' } }
+      );
+      return 'failed';
+    }
+    attachments = attachmentIds.map((aid) => {
+      const d = docs.find((x) => String(x._id) === String(aid));
+      return { filename: d.filename, contentType: d.contentType, content: d.data };
+    });
+  }
+
+  if (!cfg.email) {
+    await Broadcast.updateOne(
+      { _id: id, status: 'sending' },
+      { $set: { status: 'failed', lockedUntil: null, lastError: 'No sender address is configured (set RESEND_FROM_EMAIL or FROM_EMAIL), so nothing was sent.' } }
+    );
+    return 'failed';
+  }
+
+  if (!b.audienceSnapshotAt) await snapshotAudience(id, nowFn());
+
+  const release = (extra = {}) =>
+    Broadcast.updateOne({ _id: id, status: 'sending' }, { $set: { lockedUntil: null, ...extra } });
+
+  for (;;) {
+    if (Date.now() >= deadline) {
+      await release();
+      return 'paused'; // lease released: the next scheduler tick resumes immediately
+    }
+
+    const pending = await BroadcastDelivery.find({ broadcast: id, status: 'pending' }).sort({ _id: 1 }).limit(chunkSize).lean();
+    if (pending.length === 0) break;
+
+    // Extend the lease; if the status changed under us (should not happen) stop touching it.
+    const held = await Broadcast.updateOne({ _id: id, status: 'sending' }, { $set: { lockedUntil: new Date(nowFn().getTime() + LEASE_MS) } });
+    if (held.matchedCount === 0) return 'lost-lease';
+
+    const emails = pending.map((d) => ({
+      from: cfg.from,
+      to: [d.email],
+      subject: mergeText(b.subject, d.firstName),
+      html: renderBroadcastHtml({ content: b.content, preview: b.preview, firstName: d.firstName, logoUrl: cfg.logoUrl }),
+      text: renderBroadcastText({ content: b.content, firstName: d.firstName }),
+      ...(attachments ? { attachments } : {})
+    }));
+    // Deterministic for a given set of still-pending recipients, so a retry after a crash between
+    // "Resend accepted it" and "we recorded it" is de-duplicated by Resend (24h).
+    const key = `bc-${id}-${pending[0]._id}-${pending.length}`;
+    const res = await sender(emails, key);
+
+    if (res.kind === 'ok') {
+      const at = nowFn();
+      const rejectedAt = new Map(res.rejected.map((r) => [r.index, r.message]));
+      await BroadcastDelivery.bulkWrite(
+        pending.map((d, i) => ({
+          updateOne: {
+            filter: { _id: d._id },
+            update: rejectedAt.has(i)
+              ? { $set: { status: 'failed', error: rejectedAt.get(i), attemptedAt: at } }
+              : { $set: { status: 'sent', providerId: res.ids[i], error: null, attemptedAt: at } }
+          }
+        }))
+      );
+      await Broadcast.updateOne(
+        { _id: id },
+        { $inc: { sentCount: pending.length - rejectedAt.size, failedCount: rejectedAt.size }, $set: { transientFailures: 0 } }
+      );
+      await sleep(pauseMs);
+      continue;
+    }
+
+    if (res.kind === 'rate') {
+      await sleep(Math.min(2000, pauseMs * 8 + 500)); // back off; same chunk, same key
+      continue;
+    }
+
+    if (res.kind === 'quota') {
+      await release({ lastError: `${res.message} Sending will resume automatically once your plan's limit resets.`.slice(0, 500) });
+      return 'paused';
+    }
+
+    if (res.kind === 'transient') {
+      const fresh = await Broadcast.findByIdAndUpdate(id, { $inc: { transientFailures: 1 }, $set: { lastError: res.message } }, { new: true }).lean();
+      if ((fresh && fresh.transientFailures) >= MAX_TRANSIENT_FAILURES) {
+        await BroadcastDelivery.updateMany({ broadcast: id, status: 'pending' }, { $set: { status: 'failed', error: 'Gave up after repeated email provider errors' } });
+        break; // finalise below
+      }
+      await release();
+      return 'paused';
+    }
+
+    // fatal: configuration problem. Leave every unsent recipient pending so Retry resumes after it is fixed.
+    await Broadcast.updateOne({ _id: id, status: 'sending' }, { $set: { status: 'failed', lockedUntil: null, lastError: String(res.message).slice(0, 500) } });
+    await syncCounts(id);
+    return 'failed';
+  }
+
+  await finalize(id, nowFn());
+  return 'finished';
+}
+
+async function snapshotAudience(id, at) {
+  const { recipients } = await resolveAudience();
+  if (recipients.length > 0) {
+    try {
+      await BroadcastDelivery.insertMany(
+        recipients.map((r) => ({ broadcast: id, lead: r.lead, email: r.email, firstName: r.firstName, status: 'pending' })),
+        { ordered: false }
+      );
+    } catch (err) {
+      // E11000 = already snapshotted by an earlier (interrupted) attempt; the unique index kept it consistent.
+      const onlyDuplicates = err.code === 11000 || (err.writeErrors || []).every((w) => (w.err ? w.err.code : w.code) === 11000);
+      if (!onlyDuplicates) throw err;
+    }
+  }
+  const total = await BroadcastDelivery.countDocuments({ broadcast: id });
+  await Broadcast.updateOne({ _id: id }, { $set: { audienceSnapshotAt: at, recipientCount: total } });
+}
+
+async function syncCounts(id) {
+  const [sent, failed] = await Promise.all([
+    BroadcastDelivery.countDocuments({ broadcast: id, status: 'sent' }),
+    BroadcastDelivery.countDocuments({ broadcast: id, status: 'failed' })
+  ]);
+  await Broadcast.updateOne({ _id: id }, { $set: { sentCount: sent, failedCount: failed } });
+  return { sent, failed };
+}
+
+async function finalize(id, at) {
+  const { sent, failed } = await syncCounts(id);
+  const b = await Broadcast.findById(id).select('sentAt recipientCount').lean();
+  const noRecipients = ((b && b.recipientCount) || 0) === 0;
+  const status = sent > 0 ? 'sent' : 'failed';
+  const lastError =
+    sent > 0
+      ? failed > 0
+        ? `${failed} recipient${failed === 1 ? ' was' : 's were'} rejected by the email provider.`
+        : null
+      : noRecipients
+        ? 'There are no leads with a valid email address to send to.'
+        : 'Every recipient was rejected by the email provider.';
+  await Broadcast.updateOne(
+    { _id: id, status: 'sending' },
+    { $set: { status, sentAt: (b && b.sentAt) || at, lockedUntil: null, lastError } }
+  );
+}
+
+module.exports = {
+  CHUNK_SIZE,
+  getSenderConfig,
+  emailConfigured: () => isConfigured() && Boolean(getSenderConfig().email),
+  audienceEstimate,
+  resolveAudience,
+  serializeBroadcast,
+  list,
+  get,
+  create,
+  update,
+  remove,
+  getAttachment,
+  sendNow,
+  retry,
+  processDue
+};

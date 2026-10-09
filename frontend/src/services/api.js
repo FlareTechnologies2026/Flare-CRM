@@ -176,6 +176,18 @@ export const leaveAPI = {
   updateStatus: (id, data) => api.patch(`/leaves/${id}/status`, data),
 };
 
+export const broadcastAPI = {
+  getAll: () => api.get('/broadcasts'),
+  getOne: (id) => api.get(`/broadcasts/${id}`),
+  create: (data) => api.post('/broadcasts', data),
+  update: (id, data) => api.put(`/broadcasts/${id}`, data),
+  delete: (id) => api.delete(`/broadcasts/${id}`),
+  // Sending may take up to ~40s server-side while the first batches go out
+  send: (id) => api.post(`/broadcasts/${id}/send`, null, { timeout: 120000 }),
+  retry: (id) => api.post(`/broadcasts/${id}/retry`, null, { timeout: 120000 }),
+  downloadAttachment: (id, attId) => api.get(`/broadcasts/${id}/attachments/${attId}`, { responseType: 'blob' })
+};
+
 export const serviceAPI = {
   getAll: (params) => api.get('/services', { params }),
   getActive: () => api.get('/services/active'),

@@ -11,7 +11,8 @@
     "migrate:food-to-snacks": "node scripts/migrate-food-to-snacks.js",
     "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
     "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
-    "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js"
+    "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js",
+    "test": "node --test tests/broadcasts.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -26,9 +27,11 @@
     "multer": "^1.4.5-lts.1",
     "pdfkit": "^0.14.0",
     "resend": "^6.20.0",
+    "sanitize-html": "^2.18.0",
     "uuid": "^14.0.1"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^10.4.3",
     "nodemon": "^3.0.2"
   }
 }

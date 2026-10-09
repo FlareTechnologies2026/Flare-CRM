@@ -17,6 +17,7 @@ import {
   XMarkIcon,
   ArrowRightOnRectangleIcon,
   ShieldCheckIcon,
+  MegaphoneIcon,
 } from '@heroicons/react/24/outline';
 
 const ALL_NAV_ITEMS = [
@@ -27,6 +28,7 @@ const ALL_NAV_ITEMS = [
   { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon, permission: 'quotes.view' },
   { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon, permission: 'invoices.view' },
   { name: 'Expenses', href: '/expenses', icon: CurrencyDollarIcon, permission: 'expenses.view' },
+  { name: 'Broadcasts', href: '/broadcasts', icon: MegaphoneIcon, permission: 'broadcasts.view' },
   { name: 'Leave', href: '/leave', icon: CalendarDaysIcon, permission: 'leaves.view' },
   { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
   { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },

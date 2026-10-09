@@ -22,6 +22,8 @@ const adminRoutes = require('./routes/admin');
 const expenseRoutes = require('./routes/expenses');
 const leaveRoutes = require('./routes/leaves');
 const contactRoutes = require('./routes/contact');
+const broadcastRoutes = require('./routes/broadcasts');
+const cronRoutes = require('./routes/cron');
 
 // Connect to database
 connectDB();
@@ -84,6 +86,9 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/leaves', leaveRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/broadcasts', broadcastRoutes);
+// Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
+app.use('/api/cron', cronRoutes);
 
 // TEMP DEBUG — remove once resolved, see buildspec-05
 app.get('/api/debug-cors', (req, res) => {

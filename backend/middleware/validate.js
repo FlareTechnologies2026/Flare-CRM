@@ -77,7 +77,8 @@ const schemas = {
       'reports.view', 'reports.export',
       'team.view', 'team.manage',
       'settings.view', 'settings.manage',
-      'users.view', 'users.create', 'users.edit', 'users.delete'
+      'users.view', 'users.create', 'users.edit', 'users.delete',
+      'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'
     )).required()
   }),
 
