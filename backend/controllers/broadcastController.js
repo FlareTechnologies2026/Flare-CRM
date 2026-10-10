@@ -85,14 +85,14 @@ exports.downloadAttachment = asyncHandler(async (req, res) => {
 // @route   GET /api/broadcasts/recipients?kind=lead|investor&search=&page=&limit=
 exports.searchRecipients = asyncHandler(async (req, res) => {
   const kind = req.query.kind === 'investor' ? 'investor' : 'lead';
-  res.json({ success: true, data: await recipients.searchRecipients({ kind, search: req.query.search, page: req.query.page, limit: req.query.limit }) });
+  res.json({ success: true, data: await recipients.searchRecipients({ kind, search: req.query.search, category: req.query.category, page: req.query.page, limit: req.query.limit }) });
 });
 
 // @desc    Everything matching the picker's current tab + search ("Select all" scope), capped
 // @route   GET /api/broadcasts/recipients/matching?kind=&search=
 exports.matchingRecipients = asyncHandler(async (req, res) => {
   const kind = req.query.kind === 'investor' ? 'investor' : 'lead';
-  res.json({ success: true, data: await recipients.matchingRecipients({ kind, search: req.query.search }) });
+  res.json({ success: true, data: await recipients.matchingRecipients({ kind, search: req.query.search, category: req.query.category }) });
 });
 
 // @desc    Live summary of a selection: unique count after de-duplication, and which manual addresses already

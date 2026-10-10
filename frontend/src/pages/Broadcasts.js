@@ -93,7 +93,7 @@ const Broadcasts = () => {
       } else if (kind === 'retry') {
         const res = await broadcastAPI.retry(item.id);
         const b = res.data.data;
-        toast.success(b.status === 'sending' ? 'Resumed — it will finish in the background' : `Retry finished: ${b.sentCount} delivered`);
+        toast.success(b.status === 'sending' ? 'Resumed — it will finish in the background' : `Retry finished: ${b.sentCount} sent`);
       }
       setConfirm(null);
       setViewing(null);
@@ -210,9 +210,9 @@ const Broadcasts = () => {
                       <p className="text-xs text-slate-500 mt-1">
                         {b.status === 'scheduled' && `Scheduled for ${fmt(b.scheduledAt)}`}
                         {b.status === 'draft' && `Draft · updated ${fmt(b.updatedAt)}`}
-                        {b.status === 'sent' && `Sent ${fmt(b.sentAt)} · ${b.sentCount} delivered${b.failedCount > 0 ? ` · ${b.failedCount} rejected` : ''}`}
+                        {b.status === 'sent' && `Sent ${fmt(b.sentAt)} · ${b.sentCount} sent${b.failedCount > 0 ? ` · ${b.failedCount} rejected` : ''}`}
                         {b.status === 'sending' && `Sending… ${b.sentCount + b.failedCount} of ${b.recipientCount || '…'}`}
-                        {b.status === 'failed' && (b.sentCount > 0 ? `${b.sentCount} delivered · ` : '')}
+                        {b.status === 'failed' && (b.sentCount > 0 ? `${b.sentCount} sent · ` : '')}
                       </p>
                       {b.status === 'sending' && (
                         <div className="mt-2 h-1.5 w-full max-w-xs rounded-full bg-slate-200 dark:bg-slate-700" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-live="polite">

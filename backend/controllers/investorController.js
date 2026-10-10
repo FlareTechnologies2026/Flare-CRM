@@ -2,6 +2,7 @@ const Investor = require('../models/Investor');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery, escapeRegex } = require('../utils/helpers');
 const { isAdmin } = require('../utils/scope');
+const emailActivity = require('../services/emailActivity');
 
 // A company investor is just the firm: any person fields sent along are discarded.
 const stripPersonFields = (body) => {
@@ -105,4 +106,13 @@ exports.deleteInvestor = asyncHandler(async (req, res, next) => {
     await investor.save();
   }
   res.status(200).json({ success: true, message: 'Investor deleted successfully' });
+});
+
+// @desc    Emails sent to this investor through the CRM (broadcast history), newest first
+// @route   GET /api/investors/:id/email-activity
+exports.getEmailActivity = asyncHandler(async (req, res, next) => {
+  const investor = await Investor.findById(req.params.id).select('_id');
+  if (!investor) return next(new AppError('Investor not found', 404));
+  const { status, from, to, broadcast, page, limit } = req.query;
+  res.status(200).json({ success: true, data: await emailActivity.listForContact({ kind: 'investor', id: investor._id, status, from, to, broadcast, page, limit }) });
 });

@@ -3,6 +3,7 @@ import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import Modal from './common/Modal';
 import { leadAPI } from '../services/api';
 import { parseCsv, mapLeadRow } from '../utils/csvImport';
+import { CategoryRadio } from './leads/CategoryBadge';
 import toast from 'react-hot-toast';
 
 const ImportLeadsModal = ({ isOpen, onClose, onComplete }) => {
@@ -12,6 +13,8 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete }) => {
   const [mapped, setMapped] = useState([]); // [{ payload, flags, rawName }]
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [results, setResults] = useState({ success: 0, failed: [] });
+  const [category, setCategory] = useState('');
+  const [categoryError, setCategoryError] = useState('');
 
   const reset = () => {
     setStage('select');
@@ -53,6 +56,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete }) => {
   };
 
   const runImport = async () => {
+    if (!category) { setCategoryError('Choose the category these leads belong to'); return; }
     setStage('importing');
     setProgress({ done: 0, total: mapped.length });
     let success = 0;
@@ -60,7 +64,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete }) => {
     for (let i = 0; i < mapped.length; i++) {
       const { payload, rawName } = mapped[i];
       try {
-        await leadAPI.create(payload);
+        await leadAPI.create({ ...payload, category });
         success += 1;
       } catch (err) {
         failed.push({ name: rawName || payload.email, error: err.response?.data?.message || 'Request failed' });
@@ -105,6 +109,10 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete }) => {
                 {placeholderEmailCount} will get a placeholder email (tagged <span className="font-mono">placeholder-email</span>).
               </span>
             )}
+          </div>
+          <div>
+            <CategoryRadio value={category} onChange={(v) => { setCategory(v); setCategoryError(''); }} error={categoryError} name="import-category" />
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Applies to every lead in this file. Import separate files for each category.</p>
           </div>
           <div className="max-h-80 overflow-auto border border-gray-200 dark:border-gray-700 rounded-lg">
             <table className="min-w-full text-sm">

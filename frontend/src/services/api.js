@@ -75,7 +75,9 @@ export const leadAPI = {
   addActivity: (id, data) => api.post(`/leads/${id}/activities`, data),
   convert: (id) => api.post(`/leads/${id}/convert`),
   delete: (id) => api.delete(`/leads/${id}`),
-  getStats: () => api.get('/leads/stats')
+  getStats: () => api.get('/leads/stats'),
+  bulkCategory: (data) => api.patch('/leads/bulk-category', data),
+  getEmailActivity: (id, params) => api.get(`/leads/${id}/email-activity`, { params })
 };
 
 export const investorAPI = {
@@ -84,6 +86,7 @@ export const investorAPI = {
   create: (data) => api.post('/investors', data),
   update: (id, data) => api.put(`/investors/${id}`, data),
   addActivity: (id, data) => api.post(`/investors/${id}/activities`, data),
+  getEmailActivity: (id, params) => api.get(`/investors/${id}/email-activity`, { params }),
   delete: (id) => api.delete(`/investors/${id}`)
 };
 

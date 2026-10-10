@@ -3,6 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
+import EmailActivity from '../components/common/EmailActivity';
+import { CategoryBadge } from '../components/leads/CategoryBadge';
+import { LEAD_CATEGORIES } from '../utils/leadCategories';
 import Modal from '../components/common/Modal';
 import ElementBackground from '../components/ElementBackground';
 import { leadAPI, userAPI, serviceAPI } from '../services/api';
@@ -26,6 +29,7 @@ const LeadDetails = () => {
   const [selectedAssignee, setSelectedAssignee] = useState('');
   const [services, setServices] = useState([]);
   const [editForm, setEditForm] = useState({
+    category: '',
     firstName: '',
     lastName: '',
     email: '',
@@ -135,6 +139,7 @@ const LeadDetails = () => {
 
   const openEditModal = () => {
     setEditForm({
+      category: lead.category || '',
       firstName: lead.firstName || '',
       lastName: lead.lastName || '',
       email: lead.email || '',
@@ -163,7 +168,7 @@ const LeadDetails = () => {
       const body = lead.entityType === 'company'
         ? (({ firstName, lastName, jobTitle, ...rest }) => rest)(editForm)
         : editForm;
-      await leadAPI.update(id, body);
+      if (!body.category) { const { category, ...withoutCategory } = body; await leadAPI.update(id, withoutCategory); } else { await leadAPI.update(id, body); }
       toast.success('Lead updated successfully');
       setShowEditModal(false);
       fetchLead();
@@ -268,8 +273,9 @@ const LeadDetails = () => {
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
               {lead.fullName || `${lead.firstName || ''} ${lead.lastName || ''}`.trim() || lead.company}
             </h1>
-            <p className="text-gray-500 dark:text-gray-400">
-              {lead.entityType === 'company' ? 'Company' : lead.company}
+            <p className="text-gray-500 dark:text-gray-400 flex items-center gap-2 flex-wrap">
+              <span>{lead.entityType === 'company' ? 'Company' : lead.company}</span>
+              <CategoryBadge value={lead.category} />
             </p>
           </div>
         </div>
@@ -651,6 +657,10 @@ const LeadDetails = () => {
                   <dd className="mt-1 text-gray-900 dark:text-white">{lead.email}</dd>
                 </div>
                 <div>
+                  <dt className="text-sm text-gray-500 dark:text-gray-400">Lead Category</dt>
+                  <dd className="mt-1"><CategoryBadge value={lead.category} /></dd>
+                </div>
+                <div>
                   <dt className="text-sm text-gray-500 dark:text-gray-400">Phone</dt>
                   <dd className="mt-1 text-gray-900 dark:text-white">{lead.phone || '-'}</dd>
                 </div>
@@ -682,6 +692,16 @@ const LeadDetails = () => {
               <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
                 {lead.requirements || 'No requirements specified'}
               </p>
+            </CardBody>
+          </Card>
+
+          {/* Email activity: every email sent to this lead through the CRM */}
+          <Card>
+            <CardHeader>
+              <h3 className="text-lg font-semibold">Email Activity</h3>
+            </CardHeader>
+            <CardBody>
+              <EmailActivity kind="lead" id={id} />
             </CardBody>
           </Card>
 
@@ -881,6 +901,18 @@ const LeadDetails = () => {
       {/* Edit Lead Modal */}
       <Modal isOpen={showEditModal} onClose={() => setShowEditModal(false)} title="Edit Lead" size="lg">
         <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+          <div>
+            <label className="label">Lead Category{!lead.category ? ' *' : ''}</label>
+            <select
+              value={editForm.category}
+              onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+              className="input"
+            >
+              {!lead.category && <option value="">Needs categorization — choose one</option>}
+              {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </div>
+
           {lead.entityType !== 'company' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

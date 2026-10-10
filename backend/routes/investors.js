@@ -8,7 +8,8 @@ const {
   createInvestor,
   updateInvestor,
   addActivity,
-  deleteInvestor
+  deleteInvestor,
+  getEmailActivity
 } = require('../controllers/investorController');
 
 router.use(protect);
@@ -23,6 +24,7 @@ router.route('/:id')
   .put(checkPermission('leads.edit'), validate(schemas.updateInvestor), updateInvestor)
   .delete(checkPermission('leads.delete'), deleteInvestor);
 
+router.get('/:id/email-activity', checkPermission('leads.view'), getEmailActivity);
 router.post('/:id/activities', checkPermission('leads.edit'), addActivity);
 
 module.exports = router;

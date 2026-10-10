@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { Card } from '../common/Card';
 import Modal from '../common/Modal';
 import EntityTypeSwitch, { EntityBadge } from './EntityTypeSwitch';
+import EmailActivity from '../common/EmailActivity';
 import { investorAPI, userAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../utils/dateUtils';
@@ -335,6 +336,12 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, onChange
               )}
             </div>
           </div>
+          {editing && (
+            <section aria-label="Email activity" className="pt-4 border-t border-gray-200 dark:border-gray-700">
+              <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Email Activity</h4>
+              <EmailActivity kind="investor" id={modal.investor._id} />
+            </section>
+          )}
           {editing && (
             <p className="text-xs text-gray-500 flex items-center gap-1"><EnvelopeIcon className="h-3.5 w-3.5" aria-hidden="true" />Broadcasts to this investor go to {form.email || 'the email above'}.</p>
           )}

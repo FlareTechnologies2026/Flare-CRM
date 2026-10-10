@@ -9,10 +9,11 @@
     "seed": "node seeds/index.js",
     "cleanup:project-fields": "node scripts/cleanup-project-fields.js",
     "migrate:food-to-snacks": "node scripts/migrate-food-to-snacks.js",
+    "migrate:lead-categories": "node scripts/migrate-lead-categories.js",
     "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
     "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
     "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js",
-    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js"
+    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

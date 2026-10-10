@@ -3,6 +3,7 @@ const Lead = require('../models/Lead');
 const Investor = require('../models/Investor');
 const { isValidEmail } = require('../utils/broadcastEmail');
 const { escapeRegex } = require('../utils/helpers');
+const { LEAD_CATEGORIES, categoryFilter } = require('../utils/leadCategories');
 
 // Who a broadcast goes to = manual addresses + selected Leads + selected Investors, resolved into ONE list
 // of unique, validated addresses. This module is the single place that does the resolving; the preview shown
@@ -79,7 +80,13 @@ async function resolveSelection({ manualEmails = [], leadIds = [], investorIds =
       return;
     }
     if (kind === 'lead') leadCount++; else investorCount++;
-    if (byEmail.has(email)) return; // already covered by an earlier source
+    if (byEmail.has(email)) {
+      // Already covered by an earlier source: still ONE email, but both records get the history entry.
+      const existing = byEmail.get(email);
+      if (kind === 'lead' && !existing.lead) existing.lead = r._id;
+      if (kind === 'investor' && !existing.investor) existing.investor = r._id;
+      return;
+    }
     byEmail.set(email, {
       email,
       source: kind,
@@ -137,6 +144,7 @@ async function findExisting(emails) {
 }
 
 const toItem = (kind, r) => ({
+  category: kind === 'lead' && LEAD_CATEGORIES.includes(r.category) ? r.category : null,
   id: String(r._id),
   kind,
   entityType: r.entityType === 'company' ? 'company' : 'individual',
@@ -164,26 +172,43 @@ function searchFilter(search) {
 }
 
 // One page of selectable records of a kind, for the picker.
-async function searchRecipients({ kind, search, page = 1, limit = 50 }) {
+async function searchRecipients({ kind, search, category, page = 1, limit = 50 }) {
   const Model = KINDS[kind];
   if (!Model) throw httpError(400, 'Unknown recipient type');
   const lim = Math.min(Math.max(parseInt(limit) || 50, 1), 100);
   const pg = Math.max(parseInt(page) || 1, 1);
-  const filter = searchFilter(search);
-  const [rows, total] = await Promise.all([
-    Model.find(filter).select('firstName lastName company email entityType').sort({ createdAt: -1, _id: 1 }).skip((pg - 1) * lim).limit(lim).lean(),
+  const base = searchFilter(search);
+  // Category only applies to Leads. Investors never have one. 'all'/missing shows every lead (including unclassified ones).
+  const filter = kind === 'lead' ? { ...base, ...(categoryFilter(category) || {}) } : base;
+  const [rows, total, categoryCounts] = await Promise.all([
+    Model.find(filter).select('firstName lastName company email entityType category').sort({ createdAt: -1, _id: 1 }).skip((pg - 1) * lim).limit(lim).lean(),
     Model.countDocuments(filter),
+    kind === 'lead' ? leadCategoryCounts(base) : null,
   ]);
-  return { items: rows.map((r) => toItem(kind, r)), total, page: pg, limit: lim, hasMore: pg * lim < total };
+  return { items: rows.map((r) => toItem(kind, r)), total, page: pg, limit: lim, hasMore: pg * lim < total, ...(categoryCounts ? { categoryCounts } : {}) };
+}
+
+// How many leads fall in each category for the current search (the category tabs show these).
+async function leadCategoryCounts(baseFilter) {
+  const groups = await Lead.aggregate([{ $match: baseFilter }, { $group: { _id: '$category', n: { $sum: 1 } } }]);
+  const counts = { all: 0, custom_development: 0, general_marketing: 0, uncategorized: 0 };
+  for (const g of groups) {
+    counts.all += g.n;
+    if (LEAD_CATEGORIES.includes(g._id)) counts[g._id] += g.n; else counts.uncategorized += g.n;
+  }
+  return counts;
 }
 
 // Every selectable (valid-email) record matching the current tab + search, capped. This is what "Select all" selects.
-async function matchingRecipients({ kind, search }) {
+async function matchingRecipients({ kind, search, category }) {
   const Model = KINDS[kind];
   if (!Model) throw httpError(400, 'Unknown recipient type');
-  const filter = searchFilter(search);
+  // "Select all" on the All view only covers leads that HAVE a category: unclassified (legacy) leads are never
+  // swept in by a bulk action; they have to be chosen on purpose (their own filter, or one by one).
+  const wanted = kind === 'lead' ? categoryFilter(category) || categoryFilter('categorized') : null;
+  const filter = { ...searchFilter(search), ...(wanted || {}) };
   const [rows, total] = await Promise.all([
-    Model.find(filter).select('firstName lastName company email entityType').sort({ createdAt: -1, _id: 1 }).limit(MAX_SELECT_ALL + 1).lean(),
+    Model.find(filter).select('firstName lastName company email entityType category').sort({ createdAt: -1, _id: 1 }).limit(MAX_SELECT_ALL + 1).lean(),
     Model.countDocuments(filter),
   ]);
   const items = rows.slice(0, MAX_SELECT_ALL).map((r) => toItem(kind, r));
@@ -193,6 +218,7 @@ async function matchingRecipients({ kind, search }) {
 module.exports = {
   MAX_MANUAL_RECIPIENTS,
   MAX_SELECT_ALL,
+  leadCategoryCounts,
   normalizeEmail,
   cleanManualEmails,
   uniqueIds,

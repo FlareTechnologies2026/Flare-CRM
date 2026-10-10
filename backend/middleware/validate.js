@@ -1,4 +1,5 @@
 const Joi = require('joi');
+const { LEAD_CATEGORIES } = require('../utils/leadCategories');
 
 // Generic validation middleware factory
 const validate = (schema, property = 'body') => {
@@ -98,6 +99,12 @@ const schemas = {
   createLead: Joi.object({
     // individual (default) needs a first and last name; a company lead is just the organisation
     entityType: Joi.string().valid('individual', 'company').default('individual'),
+    // Mandatory for every new lead; exactly the two permitted values
+    category: Joi.string().valid(...LEAD_CATEGORIES).required().messages({
+      'any.required': 'Lead category is required',
+      'string.empty': 'Lead category is required',
+      'any.only': 'Lead category must be Custom Development or General Marketing'
+    }),
     firstName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
     lastName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
     email: Joi.string().email().required(),
@@ -124,6 +131,8 @@ const schemas = {
   }),
 
   updateLead: Joi.object({
+    // Can be changed, never cleared: a lead can't go back to "no category"
+    category: Joi.string().valid(...LEAD_CATEGORIES).messages({ 'any.only': 'Lead category must be Custom Development or General Marketing' }),
     firstName: Joi.string(),
     lastName: Joi.string(),
     email: Joi.string().email(),
@@ -186,6 +195,12 @@ const schemas = {
     assignedTo: Joi.string().allow(null, ''),
     notes: Joi.string().allow('').max(5000),
     tags: Joi.array().items(Joi.string())
+  }),
+
+  // Assign a category to several (legacy) leads at once
+  bulkLeadCategory: Joi.object({
+    ids: Joi.array().items(Joi.string().hex().length(24)).min(1).max(1000).required(),
+    category: Joi.string().valid(...LEAD_CATEGORIES).required().messages({ 'any.only': 'Lead category must be Custom Development or General Marketing' })
   }),
 
   updateLeadStage: Joi.object({

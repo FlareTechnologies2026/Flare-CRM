@@ -223,11 +223,12 @@ test('picker searches Leads and Investors by name and email, case-insensitively,
 });
 
 test('select-all scope = everything matching the tab + search that has a valid email; archived/invalid excluded', async () => {
-  await mkLead('one@x.com', { firstName: 'Sam' });
-  await mkLead('two@x.com', { firstName: 'Sam' });
-  await mkLead('three@x.com', { firstName: 'Tom' });
-  await mkLead('arch@x.com', { firstName: 'Sam', isActive: false });
-  await Lead.collection.insertOne({ firstName: 'Sam', lastName: 'Bad', email: 'broken', company: 'c', isActive: true });
+  const cat = { category: 'general_marketing' };
+  await mkLead('one@x.com', { firstName: 'Sam', ...cat });
+  await mkLead('two@x.com', { firstName: 'Sam', ...cat });
+  await mkLead('three@x.com', { firstName: 'Tom', ...cat });
+  await mkLead('arch@x.com', { firstName: 'Sam', isActive: false, ...cat });
+  await Lead.collection.insertOne({ firstName: 'Sam', lastName: 'Bad', email: 'broken', company: 'c', isActive: true, category: 'general_marketing' });
   const all = await rec.matchingRecipients({ kind: 'lead', search: '' });
   assert.deepEqual(all.items.map((i) => i.email).sort(), ['one@x.com', 'three@x.com', 'two@x.com']); // archived + invalid-email excluded
   assert.equal(all.total, 4); // the record with the broken address still counts as a match (it is shown, but not selectable)
@@ -237,10 +238,10 @@ test('select-all scope = everything matching the tab + search that has a valid e
 
 // ---- individual vs company ---------------------------------------------------------------------------
 test('entityType: legacy leads are individuals; a company lead needs only a company; type is fixed after creation', async () => {
-  assert.ok(schemas.createLead.validate({ firstName: 'A', email: 'a@x.com', company: 'Co' }).error); // individual needs last name
-  const c = schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', company: 'Globex' });
+  assert.ok(schemas.createLead.validate({ firstName: 'A', email: 'a@x.com', company: 'Co', category: 'general_marketing' }).error); // individual needs last name
+  const c = schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', company: 'Globex', category: 'general_marketing' });
   assert.equal(c.error, undefined);
-  assert.ok(schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com' }).error); // company name still required
+  assert.ok(schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', category: 'general_marketing' }).error); // company name still required
 
   const company = await Lead.create({ entityType: 'company', email: 'info@globex.com', company: 'Globex' });
   assert.equal(company.fullName, 'Globex');

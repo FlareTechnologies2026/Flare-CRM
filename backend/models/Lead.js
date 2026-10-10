@@ -21,6 +21,8 @@ const activitySchema = new mongoose.Schema({
   timestamps: true
 });
 
+const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+
 const isCompanyEntity = function() { return this.entityType === 'company'; };
 
 const leadSchema = new mongoose.Schema({
@@ -31,6 +33,13 @@ const leadSchema = new mongoose.Schema({
     type: String,
     enum: ['individual', 'company'],
     default: 'individual'
+  },
+
+  // Which broadcasts this lead is eligible for. Required by the API when a lead is created; absent on leads that
+  // predate the field ("needs categorization"). Deliberately has no default: nothing is guessed.
+  category: {
+    type: String,
+    enum: LEAD_CATEGORIES
   },
 
   // Contact Information
@@ -200,6 +209,7 @@ leadSchema.index({
 
 leadSchema.index({ isActive: 1, entityType: 1, createdAt: -1 });
 leadSchema.index({ email: 1 });
+leadSchema.index({ isActive: 1, category: 1, createdAt: -1 });
 
 // Pre-save middleware to track stage changes
 leadSchema.pre('save', function(next) {

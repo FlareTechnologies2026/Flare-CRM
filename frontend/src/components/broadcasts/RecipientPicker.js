@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BuildingOffice2Icon, MagnifyingGlassIcon, UserIcon } from '@heroicons/react/24/outline';
 import { broadcastAPI } from '../../services/api';
+import { CategoryBadge } from '../leads/CategoryBadge';
+import { LEAD_CATEGORIES } from '../../utils/leadCategories';
 
 const TABS = [
   { kind: 'lead', label: 'Leads' },
   { kind: 'investor', label: 'Investors' },
 ];
 const PAGE = 50;
+
+// Lead sub-filters. Investors have no categories and never show these.
+const CATEGORY_FILTERS = [
+  { value: 'all', label: 'All' },
+  ...LEAD_CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
+  { value: 'uncategorized', label: 'Needs categorization' },
+];
 
 // Select all with an indeterminate state (only settable through the DOM property).
 const TriCheckbox = ({ checked, indeterminate, onChange, label, disabled }) => {
@@ -33,6 +42,8 @@ const TriCheckbox = ({ checked, indeterminate, onChange, label, disabled }) => {
  */
 const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
   const [kind, setKind] = useState('lead');
+  const [category, setCategory] = useState('all');
+  const [categoryCounts, setCategoryCounts] = useState(null);
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [items, setItems] = useState([]);
@@ -57,9 +68,10 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
     setLoading(true);
     setError(null);
     try {
+      const cat = kind === 'lead' ? category : undefined;
       const [list, all] = await Promise.all([
-        broadcastAPI.searchRecipients({ kind, search: debounced, page: 1, limit: PAGE }),
-        broadcastAPI.matchingRecipients({ kind, search: debounced }),
+        broadcastAPI.searchRecipients({ kind, search: debounced, category: cat, page: 1, limit: PAGE }),
+        broadcastAPI.matchingRecipients({ kind, search: debounced, category: cat }),
       ]);
       if (my !== reqId.current) return; // a newer search/tab superseded this response
       setItems(list.data.data.items);
@@ -67,13 +79,14 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
       setHasMore(list.data.data.hasMore);
       setPage(1);
       setMatching(all.data.data);
-      if (!debounced) setTabTotals((t) => ({ ...t, [kind]: list.data.data.total }));
+      if (list.data.data.categoryCounts) setCategoryCounts(list.data.data.categoryCounts);
+      if (!debounced && (kind !== 'lead' || category === 'all')) setTabTotals((t) => ({ ...t, [kind]: list.data.data.total }));
     } catch (e) {
       if (my === reqId.current) setError(e.response?.data?.message || 'Could not load contacts');
     } finally {
       if (my === reqId.current) setLoading(false);
     }
-  }, [kind, debounced]);
+  }, [kind, debounced, category]);
 
   useEffect(() => { fetchFirst(); }, [fetchFirst]);
 
@@ -91,7 +104,7 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
     const my = reqId.current;
     setLoadingMore(true);
     try {
-      const res = await broadcastAPI.searchRecipients({ kind, search: debounced, page: page + 1, limit: PAGE });
+      const res = await broadcastAPI.searchRecipients({ kind, search: debounced, category: kind === 'lead' ? category : undefined, page: page + 1, limit: PAGE });
       if (my !== reqId.current) return;
       setItems((prev) => [...prev, ...res.data.data.items.filter((n) => !prev.some((p) => p.id === n.id))]);
       setPage(page + 1);
@@ -116,8 +129,17 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
     setBusyAll(false);
   };
 
-  const scopeLabel = debounced ? `all ${matching.items.length.toLocaleString()} matching "${debounced}"` : `all ${matching.items.length.toLocaleString()} ${kind === 'lead' ? 'leads' : 'investors'}`;
-  const unselectable = matching.truncated ? 0 : Math.max(0, total - matching.items.length);
+  const n = matching.items.length.toLocaleString();
+  const catLabel = (CATEGORY_FILTERS.find((c) => c.value === category) || {}).label;
+  const scopeLabel = kind === 'investor'
+    ? (debounced ? `all ${n} matching "${debounced}"` : `all ${n} investors`)
+    : category === 'all'
+      ? (debounced ? `all ${n} categorized leads matching "${debounced}"` : `all ${n} categorized leads`)
+      : (debounced ? `all ${n} in ${catLabel} matching "${debounced}"` : `all ${n} in ${catLabel}`);
+  // On the "All" lead view, records without a category are not swept in by Select all (see note below);
+  // on other views, anything not selectable has no valid email.
+  const unselectable = kind === 'lead' && category === 'all' ? 0 : matching.truncated ? 0 : Math.max(0, total - matching.items.length);
+  const unclassifiedHere = kind === 'lead' && category === 'all' && categoryCounts ? categoryCounts.uncategorized : 0;
   const kindLabel = kind === 'lead' ? 'leads' : 'investors';
 
   return (
@@ -156,6 +178,33 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
           />
         </div>
 
+        {kind === 'lead' && (
+          <div role="radiogroup" aria-label="Lead category" className="flex flex-wrap gap-1.5">
+            {CATEGORY_FILTERS.map((c) => {
+              const active = category === c.value;
+              const count = categoryCounts ? categoryCounts[c.value] : null;
+              const warn = c.value === 'uncategorized';
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setCategory(c.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    active
+                      ? warn ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200' : 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {c.label}
+                  {count != null && <span className={active && !warn ? 'text-white/80' : 'text-slate-500'}>{count.toLocaleString()}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-700/40 px-3 py-2">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer min-w-0">
             <TriCheckbox
@@ -174,6 +223,11 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
         {matching.truncated && (
           <p className="text-xs text-amber-700 dark:text-amber-300">Only the first {matching.cap.toLocaleString()} matches can be selected at once. Narrow the search to select the rest.</p>
         )}
+        {!loading && unclassifiedHere > 0 && (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            {unclassifiedHere.toLocaleString()} {unclassifiedHere === 1 ? 'lead has' : 'leads have'} no category and {unclassifiedHere === 1 ? "isn't" : "aren't"} included in Select all. Open <button type="button" className="underline font-medium" onClick={() => setCategory('uncategorized')}>Needs categorization</button> to choose them deliberately.
+          </p>
+        )}
         {!loading && unselectable > 0 && (
           <p className="text-xs text-slate-500">{unselectable} {unselectable === 1 ? 'record has' : 'records have'} no valid email address and can't be selected.</p>
         )}
@@ -190,7 +244,11 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
             </div>
           ) : items.length === 0 ? (
             <p className="p-6 text-center text-sm text-slate-500">
-              {debounced ? `No ${kindLabel} match "${debounced}".` : `You don't have any ${kindLabel} yet.`}
+              {debounced
+                ? `No ${kindLabel} match "${debounced}"${kind === 'lead' && category !== 'all' ? ` in ${catLabel}` : ''}.`
+                : kind === 'lead' && category !== 'all'
+                  ? (category === 'uncategorized' ? 'Every lead has a category. Nothing needs categorizing.' : `No ${catLabel} leads yet. Add a lead and choose ${catLabel} as its category.`)
+                  : `You don't have any ${kindLabel} yet.`}
             </p>
           ) : (
             <>
@@ -218,6 +276,7 @@ const RecipientPicker = ({ selected, onSelect, onUnselect }) => {
                         {it.entityType !== 'company' && it.company ? ` · ${it.company}` : ''}
                       </span>
                     </span>
+                    {kind === 'lead' && <CategoryBadge value={it.category} className="flex-shrink-0" />}
                     {it.entityType === 'company' && <span className="flex-shrink-0 rounded-full bg-indigo-100 dark:bg-indigo-900/30 px-2 py-0.5 text-xs text-indigo-700 dark:text-indigo-300">Company</span>}
                   </label>
                 );

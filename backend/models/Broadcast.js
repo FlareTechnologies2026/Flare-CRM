@@ -53,6 +53,9 @@ const broadcastSchema = new mongoose.Schema({
 // What the scheduler scans: due scheduled broadcasts and resumable "sending" ones.
 broadcastSchema.index({ status: 1, scheduledAt: 1 });
 broadcastSchema.index({ createdAt: -1 });
+// "Which scheduled broadcasts include this contact?" (contact history shows them as Scheduled)
+broadcastSchema.index({ 'audience.leadIds': 1 });
+broadcastSchema.index({ 'audience.investorIds': 1 });
 
 const Broadcast = mongoose.model('Broadcast', broadcastSchema);
 Broadcast.BROADCAST_STATUSES = BROADCAST_STATUSES;

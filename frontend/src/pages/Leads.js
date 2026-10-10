@@ -21,6 +21,8 @@ import Modal from '../components/common/Modal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
 import EntityTypeSwitch, { EntityBadge } from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
+import { CategoryBadge, CategoryRadio } from '../components/leads/CategoryBadge';
+import { LEAD_CATEGORIES } from '../utils/leadCategories';
 import { leadAPI, investorAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -34,19 +36,24 @@ const Leads = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'investors' ? 'investors' : 'leads';
   const [counts, setCounts] = useState({ leads: null, investors: null });
+  const [uncategorized, setUncategorized] = useState(0);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkCategory, setBulkCategory] = useState('');
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
   const [investorCreateRequest, setInvestorCreateRequest] = useState(0);
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ stage: '', source: '', priority: '', entityType: '' });
+  const [filters, setFilters] = useState({ stage: '', source: '', priority: '', entityType: '', category: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [services, setServices] = useState([]);
   const [salesReps, setSalesReps] = useState([]);
   const [formData, setFormData] = useState({
-    entityType: 'individual', firstName: '', lastName: '', email: '', phone: '', company: '',
+    entityType: 'individual', category: '', firstName: '', lastName: '', email: '', phone: '', company: '',
     jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
     assignedTo: ''
   });
@@ -59,8 +66,9 @@ const Leads = () => {
 
   const refreshCounts = async () => {
     try {
-      const [l, i] = await Promise.all([leadAPI.getAll({ limit: 1 }), investorAPI.getAll({ limit: 1 })]);
+      const [l, i, u] = await Promise.all([leadAPI.getAll({ limit: 1 }), investorAPI.getAll({ limit: 1 }), leadAPI.getAll({ limit: 1, category: 'uncategorized' })]);
       setCounts({ leads: l.data.pagination?.total ?? 0, investors: i.data.pagination?.total ?? 0 });
+      setUncategorized(u.data.pagination?.total ?? 0);
     } catch (e) { /* counts are decoration; the lists report their own errors */ }
   };
   useEffect(() => { refreshCounts(); }, []);
@@ -111,6 +119,12 @@ const Leads = () => {
 
   const handleCreateLead = async (e) => {
     e.preventDefault();
+    // The server enforces this too; checking here just keeps the user on the form with everything they typed.
+    if (!LEAD_CATEGORIES.some((c) => c.value === formData.category)) {
+      setFormErrors({ category: 'Choose a lead category: Custom Development or General Marketing' });
+      return;
+    }
+    setFormErrors({});
     try {
       const { entityType } = formData;
       const body = entityType === 'company'
@@ -121,12 +135,16 @@ const Leads = () => {
       setShowModal(false);
       refreshCounts();
       setFormData({
-        entityType: 'individual', firstName: '', lastName: '', email: '', phone: '', company: '',
+        entityType: 'individual', category: '', firstName: '', lastName: '', email: '', phone: '', company: '',
         jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
         assignedTo: ''
       });
+      setFormErrors({});
       fetchLeads();
     } catch (error) {
+      const fieldErrors = {};
+      (error.response?.data?.errors || []).forEach((x) => { fieldErrors[x.field] = x.message; });
+      if (fieldErrors.category) setFormErrors({ category: fieldErrors.category });
       toast.error(error.response?.data?.message || 'Failed to create lead');
     }
   };
@@ -146,10 +164,10 @@ const Leads = () => {
   };
 
   const clearFilters = () => {
-    setFilters({ stage: '', source: '', priority: '', entityType: '' });
+    setFilters({ stage: '', source: '', priority: '', entityType: '', category: '' });
   };
 
-  const hasActiveFilters = filters.stage || filters.source || filters.priority || filters.entityType;
+  const hasActiveFilters = filters.stage || filters.source || filters.priority || filters.entityType || filters.category;
 
   // Stats calculations
   const stats = {
@@ -253,6 +271,18 @@ const Leads = () => {
       ) : (
       <>
 
+      {uncategorized > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          <span>
+            <strong>{uncategorized.toLocaleString()}</strong> {uncategorized === 1 ? 'lead needs' : 'leads need'} a category. They won't be included in category-based broadcast selections until one is assigned.
+          </span>
+          {filters.category !== 'uncategorized' && (
+            <button type="button" onClick={() => { setShowFilters(true); setFilters((prev) => ({ ...prev, category: 'uncategorized' })); setPagination((p) => ({ ...p, page: 1 })); }}
+              className="px-3 py-1.5 text-sm font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700">Review them</button>
+          )}
+        </div>
+      )}
+
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-l-4 border-l-primary-500">
@@ -305,7 +335,7 @@ const Leads = () => {
       <Card>
         <CardBody>
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <form onSubmit={handleSearch} className="flex-1 max-w-md">
+            <form onSubmit={handleSearch} className="flex-1 min-w-[14rem] max-w-md">
               <div className="relative">
                 <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 <input
@@ -340,7 +370,7 @@ const Leads = () => {
                 Filters
                 {hasActiveFilters && (
                   <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/20 rounded-full">
-                    {[filters.stage, filters.source, filters.priority, filters.entityType].filter(Boolean).length}
+                    {[filters.stage, filters.source, filters.priority, filters.entityType, filters.category].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDownIcon className={`h-4 w-4 ml-2 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
@@ -349,7 +379,19 @@ const Leads = () => {
           </div>
 
           {showFilters && (
-            <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                <select
+                  value={filters.category}
+                  onChange={(e) => { setFilters(prev => ({ ...prev, category: e.target.value })); setPagination(p => ({ ...p, page: 1 })); }}
+                  className="input"
+                >
+                  <option value="">All categories</option>
+                  {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <option value="uncategorized">Needs categorization</option>
+                </select>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Stage</label>
                 <select
@@ -400,13 +442,59 @@ const Leads = () => {
         </CardBody>
       </Card>
 
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
+          <span className="font-medium text-gray-900 dark:text-white">{selectedIds.length} selected</span>
+          <label className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+            Assign category
+            <select value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} className="input !w-auto !py-1.5 text-sm" aria-label="Category to assign">
+              <option value="">Choose…</option>
+              {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={!bulkCategory || bulkSaving}
+            onClick={async () => {
+              setBulkSaving(true);
+              try {
+                const res = await leadAPI.bulkCategory({ ids: selectedIds, category: bulkCategory });
+                toast.success(`Category set on ${res.data.data.modified} ${res.data.data.modified === 1 ? 'lead' : 'leads'}`);
+                setSelectedIds([]);
+                setBulkCategory('');
+                fetchLeads();
+                refreshCounts();
+              } catch (err) {
+                toast.error(err.response?.data?.message || 'Could not assign the category');
+              } finally {
+                setBulkSaving(false);
+              }
+            }}
+            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+          >
+            {bulkSaving ? 'Saving…' : 'Apply'}
+          </button>
+          <button type="button" onClick={() => setSelectedIds([])} className="text-gray-600 dark:text-gray-300 hover:underline">Clear selection</button>
+        </div>
+      )}
+
       {/* Leads Table */}
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
+                <th className="pl-6 pr-2 py-4 w-8">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all leads on this page"
+                    checked={leads.length > 0 && leads.every((l) => selectedIds.includes(l._id))}
+                    onChange={(e) => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, ...leads.map((l) => l._id)])] : selectedIds.filter((x) => !leads.some((l) => l._id === x)))}
+                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
+                </th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Lead</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Company</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Stage</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Priority</th>
@@ -419,7 +507,7 @@ const Leads = () => {
             <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center">
+                  <td colSpan={10} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center">
                       <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mb-3"></div>
                       <p className="text-gray-500 dark:text-gray-400">Loading leads...</p>
@@ -428,7 +516,7 @@ const Leads = () => {
                 </tr>
               ) : leads.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center">
+                  <td colSpan={10} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center">
                       <UserGroupIcon className="h-12 w-12 text-gray-300 dark:text-gray-600 mb-3" />
                       <p className="text-gray-900 dark:text-white font-medium mb-1">No leads found</p>
@@ -450,6 +538,15 @@ const Leads = () => {
                     onClick={() => navigate(`/leads/${lead._id}`)}
                     className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors"
                   >
+                    <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${lead.fullName}`}
+                        checked={selectedIds.includes(lead._id)}
+                        onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, lead._id] : prev.filter((x) => x !== lead._id)))}
+                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center">
                         <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
@@ -469,6 +566,7 @@ const Leads = () => {
                         </div>
                       </div>
                     </td>
+                    <td className="px-6 py-4"><CategoryBadge value={lead.category} /></td>
                     <td className="px-6 py-4">
                       {lead.entityType === 'company' ? (
                         <EntityBadge type="company" />
@@ -585,6 +683,7 @@ const Leads = () => {
               <p className="mt-1 text-xs text-gray-500">A company lead is just the organisation — no contact person needed. Email goes to the address below.</p>
             )}
           </div>
+          <CategoryRadio value={formData.category} onChange={(v) => { setFormData((prev) => ({ ...prev, category: v })); setFormErrors({}); }} error={formErrors.category} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {formData.entityType !== 'company' && (
               <>

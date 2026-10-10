@@ -25,6 +25,7 @@ const leaveRoutes = require('./routes/leaves');
 const contactRoutes = require('./routes/contact');
 const broadcastRoutes = require('./routes/broadcasts');
 const cronRoutes = require('./routes/cron');
+const webhookRoutes = require('./routes/webhooks');
 
 // Connect to database
 connectDB();
@@ -64,6 +65,9 @@ const corsOptions = {
 };
 
 app.use('/api', cors(corsOptions));
+
+// Provider webhooks need the RAW body to verify their signature, so they are mounted before the JSON parser.
+app.use('/api/webhooks', webhookRoutes);
 
 // Body parser
 app.use(express.json({ limit: '10mb' }));

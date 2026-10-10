@@ -4,6 +4,8 @@ const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery, escapeRegex } = require('../utils/helpers');
 const { emailTemplates } = require('../utils/emailService');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
+const { categoryFilter } = require('../utils/leadCategories');
+const emailActivity = require('../services/emailActivity');
 
 const LEAD_OWNERSHIP_FIELDS = ['assignedTo'];
 
@@ -126,6 +128,8 @@ exports.getLeads = asyncHandler(async (req, res, next) => {
   if (req.query.entityType === 'company') filter.entityType = 'company';
   else if (req.query.entityType === 'individual') filter.entityType = { $ne: 'company' };
 
+  Object.assign(filter, categoryFilter(req.query.category) || {});
+
   if (req.query.stage) filter.stage = req.query.stage;
   if (req.query.source) filter.source = req.query.source;
   if (req.query.priority) filter.priority = req.query.priority;
@@ -207,6 +211,8 @@ exports.createLead = asyncHandler(async (req, res, next) => {
   }
 
   if (req.body.entityType === 'company') stripPersonFields(req.body);
+  // The form sends '' when nobody is chosen; an empty string can't be cast to an ObjectId
+  if (!req.body.assignedTo) delete req.body.assignedTo;
 
   const lead = await Lead.create(req.body);
 
@@ -257,6 +263,7 @@ exports.updateLead = asyncHandler(async (req, res, next) => {
   }
 
   if (lead.entityType === 'company') stripPersonFields(req.body);
+  if (req.body.assignedTo === '') req.body.assignedTo = null;
 
   const previousAssignee = lead.assignedTo?.toString();
 
@@ -503,4 +510,26 @@ exports.getLeadStats = asyncHandler(async (req, res, next) => {
       monthly: monthlyStats
     }
   });
+});
+
+// @desc    Assign a category to several leads (used to categorize legacy leads in bulk)
+// @route   PATCH /api/leads/bulk-category
+// @access  leads.edit
+exports.bulkAssignCategory = asyncHandler(async (req, res) => {
+  const { ids, category } = req.body;
+  const result = await Lead.updateMany({ _id: { $in: ids }, isActive: true }, { $set: { category } });
+  res.status(200).json({ success: true, data: { matched: result.matchedCount, modified: result.modifiedCount } });
+});
+
+// @desc    Emails sent to this lead through the CRM (broadcast history), newest first
+// @route   GET /api/leads/:id/email-activity
+// @access  leads.view
+exports.getEmailActivity = asyncHandler(async (req, res, next) => {
+  const lead = await Lead.findById(req.params.id).select('_id assignedTo');
+  if (!lead) return next(new AppError('Lead not found', 404));
+  if (!canAccessRecord(req.user, lead, LEAD_OWNERSHIP_FIELDS)) {
+    return next(new AppError('Not authorized to access this lead', 403));
+  }
+  const { status, from, to, broadcast, page, limit } = req.query;
+  res.status(200).json({ success: true, data: await emailActivity.listForContact({ kind: 'lead', id: lead._id, status, from, to, broadcast, page, limit }) });
 });
