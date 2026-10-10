@@ -32,6 +32,7 @@ import Expenses from './pages/Expenses';
 import Leave from './pages/Leave';
 import Broadcasts from './pages/Broadcasts';
 import Calendar from './pages/Calendar';
+import { BILLING_ENABLED } from './config/features';
 import Profile from './pages/Profile';
 import ProjectCreate from './pages/ProjectCreate';
 import InvoiceCreate from './pages/InvoiceCreate';
@@ -156,6 +157,9 @@ function App() {
             <ProtectedRoute page="projects"><ProjectDetails /></ProtectedRoute>
           } />
 
+          {/* Quotes & Invoices are disconnected (pages kept, routes not registered). */}
+          {BILLING_ENABLED && (
+            <>
           <Route path="quotes" element={
             <ProtectedRoute page="quotes"><Quotes /></ProtectedRoute>
           } />
@@ -175,6 +179,9 @@ function App() {
           <Route path="invoices/:id" element={
             <ProtectedRoute page="invoices"><InvoiceDetails /></ProtectedRoute>
           } />
+
+            </>
+          )}
 
           <Route path="leave" element={
             <ProtectedRoute page="leave"><Leave /></ProtectedRoute>

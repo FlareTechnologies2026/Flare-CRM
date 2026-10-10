@@ -15,8 +15,7 @@ const leadRoutes = require('./routes/leads');
 const investorRoutes = require('./routes/investors');
 const clientRoutes = require('./routes/clients');
 const projectRoutes = require('./routes/projects');
-const quoteRoutes = require('./routes/quotes');
-const invoiceRoutes = require('./routes/invoices');
+const { BILLING_ENABLED } = require('./utils/featureFlags');
 const dashboardRoutes = require('./routes/dashboard');
 const reportRoutes = require('./routes/reports');
 const adminRoutes = require('./routes/admin');
@@ -85,8 +84,11 @@ app.use('/api/leads', leadRoutes);
 app.use('/api/investors', investorRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/projects', projectRoutes);
-app.use('/api/quotes', quoteRoutes);
-app.use('/api/invoices', invoiceRoutes);
+// Quotes & Invoices are disconnected (code kept, nothing mounted). Set ENABLE_BILLING=true to bring the APIs back.
+if (BILLING_ENABLED) {
+  app.use('/api/quotes', require('./routes/quotes'));
+  app.use('/api/invoices', require('./routes/invoices'));
+}
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/admin', adminRoutes);
@@ -149,5 +151,8 @@ process.on('unhandledRejection', (err, promise) => {
   console.error(`Error: ${err.message}`);
   server.close(() => process.exit(1));
 });
+
+// the listener is exposed so tests can shut the real app down cleanly
+app.server = server;
 
 module.exports = app;

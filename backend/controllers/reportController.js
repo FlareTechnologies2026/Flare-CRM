@@ -12,6 +12,8 @@ const LEAD_FIELDS = ['assignedTo'];
 const CLIENT_FIELDS = ['accountManager'];
 const PROJECT_FIELDS = ['projectManager', 'team.user'];
 const INVOICE_FIELDS = ['createdBy'];
+const { BILLING_ENABLED } = require('../utils/featureFlags');
+
 
 // @desc    Get sales pipeline report
 // @route   GET /api/reports/sales-pipeline
@@ -95,6 +97,9 @@ exports.getSalesPipelineReport = asyncHandler(async (req, res, next) => {
 // @route   GET /api/reports/revenue-by-service
 // @access  Private
 exports.getRevenueByServiceReport = asyncHandler(async (req, res, next) => {
+  if (!BILLING_ENABLED) {
+    return res.status(404).json({ success: false, message: 'Revenue reports are unavailable (invoicing is disabled)' });
+  }
   const { startDate, endDate } = req.query;
 
   const dateFilter = {};
@@ -439,6 +444,9 @@ exports.exportReport = asyncHandler(async (req, res, next) => {
       break;
 
     case 'invoices':
+      if (!BILLING_ENABLED) {
+        return res.status(400).json({ success: false, message: 'Invalid report type' });
+      }
       data = await Invoice.find({ isActive: true, ...buildScopeFilter(req.user, INVOICE_FIELDS) })
         .populate('client', 'companyName')
         .lean();

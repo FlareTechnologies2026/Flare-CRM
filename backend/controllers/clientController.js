@@ -1,6 +1,7 @@
 const Client = require('../models/Client');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
+const { BILLING_ENABLED } = require('../utils/featureFlags');
 const CredentialFolder = require('../models/CredentialFolder');
 const Credential = require('../models/Credential');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
@@ -85,10 +86,13 @@ exports.getBudgetSummary = asyncHandler(async (req, res, next) => {
     return next(new AppError('Not authorized to access this client', 403));
   }
 
-  const [acceptedQuotes, invoices] = await Promise.all([
-    Quote.find({ client: client._id, status: 'accepted' }),
-    Invoice.find({ client: client._id })
-  ]);
+  // Committed spend comes from accepted quotes and invoices; with billing disconnected there is none.
+  const [acceptedQuotes, invoices] = BILLING_ENABLED
+    ? await Promise.all([
+        Quote.find({ client: client._id, status: 'accepted' }),
+        Invoice.find({ client: client._id })
+      ])
+    : [[], []];
 
   const committed =
     acceptedQuotes.reduce((sum, q) => sum + (q.totalAmount || 0), 0) +

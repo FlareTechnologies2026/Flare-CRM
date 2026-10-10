@@ -17,6 +17,7 @@ import {
 } from 'chart.js';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import toast from 'react-hot-toast';
+import { BILLING_ENABLED } from '../config/features';
 
 ChartJS.register(
   CategoryScale,
@@ -48,7 +49,7 @@ const Reports = () => {
       setLoading(true);
       const [pipeline, revenue, profitability, team] = await Promise.all([
         reportAPI.salesPipeline({ range: dateRange }),
-        reportAPI.revenueByService({ range: dateRange }),
+        BILLING_ENABLED ? reportAPI.revenueByService({ range: dateRange }) : Promise.resolve({ data: { data: null } }),
         reportAPI.projectProfitability({ range: dateRange }),
         reportAPI.teamPerformance({ range: dateRange })
       ]);
@@ -160,19 +161,21 @@ const Reports = () => {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${BILLING_ENABLED ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <StatCard
           title="Total Pipeline Value"
           value={formatCurrency(salesPipeline?.totalValue || 0)}
           icon={ChartBarIcon}
           color="primary"
         />
+        {BILLING_ENABLED && (
         <StatCard
           title="Total Revenue"
           value={formatCurrency(revenueByService?.totalRevenue || 0)}
           icon={CurrencyDollarIcon}
           color="success"
         />
+        )}
         <StatCard
           title="Active Projects"
           value={projectProfitability?.activeProjects || 0}
@@ -187,7 +190,7 @@ const Reports = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={`grid grid-cols-1 gap-6 ${BILLING_ENABLED ? 'lg:grid-cols-2' : ''}`}>
         {/* Sales Pipeline */}
         <Card>
           <CardHeader className="flex justify-between items-center">
@@ -213,7 +216,8 @@ const Reports = () => {
           </CardBody>
         </Card>
 
-        {/* Revenue by Service */}
+        {/* Revenue by Service (disconnected with Invoices) */}
+        {BILLING_ENABLED && (
         <Card>
           <CardHeader className="flex justify-between items-center">
             <h3 className="text-lg font-semibold">Revenue by Service</h3>
@@ -236,6 +240,7 @@ const Reports = () => {
             </div>
           </CardBody>
         </Card>
+        )}
       </div>
 
       {/* Disconnected: Project Profitability chart removed from Reports per
@@ -284,7 +289,7 @@ const Reports = () => {
                   <th className="text-center py-3 text-sm font-medium text-gray-500">Completed</th>
                   <th className="text-center py-3 text-sm font-medium text-gray-500">Hours Logged</th>
                   <th className="text-center py-3 text-sm font-medium text-gray-500">Utilization</th>
-                  <th className="text-right py-3 text-sm font-medium text-gray-500">Revenue Generated</th>
+                  {BILLING_ENABLED && <th className="text-right py-3 text-sm font-medium text-gray-500">Revenue Generated</th>}
                 </tr>
               </thead>
               <tbody>
@@ -317,7 +322,7 @@ const Reports = () => {
                         <span className="text-sm">{member.utilization}%</span>
                       </div>
                     </td>
-                    <td className="py-3 text-right font-medium">{formatCurrency(member.revenueGenerated)}</td>
+                    {BILLING_ENABLED && <td className="py-3 text-right font-medium">{formatCurrency(member.revenueGenerated)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -356,6 +361,7 @@ const Reports = () => {
           </CardBody>
         </Card>
 
+        {BILLING_ENABLED && (<>
         <Card>
           <CardHeader>
             <h3 className="text-lg font-semibold">Client Acquisition Cost</h3>
@@ -411,6 +417,7 @@ const Reports = () => {
             </div>
           </CardBody>
         </Card>
+        </>)}
       </div>
     </div>
   );

@@ -21,6 +21,10 @@ import {
   CalendarIcon,
 } from '@heroicons/react/24/outline';
 
+import { BILLING_ENABLED } from '../../config/features';
+
+const BILLING_NAV = new Set(['/quotes', '/invoices']);
+
 const ALL_NAV_ITEMS = [
   { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, permission: null },
   { name: 'Leads and Investors', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
@@ -35,6 +39,8 @@ const ALL_NAV_ITEMS = [
   { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
   { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },
 ];
+
+const VISIBLE_NAV_ITEMS = ALL_NAV_ITEMS.filter((item) => BILLING_ENABLED || !BILLING_NAV.has(item.href));
 
 const hasPermission = (user, perm) =>
   !perm || user?.role === 'superadmin' || (user?.permissions || []).includes(perm);
@@ -51,7 +57,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout } = useAuth();
   const { isDarkMode } = useTheme();
   const theme = getTheme(user?.role, isDarkMode);
-  const navItems = ALL_NAV_ITEMS.filter(item => hasPermission(user, item.permission));
+  const navItems = VISIBLE_NAV_ITEMS.filter(item => hasPermission(user, item.permission));
 
   const adminItems = [...adminNav, ...superadminNav].filter(item =>
     hasPermission(user, item.permission)

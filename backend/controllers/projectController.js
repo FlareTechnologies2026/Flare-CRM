@@ -262,7 +262,7 @@ exports.getProjects = asyncHandler(async (req, res, next) => {
 exports.getProject = asyncHandler(async (req, res, next) => {
   const project = await Project.findById(req.params.id)
     .populate('client', 'companyName contacts')
-    .populate('quote', 'quoteNumber title totalAmount')
+    .populate(require('../utils/featureFlags').BILLING_ENABLED ? [{ path: 'quote', select: 'quoteNumber title totalAmount' }] : [])
     .populate('projectManager', 'firstName lastName email avatar phone')
     .populate('team.user', 'firstName lastName email avatar skills')
     .populate('activities.user', 'firstName lastName avatar')

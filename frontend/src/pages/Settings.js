@@ -9,6 +9,7 @@ import { adminAPI, serviceAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+import { BILLING_ENABLED } from '../config/features';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState(0);
@@ -234,7 +235,7 @@ const EmailTemplatesPanel = () => {
     name: '',
     subject: '',
     body: '',
-    type: 'quote_sent'
+    type: BILLING_ENABLED ? 'quote_sent' : 'welcome'
   });
 
   useEffect(() => {
@@ -264,7 +265,7 @@ const EmailTemplatesPanel = () => {
       }
       setShowModal(false);
       setEditingTemplate(null);
-      setFormData({ name: '', subject: '', body: '', type: 'quote_sent' });
+      setFormData({ name: '', subject: '', body: '', type: BILLING_ENABLED ? 'quote_sent' : 'welcome' });
       fetchTemplates();
     } catch (error) {
       toast.error('Failed to save template');
@@ -337,10 +338,10 @@ const EmailTemplatesPanel = () => {
               onChange={(e) => setFormData({ ...formData, type: e.target.value })}
               className="input"
             >
-              <option value="quote_sent">Quote Sent</option>
-              <option value="invoice_sent">Invoice Sent</option>
-              <option value="payment_received">Payment Received</option>
-              <option value="payment_reminder">Payment Reminder</option>
+              {(BILLING_ENABLED || formData.type === 'quote_sent') && <option value="quote_sent">Quote Sent</option>}
+              {(BILLING_ENABLED || formData.type === 'invoice_sent') && <option value="invoice_sent">Invoice Sent</option>}
+              {(BILLING_ENABLED || formData.type === 'payment_received') && <option value="payment_received">Payment Received</option>}
+              {(BILLING_ENABLED || formData.type === 'payment_reminder') && <option value="payment_reminder">Payment Reminder</option>}
               <option value="welcome">Welcome</option>
               <option value="project_update">Project Update</option>
             </select>
@@ -690,6 +691,7 @@ const SystemSettingsPanel = () => {
                 <option value="INR">INR (â‚¹)</option>
               </select>
             </div>
+            {BILLING_ENABLED && (<>
             <div>
               <label className="block text-sm font-medium mb-1">Default Tax Rate (%)</label>
               <input
@@ -710,10 +712,12 @@ const SystemSettingsPanel = () => {
                 className="input"
               />
             </div>
+            </>)}
           </div>
         </CardBody>
       </Card>
 
+      {BILLING_ENABLED && (
       <Card>
         <CardHeader>
           <h3 className="text-lg font-semibold">Document Settings</h3>
@@ -741,6 +745,7 @@ const SystemSettingsPanel = () => {
           </div>
         </CardBody>
       </Card>
+      )}
 
       <div className="flex justify-end">
         <button onClick={handleSave} className="btn btn-primary">Save Settings</button>

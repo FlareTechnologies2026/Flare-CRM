@@ -16,6 +16,7 @@ import { Doughnut, Bar, Line } from 'react-chartjs-2';
 import { formatDate } from '../utils/dateUtils';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
+import { BILLING_ENABLED } from '../config/features';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
 
@@ -129,7 +130,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
     { title: 'Total Leads', value: data?.leads?.total || 0, sub: `+${data?.leads?.newThisMonth||0} this month`, icon: UserGroupIcon, link: '/leads' },
     { title: 'Active Clients', value: data?.clients?.active || 0, sub: `${data?.clients?.total||0} total`, icon: BuildingOfficeIcon, link: '/clients' },
     { title: 'Active Projects', value: data?.projects?.active || 0, sub: `${data?.projects?.completedThisMonth||0} completed`, icon: FolderIcon, link: '/projects' },
-    { title: 'Revenue', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' },
+    ...(BILLING_ENABLED ? [{ title: 'Revenue', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' }] : []),
   ];
   const tickOpts = { color: theme.chartTick, font: { size: 10, family: 'Inter' } };
   const gridOpts = { color: theme.chartGrid };
@@ -144,7 +145,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${BILLING_ENABLED ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
         {stats.map((s, i) => (
           <Link key={i} to={s.link}
             className="rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1 group"
@@ -173,6 +174,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
           </div>
           <div className="h-48"><Doughnut data={pipelineChartData} options={{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'right', labels:{ color: theme.textSecondary, padding:10, usePointStyle:true, font:{size:10} } } } }} /></div>
         </Card>
+        {BILLING_ENABLED ? (
         <Card theme={theme}>
           <div className="flex justify-between mb-4">
             <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Revenue Trend</p>
@@ -182,18 +184,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
           </div>
           <div className="h-48"><Line key={`trend-${currency}`} data={trendData} options={{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}, ticks:tickOpts}, y:{beginAtZero:true, grid:gridOpts, ticks:{...tickOpts, callback:(v)=>{ const c=convertValue(v); return currency==='INR'?'₹'+Math.round(c).toLocaleString('en-IN'):'$'+Math.round(c).toLocaleString('en-US'); } } } } }} /></div>
         </Card>
-      </div>
-
-      {/* Charts row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card theme={theme}>
-          <div className="flex justify-between mb-4">
-            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Revenue by Service</p>
-              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Performance breakdown</p></div>
-            <ChartBarIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
-          </div>
-          <div className="h-48"><Bar key={`rev-${currency}`} data={revenueChartData} options={{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}, ticks:tickOpts}, y:{beginAtZero:true, grid:gridOpts, ticks:{...tickOpts, callback:(v)=>{ const c=convertValue(v); return currency==='INR'?'₹'+Math.round(c).toLocaleString('en-IN'):'$'+Math.round(c).toLocaleString('en-US'); } } } } }} /></div>
-        </Card>
+        ) : (
         <Card theme={theme}>
           <div className="flex justify-between mb-4">
             <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Project Health</p>
@@ -214,7 +205,44 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
             View all projects <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </Card>
+        )}
       </div>
+
+      {BILLING_ENABLED && (
+      <>
+      {/* Charts row 2 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card theme={theme}>
+          <div className="flex justify-between mb-4">
+            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Revenue by Service</p>
+              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Performance breakdown</p></div>
+            <ChartBarIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
+            <Card theme={theme}>
+          <div className="flex justify-between mb-4">
+            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Project Health</p>
+              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Current status</p></div>
+            <FolderIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[{ label:'On Track', val:data?.projects?.healthy||0, color:'#00C851' },
+              { label:'At Risk', val:data?.projects?.atRisk||0, color:'#FF8C00' },
+              { label:'Critical', val:data?.projects?.critical||0, color:'#FF4500' }].map(h => (
+              <div key={h.label} className="text-center p-3 rounded-xl" style={{ background:`${h.color}10`, border:`1px solid ${h.color}20` }}>
+                <p className="text-2xl font-bold" style={{ color: h.color }}>{h.val}</p>
+                <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>{h.label}</p>
+              </div>
+            ))}
+          </div>
+          <Link to="/projects" className="mt-4 flex items-center justify-center text-xs font-medium gap-1" style={{ color: theme.accent }}>
+            View all projects <ArrowRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        </Card>
+      </div>
+          <div className="h-48"><Bar key={`rev-${currency}`} data={revenueChartData} options={{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}, ticks:tickOpts}, y:{beginAtZero:true, grid:gridOpts, ticks:{...tickOpts, callback:(v)=>{ const c=convertValue(v); return currency==='INR'?'₹'+Math.round(c).toLocaleString('en-IN'):'$'+Math.round(c).toLocaleString('en-US'); } } } } }} /></div>
+        </Card>
+      </div>
+      </>
+      )}
 
       {/* Recent Activities */}
       <Card theme={theme}>
@@ -241,7 +269,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
       </Card>
 
       {/* Overdue alert */}
-      {data?.invoices?.overdue?.count > 0 && (
+      {BILLING_ENABLED && data?.invoices?.overdue?.count > 0 && (
         <div className="rounded-2xl p-5" style={{ background:'linear-gradient(135deg,#FF4500,#FF6B35)', boxShadow:'0 8px 24px rgba(255,69,0,0.3)' }}>
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -273,8 +301,10 @@ const SalesDashboard = ({ data, pipeline, theme, user }) => {
   const stats = [
     { title: 'My Leads', value: data?.leads?.total||0, sub: `+${data?.leads?.newThisMonth||0} this month`, icon: UserGroupIcon, link: '/leads' },
     { title: 'My Clients', value: data?.clients?.active||0, sub: `${data?.clients?.total||0} total`, icon: BuildingOfficeIcon, link: '/clients' },
-    { title: 'Open Quotes', value: data?.quotes?.pending||0, sub: 'awaiting response', icon: FolderIcon, link: '/quotes' },
-    { title: 'Invoiced', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' },
+    ...(BILLING_ENABLED ? [
+      { title: 'Open Quotes', value: data?.quotes?.pending||0, sub: 'awaiting response', icon: FolderIcon, link: '/quotes' },
+      { title: 'Invoiced', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' },
+    ] : []),
   ];
   return (
     <div className="space-y-6 pb-8 animate-fade-in">
@@ -448,7 +478,7 @@ const Dashboard = () => {
     try {
       const [dashRes, revRes, pipRes] = await Promise.all([
         dashboardAPI.getOverview(),
-        user?.role === 'superadmin' ? dashboardAPI.getRevenue() : Promise.resolve({ data: { data: null } }),
+        user?.role === 'superadmin' && BILLING_ENABLED ? dashboardAPI.getRevenue() : Promise.resolve({ data: { data: null } }),
         user?.role === 'superadmin' ? dashboardAPI.getPipeline() : Promise.resolve({ data: { data: null } }),
       ]);
       setData(dashRes.data.data);

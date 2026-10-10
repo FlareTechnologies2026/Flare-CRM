@@ -9,6 +9,8 @@ const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { buildScopeFilter, isAdmin } = require('../utils/scope');
+const { BILLING_ENABLED } = require('../utils/featureFlags');
+
 
 const LEAD_FIELDS = ['assignedTo'];
 const CLIENT_FIELDS = ['accountManager'];
@@ -101,6 +103,10 @@ exports.getMyWork = asyncHandler(async (req, res, next) => {
 // @route   GET /api/dashboard/revenue
 // @access  Private
 exports.getRevenueAnalytics = asyncHandler(async (req, res, next) => {
+  // Revenue comes only from paid invoices; with billing disconnected there is nothing to report.
+  if (!BILLING_ENABLED) {
+    return res.status(200).json({ success: true, data: { totalRevenue: 0, outstanding: { total: 0, count: 0 }, byService: [], monthlyTrend: [] } });
+  }
   const period = req.query.period || '12months';
 
   let dateFilter = {};
@@ -470,6 +476,9 @@ async function getProjectStats(user) {
 }
 
 async function getInvoiceStats(user) {
+  if (!BILLING_ENABLED) {
+    return { paidThisMonth: { total: 0, count: 0 }, outstanding: { total: 0, count: 0 }, overdue: { total: 0, count: 0 } };
+  }
   const scope = buildScopeFilter(user, INVOICE_FIELDS);
   const [paid, outstanding, overdue] = await Promise.all([
     Invoice.aggregate([

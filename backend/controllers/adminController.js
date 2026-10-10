@@ -413,6 +413,7 @@ exports.getAuditLogDetails = asyncHandler(async (req, res, next) => {
 // @route   GET /api/admin/stats
 // @access  Private/Admin
 exports.getSystemStats = asyncHandler(async (req, res, next) => {
+  const { BILLING_ENABLED } = require('../utils/featureFlags');
   const [
     userStats,
     leadStats,
@@ -461,16 +462,18 @@ exports.getSystemStats = asyncHandler(async (req, res, next) => {
         }
       }
     ]),
-    require('../models/Invoice').aggregate([
-      {
-        $group: {
-          _id: null,
-          total: { $sum: 1 },
-          totalAmount: { $sum: '$totalAmount' },
-          paidAmount: { $sum: '$paidAmount' }
-        }
-      }
-    ])
+    BILLING_ENABLED
+      ? require('../models/Invoice').aggregate([
+          {
+            $group: {
+              _id: null,
+              total: { $sum: 1 },
+              totalAmount: { $sum: '$totalAmount' },
+              paidAmount: { $sum: '$paidAmount' }
+            }
+          }
+        ])
+      : Promise.resolve([])
   ]);
 
   res.status(200).json({
@@ -497,9 +500,12 @@ exports.initializeSettings = asyncHandler(async (req, res, next) => {
     { key: 'default_currency', value: 'USD', category: 'general', isPublic: true },
     { key: 'exchange_rate', value: 89.62, category: 'general', isPublic: true, description: 'USD to INR exchange rate' },
     { key: 'date_format', value: 'MM/DD/YYYY', category: 'general', isPublic: true },
-    { key: 'quote_validity_days', value: 30, category: 'quote' },
-    { key: 'invoice_payment_terms', value: 30, category: 'invoice' },
-    { key: 'tax_rate', value: 0, category: 'invoice', isPublic: true },
+    // quote / invoice settings are only created when billing is enabled
+    ...(require('../utils/featureFlags').BILLING_ENABLED ? [
+      { key: 'quote_validity_days', value: 30, category: 'quote' },
+      { key: 'invoice_payment_terms', value: 30, category: 'invoice' },
+      { key: 'tax_rate', value: 0, category: 'invoice', isPublic: true },
+    ] : []),
     { key: 'enable_notifications', value: true, category: 'notifications' },
     { key: 'expense_notification_recipient', value: 'ceo@flaretechnologies.in', category: 'notifications', description: 'Email address that receives new-expense notifications' }
   ];

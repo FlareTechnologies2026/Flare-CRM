@@ -19,7 +19,11 @@ import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
 
-const AVAILABLE_PERMISSIONS = [
+import { BILLING_ENABLED } from '../config/features';
+
+const BILLING_GROUPS = new Set(['Quotes', 'Invoices']);
+
+const ALL_PERMISSION_GROUPS = [
   { group: 'Leads and Investors',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
   { group: 'Clients', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
   { group: 'Credentials', icon: '🔑', perms: ['credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete'] },
@@ -35,6 +39,8 @@ const AVAILABLE_PERMISSIONS = [
   { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },
   { group: 'Users', icon: '🔐', perms: ['users.view', 'users.create', 'users.edit', 'users.delete'] }
 ];
+// Quote/invoice permissions are hidden while billing is disconnected (an existing grant is left untouched).
+const AVAILABLE_PERMISSIONS = ALL_PERMISSION_GROUPS.filter((g) => BILLING_ENABLED || !BILLING_GROUPS.has(g.group));
 
 const ROLES = [
   { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', selected: 'border-red-500 bg-red-50/50 dark:bg-red-900/10', description: 'Full system access with delete privileges and user management' },
@@ -114,7 +120,7 @@ const UserManagement = () => {
   const handleCreateRoleChange = (newRole) => {
     if (newRole === formData.role) return;
     if (permsDirty && !window.confirm('Changing the role will replace your permission edits with the defaults for the new role. Continue?')) return;
-    setFormData(p => ({ ...p, role: newRole, permissions: [...(ROLE_DEFAULT_PERMISSIONS[newRole] || [])] }));
+    setFormData(p => ({ ...p, role: newRole, permissions: (ROLE_DEFAULT_PERMISSIONS[newRole] || []).filter(perm => BILLING_ENABLED || !/^(quotes|invoices)\./.test(perm)) }));
     setPermsDirty(false);
   };
 
