@@ -1,0 +1,45 @@
+const mongoose = require('mongoose');
+const { asyncHandler, AppError } = require('../middleware/errorHandler');
+const meetings = require('../services/meetings');
+const dailyRoom = require('../services/dailyRoom');
+
+// @route   GET /api/calendar/month?year=&month=&tz=
+exports.getMonth = asyncHandler(async (req, res) => {
+  const { year, month, tz } = req.query;
+  res.json({ success: true, data: { ...(await meetings.month({ year, month, tz })), videoConfigured: dailyRoom.isConfigured() } });
+});
+
+// @route   GET /api/calendar/day?date=YYYY-MM-DD&tz=
+exports.getDay = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await meetings.day({ date: req.query.date, tz: req.query.tz }) });
+});
+
+// @desc    Search Leads, Investors and Client contacts for the participant picker (archived records excluded)
+// @route   GET /api/calendar/contacts/search?q=
+exports.searchContacts = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await meetings.searchContacts({ q: req.query.q }) });
+});
+
+// @desc    Generate a Daily.co link before the meeting is saved
+// @route   POST /api/calendar/room
+exports.generateRoom = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await meetings.generateRoom(req.body) });
+});
+
+// @route   POST /api/calendar/events
+exports.createEvent = asyncHandler(async (req, res) => {
+  res.status(201).json({ success: true, data: await meetings.create(req.user, req.body) });
+});
+
+// @desc    Edit / reschedule a meeting (re-sends an updated invite for the same calendar event)
+// @route   PATCH /api/calendar/events/:id
+exports.updateEvent = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Meeting not found', 404);
+  res.json({ success: true, data: await meetings.update(req.user, req.params.id, req.body) });
+});
+
+// @route   PATCH /api/calendar/events/:id/cancel
+exports.cancelEvent = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Meeting not found', 404);
+  res.json({ success: true, data: await meetings.cancel(req.user, req.params.id) });
+});

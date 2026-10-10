@@ -1,0 +1,51 @@
+const Joi = require('joi');
+
+const objectId = Joi.string().hex().length(24);
+
+// Shape only. The service re-reads every Lead / Investor / Client contact / User from the database, so a client
+// can't make up emails for people in the CRM; only manual participants use the text supplied here.
+const externalParticipant = Joi.object({
+  sourceType: Joi.string().valid('lead', 'investor', 'client_contact', 'manual').required(),
+  id: objectId.when('sourceType', { is: Joi.valid('lead', 'investor'), then: Joi.required(), otherwise: Joi.optional() }),
+  client: objectId.when('sourceType', { is: 'client_contact', then: Joi.required(), otherwise: Joi.optional() }),
+  contact: objectId.when('sourceType', { is: 'client_contact', then: Joi.required(), otherwise: Joi.optional() }),
+  name: Joi.string().trim().max(120).allow(''),
+  email: Joi.string().trim().max(254).when('sourceType', { is: 'manual', then: Joi.required(), otherwise: Joi.optional() })
+});
+
+const createMeeting = Joi.object({
+  title: Joi.string().trim().min(1).max(200).required().messages({ 'any.required': 'Event title is required', 'string.empty': 'Event title is required' }),
+  startTime: Joi.date().iso().required().messages({ 'any.required': 'Start time is required', 'date.base': 'Enter a valid start time', 'date.format': 'Enter a valid start time' }),
+  endTime: Joi.date().iso().required().messages({ 'any.required': 'End time is required', 'date.base': 'Enter a valid end time', 'date.format': 'Enter a valid end time' }),
+  timezone: Joi.string().max(64).required(),
+  dailyRoomUrl: Joi.string().max(300).allow('', null),
+  dailyRoomName: Joi.string().max(100).allow('', null),
+  internalParticipants: Joi.array().items(Joi.object({ user: objectId.required() })).max(50),
+  externalParticipants: Joi.array().items(externalParticipant).max(50),
+  lead: objectId.allow(null, ''),
+  investor: objectId.allow(null, ''),
+  client: objectId.allow(null, ''),
+  project: objectId.allow(null, '')
+});
+
+// Every field optional; only what is sent changes. Participant lists REPLACE the stored list for that group.
+const updateMeeting = Joi.object({
+  title: Joi.string().trim().min(1).max(200).messages({ 'string.empty': 'Event title is required' }),
+  startTime: Joi.date().iso().messages({ 'date.base': 'Enter a valid start time', 'date.format': 'Enter a valid start time' }),
+  endTime: Joi.date().iso().messages({ 'date.base': 'Enter a valid end time', 'date.format': 'Enter a valid end time' }),
+  timezone: Joi.string().max(64),
+  dailyRoomUrl: Joi.string().max(300).allow('', null),
+  dailyRoomName: Joi.string().max(100).allow('', null),
+  internalParticipants: Joi.array().items(Joi.object({ user: objectId.required() })).max(50),
+  externalParticipants: Joi.array().items(externalParticipant).max(50),
+  lead: objectId.allow(null, ''),
+  investor: objectId.allow(null, ''),
+  client: objectId.allow(null, ''),
+  project: objectId.allow(null, '')
+}).min(1);
+
+const generateRoom = Joi.object({
+  endTime: Joi.date().iso().required().messages({ 'any.required': 'Choose the meeting time first', 'date.base': 'Choose the meeting time first' })
+});
+
+module.exports = { createMeeting, updateMeeting, generateRoom };

@@ -26,6 +26,7 @@ const contactRoutes = require('./routes/contact');
 const broadcastRoutes = require('./routes/broadcasts');
 const cronRoutes = require('./routes/cron');
 const webhookRoutes = require('./routes/webhooks');
+const calendarRoutes = require('./routes/calendar');
 
 // Connect to database
 connectDB();
@@ -93,6 +94,7 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/leaves', leaveRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/broadcasts', broadcastRoutes);
+app.use('/api/calendar', calendarRoutes);
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
 app.use('/api/cron', cronRoutes);
 

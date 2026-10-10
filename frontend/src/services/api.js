@@ -204,6 +204,16 @@ export const broadcastAPI = {
   downloadAttachment: (id, attId) => api.get(`/broadcasts/${id}/attachments/${attId}`, { responseType: 'blob' })
 };
 
+export const calendarAPI = {
+  month: (params) => api.get('/calendar/month', { params }),
+  day: (params) => api.get('/calendar/day', { params }),
+  searchContacts: (params) => api.get('/calendar/contacts/search', { params }),
+  createRoom: (data) => api.post('/calendar/room', data),
+  createEvent: (data) => api.post('/calendar/events', data, { timeout: 60000 }),
+  updateEvent: (id, data) => api.patch(`/calendar/events/${id}`, data, { timeout: 60000 }),
+  cancel: (id) => api.patch(`/calendar/events/${id}/cancel`, {}, { timeout: 60000 })
+};
+
 export const serviceAPI = {
   getAll: (params) => api.get('/services', { params }),
   getActive: () => api.get('/services/active'),

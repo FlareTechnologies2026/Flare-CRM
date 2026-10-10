@@ -13,7 +13,7 @@
     "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
     "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
     "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js",
-    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js"
+    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js tests/calendar.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -22,6 +22,7 @@
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
     "helmet": "^7.1.0",
+    "ical-generator": "^11.1.2",
     "joi": "^17.11.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.3",
