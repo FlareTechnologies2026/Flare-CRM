@@ -81,7 +81,7 @@ const SearchPicker = ({ id, label, placeholder, search, onPick, minChars = 1 }) 
 
 // Create a meeting on `date` (a Date). Participants: team members, CRM contacts (Leads / Investors / Client contacts)
 // and manual guests. The video link can be generated here before saving.
-const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeting }) => {
+const MeetingModal = ({ isOpen, onClose, date, onCreated, meeting }) => {
   // `meeting` present = editing it (the same form, pre-filled). Saving re-sends an updated invite for the same event.
   const editing = !!meeting;
   const [title, setTitle] = useState(meeting ? meeting.title : '');
@@ -92,7 +92,7 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
   const [external, setExternal] = useState(() => (meeting ? meeting.externalParticipants.map((p) => ({ key: `${p.sourceType}-${p.id || p.contact || p.email}`, ...p })) : []));   // [{ key, sourceType, id?, client?, contact?, name, email }]
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
-  const [room, setRoom] = useState(meeting && meeting.dailyRoomUrl ? { url: meeting.dailyRoomUrl } : null); // { url, name? }
+  const [room, setRoom] = useState(meeting && meeting.meetingLink ? { url: meeting.meetingLink } : null); // { url, name? }
   const [roomIsNew, setRoomIsNew] = useState(false); // true once a link was generated in this form (an existing link is kept as is)
   const [roomBusy, setRoomBusy] = useState(false);
   const [errors, setErrors] = useState({});
@@ -102,12 +102,6 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
     if (!dateStr || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return null;
     return { startIso: toIso(dateStr, start), endIso: toIso(dateStr, end) };
   }, [dateStr, start, end]);
-
-  // A generated room expires based on the end time, so changing the time invalidates it
-  const timeKey = `${dateStr} ${start} ${end}`;
-  const roomForKey = useRef(timeKey);
-  // (An existing link needs no regenerating when the time moves: the server extends its expiry.)
-  useEffect(() => { if (room && roomIsNew && roomForKey.current !== timeKey) { setRoom(null); setRoomIsNew(false); } }, [timeKey, room, roomIsNew]);
 
   const searchUsers = useMemo(() => async (q) => {
     const res = await userAPI.getAssignable({ search: q });
@@ -127,18 +121,14 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
     setGuestName(''); setGuestEmail(''); setErrors((e) => ({ ...e, guest: undefined }));
   };
 
+  // Jitsi links don't depend on the meeting time, so a generated link stays valid when the time changes
   const generate = async () => {
-    const e = {};
-    if (!times) e.time = 'Choose the date and times first';
-    else if (new Date(times.endIso) <= new Date(times.startIso)) e.time = 'The end time must be after the start time';
-    if (e.time) { setErrors((p) => ({ ...p, ...e })); return; }
     setRoomBusy(true);
     try {
-      const res = await calendarAPI.createRoom({ endTime: times.endIso });
-      roomForKey.current = timeKey;
+      const res = await calendarAPI.createRoom();
       setRoom(res.data.data);
       setRoomIsNew(true);
-      setErrors((p) => ({ ...p, time: undefined, room: undefined }));
+      setErrors((p) => ({ ...p, room: undefined }));
     } catch (err) {
       setErrors((p) => ({ ...p, room: err.response?.data?.message || 'Could not generate a link' }));
     } finally { setRoomBusy(false); }
@@ -160,7 +150,7 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
     try {
       const body = {
         title: title.trim(), startTime: times.startIso, endTime: times.endIso, timezone: TZ,
-        ...(room && (roomIsNew || !editing) ? { dailyRoomUrl: room.url, dailyRoomName: room.name } : {}),
+        ...(room && (roomIsNew || !editing) ? { meetingLink: room.url, meetingRoomName: room.name } : {}),
         internalParticipants: internal.map((u) => ({ user: u.id })),
         externalParticipants: external.map((x) => (x.sourceType === 'manual'
           ? { sourceType: 'manual', name: x.name, email: x.email }
@@ -175,7 +165,7 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
       const fe = {};
       (err.response?.data?.errors || []).forEach((x) => { fe[x.field.split('.')[0]] = x.message; });
       if (fe.startTime || fe.endTime) fe.time = fe.startTime || fe.endTime;
-      if (fe.dailyRoomUrl) { setRoom(null); setRoomIsNew(false); fe.room = fe.dailyRoomUrl; }
+      if (fe.meetingLink) { setRoom(null); setRoomIsNew(false); fe.room = fe.meetingLink; }
       if (err.response?.status === 409) toast.error(err.response?.data?.message || 'This meeting can no longer be edited');
       if (Object.keys(fe).length) setErrors(fe);
       else if (err.response?.status !== 403 && (err.response?.status || 500) < 500) toast.error(err.response?.data?.message || 'Could not create the meeting');
@@ -238,19 +228,18 @@ const MeetingModal = ({ isOpen, onClose, date, videoConfigured, onCreated, meeti
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white"><VideoCameraIcon className="h-5 w-5" aria-hidden="true" />Video meeting link</div>
             {(!room || (editing && !roomIsNew)) && (
-              <button type="button" onClick={generate} disabled={roomBusy || !videoConfigured} className="btn btn-secondary !py-1.5 inline-flex items-center gap-1.5">
+              <button type="button" onClick={generate} disabled={roomBusy} className="btn btn-secondary !py-1.5 inline-flex items-center gap-1.5">
                 <LinkIcon className="h-4 w-4" />{roomBusy ? 'Generating…' : room ? 'Replace link' : 'Generate meeting link'}
               </button>
             )}
           </div>
-          {!videoConfigured && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Video links aren't set up yet (an administrator needs to add the Daily.co key). You can still create the meeting.</p>}
           {room ? (
             <div className="mt-2 flex items-center gap-2 rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-sm">
               <a href={room.url} target="_blank" rel="noreferrer" className="truncate text-blue-600 hover:underline">{room.url}</a>
               <button type="button" onClick={copy} aria-label="Copy link" className="ml-auto p-1 rounded hover:bg-black/10"><ClipboardIcon className="h-4 w-4" /></button>
-              {(!editing || roomIsNew) && <button type="button" onClick={() => { setRoom(editing && meeting.dailyRoomUrl ? { url: meeting.dailyRoomUrl } : null); setRoomIsNew(false); }} aria-label={editing ? 'Keep the original link' : 'Remove link'} className="p-1 rounded hover:bg-black/10"><XMarkIcon className="h-4 w-4" /></button>}
+              {(!editing || roomIsNew) && <button type="button" onClick={() => { setRoom(editing && meeting.meetingLink ? { url: meeting.meetingLink } : null); setRoomIsNew(false); }} aria-label={editing ? 'Keep the original link' : 'Remove link'} className="p-1 rounded hover:bg-black/10"><XMarkIcon className="h-4 w-4" /></button>}
             </div>
-          ) : videoConfigured && <p className="mt-2 text-xs text-slate-500">Optional here: if you skip this, a link is created automatically when you save.</p>}
+          ) : <p className="mt-2 text-xs text-slate-500">Optional here: if you skip this, a link is created automatically when you save.</p>}
           <FieldError>{errors.room}</FieldError>
         </div>
 

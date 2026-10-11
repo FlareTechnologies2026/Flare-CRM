@@ -1,12 +1,11 @@
 const mongoose = require('mongoose');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const meetings = require('../services/meetings');
-const dailyRoom = require('../services/dailyRoom');
 
 // @route   GET /api/calendar/month?year=&month=&tz=
 exports.getMonth = asyncHandler(async (req, res) => {
   const { year, month, tz } = req.query;
-  res.json({ success: true, data: { ...(await meetings.month({ year, month, tz })), videoConfigured: dailyRoom.isConfigured() } });
+  res.json({ success: true, data: await meetings.month({ year, month, tz }) });
 });
 
 // @route   GET /api/calendar/day?date=YYYY-MM-DD&tz=
@@ -20,10 +19,10 @@ exports.searchContacts = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await meetings.searchContacts({ q: req.query.q }) });
 });
 
-// @desc    Generate a Daily.co link before the meeting is saved
+// @desc    Generate a Jitsi meeting link before the meeting is saved (instant, no external call)
 // @route   POST /api/calendar/room
 exports.generateRoom = asyncHandler(async (req, res) => {
-  res.json({ success: true, data: await meetings.generateRoom(req.body) });
+  res.json({ success: true, data: meetings.generateRoom() });
 });
 
 // @route   POST /api/calendar/events

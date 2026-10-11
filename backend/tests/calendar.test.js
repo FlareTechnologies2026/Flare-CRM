@@ -1,5 +1,5 @@
 // Calendar meetings: participants, invites (.ics), timezone grouping, cancellation, cross-linking, permissions,
-// and the Daily.co client (against a local fake server). Run with: npm test
+// and the Jitsi meeting-link helper. Run with: npm test
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
@@ -17,7 +17,7 @@ const Investor = require('../models/Investor');
 const Client = require('../models/Client');
 const User = require('../models/User');
 const meetings = require('../services/meetings');
-const dailyRoom = require('../services/dailyRoom');
+const { generateMeetingRoom, isValidMeetingRoom } = require('../utils/meetingLink');
 
 let mongod;
 before(async () => {
@@ -30,22 +30,9 @@ after(async () => {
 });
 beforeEach(async () => {
   await Promise.all([Meeting.deleteMany({}), Lead.deleteMany({}), Investor.deleteMany({}), Client.deleteMany({}), User.deleteMany({})]);
-  delete process.env.DAILY_API_KEY;
-  delete process.env.DAILY_API_URL;
 });
 
 // ---- fakes ---------------------------------------------------------------------------------------
-function fakeDaily() {
-  const rooms = []; const deleted = []; const expiries = [];
-  return {
-    rooms, deleted,
-    isConfigured: () => true,
-    createRoom: async ({ endTime }) => { const name = `flare-test${rooms.length}`; rooms.push({ name, endTime }); return { url: `https://flare.daily.co/${name}`, name }; },
-    deleteRoom: async (name) => { deleted.push(name); },
-    updateRoomExpiry: async (name, endTime) => { expiries.push({ name, endTime }); },
-    expiries,
-  };
-}
 function fakeMailer(failFor = []) {
   const sent = [];
   const fn = async (o) => {
@@ -72,7 +59,7 @@ async function mkClient() {
 
 const inHours = (h) => new Date(Date.now() + h * 3_600_000);
 const base = () => ({ title: 'Quarterly sync', startTime: inHours(24).toISOString(), endTime: inHours(25).toISOString(), timezone: 'Asia/Kolkata' });
-const make = (actor, over, opts) => meetings.create(actor, { ...base(), ...over }, { daily: fakeDaily(), mailer: fakeMailer(), ...opts });
+const make = (actor, over, opts) => meetings.create(actor, { ...base(), ...over }, { mailer: fakeMailer(), ...opts });
 
 // ---- creating ----------------------------------------------------------------------------------------
 test('creates a meeting with a link, emails every participant a calendar invite, and logs it on their records', async () => {
@@ -81,7 +68,6 @@ test('creates a meeting with a link, emails every participant a calendar invite,
   const l = await lead('lead@x.com');
   const i = await inv('inv@x.com');
   const { clientId, contactId } = await mkClient();
-  const daily = fakeDaily();
   const mailer = fakeMailer();
 
   const { meeting, inviteFailures } = await meetings.create(creator, {
@@ -93,18 +79,18 @@ test('creates a meeting with a link, emails every participant a calendar invite,
       { sourceType: 'client_contact', client: String(clientId), contact: String(contactId) },
       { sourceType: 'manual', name: 'Guest', email: 'Guest@Outside.com' },
     ],
-  }, { daily, mailer });
+  }, { mailer });
 
   assert.equal(inviteFailures, 0);
-  assert.equal(daily.rooms.length, 1);
-  assert.equal(meeting.dailyRoomUrl, 'https://flare.daily.co/flare-test0');
+  assert.match(meeting.meetingLink, new RegExp('^https://meet\\.jit\\.si/flarecrm-' + meeting.id + '-[0-9a-f]{8}$')); // built from the meeting's own id, no external call
   assert.deepEqual(mailer.sent.map((m) => m.to).sort(), ['carla@globex.com', 'col@flare.com', 'guest@outside.com', 'inv@x.com', 'lead@x.com']);
 
   const ics = icsOf(mailer.sent[0]);
   assert.match(ics, /METHOD:REQUEST/);
   assert.match(ics, new RegExp(`UID:${meeting.id}@flare-crm`));
   assert.match(ics, /SUMMARY:Quarterly sync/);
-  assert.match(ics, /flare\.daily\.co\/flare-test0/);
+  assert.ok(ics.includes(meeting.meetingLink)); // the link is in the .ics (LOCATION/DESCRIPTION)
+  assert.ok(mailer.sent[0].html.includes(meeting.meetingLink) && mailer.sent[0].text.includes(meeting.meetingLink)); // and in the email body
   assert.equal((ics.match(/ATTENDEE/g) || []).length, 5);
   assert.match(mailer.sent[0].attachments[0].contentType, /method=REQUEST/);
 
@@ -158,15 +144,20 @@ test('time rules: end after start, not already over, max 24h, valid timezone', a
   await assert.rejects(bad({ timezone: 'Mars/Olympus' }), /time zone/i);
 });
 
-test('the link generated in the form is reused; a made-up link is refused; without one a room is created', async () => {
+test('the link generated in the form is reused; a made-up link is refused; without one a Jitsi link is built', async () => {
   const creator = await mkUser('boss@flare.com');
-  const daily = fakeDaily();
-  const g = await meetings.generateRoom({ endTime: base().endTime }, { daily });
-  const { meeting } = await make(creator, { dailyRoomUrl: g.url, dailyRoomName: g.name }, { daily });
-  assert.equal(meeting.dailyRoomUrl, g.url);
-  assert.equal(daily.rooms.length, 1); // not generated a second time
-  await assert.rejects(make(creator, { dailyRoomUrl: 'https://evil.com/room', dailyRoomName: 'room' }), /link is not valid/);
-  await assert.rejects(make(creator, { dailyRoomUrl: 'https://flare.daily.co/a', dailyRoomName: 'b' }), /link is not valid/);
+  const g = meetings.generateRoom();
+  assert.ok(isValidMeetingRoom(g.url, g.name));
+  assert.notEqual(g.url, meetings.generateRoom().url); // unguessable: every link is different
+  const { meeting } = await make(creator, { meetingLink: g.url, meetingRoomName: g.name });
+  assert.equal(meeting.meetingLink, g.url);
+  assert.equal((await Meeting.findById(meeting.id)).meetingRoomName, g.name);
+  const { meeting: auto } = await make(creator, {});
+  assert.match(auto.meetingLink, /^https:\/\/meet\.jit\.si\/flarecrm-/);
+  await assert.rejects(make(creator, { meetingLink: 'https://evil.com/room', meetingRoomName: 'room' }), /link is not valid/);
+  await assert.rejects(make(creator, { meetingLink: 'https://meet.jit.si.evil.com/' + g.name, meetingRoomName: g.name }), /link is not valid/);
+  await assert.rejects(make(creator, { meetingLink: g.url, meetingRoomName: generateMeetingRoom().name }), /link is not valid/);
+  await assert.rejects(make(creator, { meetingLink: 'https://meet.jit.si/guessable-title', meetingRoomName: 'guessable-title' }), /link is not valid/);
 });
 
 test('a failed invite email is recorded but does not fail the meeting', async () => {
@@ -181,7 +172,7 @@ test('a failed invite email is recorded but does not fail the meeting', async ()
 // ---- calendar views ----------------------------------------------------------------------------------------
 test('month/day group meetings by the viewer\'s local day and hide cancelled ones', async () => {
   const creator = await mkUser('boss@flare.com');
-  const opts = { daily: fakeDaily(), mailer: fakeMailer() };
+  const opts = { mailer: fakeMailer() };
   // 2099-03-30 23:30 UTC = 2099-03-31 05:00 in Kolkata, still the 30th in UTC
   const late = await meetings.create(creator, { title: 'Late UTC', startTime: '2099-03-30T23:30:00Z', endTime: '2099-03-31T00:30:00Z', timezone: 'UTC' }, { ...opts, now: () => new Date('2099-01-01') });
   const early = await meetings.create(creator, { title: 'Early', startTime: '2099-03-05T05:00:00Z', endTime: '2099-03-05T06:00:00Z', timezone: 'UTC' }, { ...opts, now: () => new Date('2099-01-01') });
@@ -194,7 +185,7 @@ test('month/day group meetings by the viewer\'s local day and hide cancelled one
 
   const d = await meetings.day({ date: '2099-03-31', tz: 'Asia/Kolkata' });
   assert.deepEqual(d.items.map((m) => m.title), ['Late UTC']);
-  assert.ok(d.items[0].dailyRoomUrl && d.items[0].internalParticipants.length === 1);
+  assert.ok(d.items[0].meetingLink && d.items[0].internalParticipants.length === 1);
   assert.equal((await meetings.day({ date: '2099-03-31', tz: 'UTC' })).items.length, 0);
 
   await meetings.cancel(creator, late.meeting.id, opts);
@@ -206,18 +197,16 @@ test('month/day group meetings by the viewer\'s local day and hide cancelled one
 });
 
 // ---- cancelling -----------------------------------------------------------------------------------------
-test('cancel: deletes the room, sends a CANCEL for the same UID with a higher sequence, logs it, and only works once', async () => {
+test('cancel: sends a CANCEL for the same UID with a higher sequence, logs it, and only works once', async () => {
   const creator = await mkUser('boss@flare.com');
   const l = await lead('lead@x.com');
-  const daily = fakeDaily();
   const mailer = fakeMailer();
-  const { meeting } = await meetings.create(creator, { ...base(), externalParticipants: [{ sourceType: 'lead', id: String(l._id) }] }, { daily, mailer });
+  const { meeting } = await meetings.create(creator, { ...base(), externalParticipants: [{ sourceType: 'lead', id: String(l._id) }] }, { mailer });
   mailer.sent.length = 0;
 
-  const res = await meetings.cancel(creator, meeting.id, { daily, mailer });
+  const res = await meetings.cancel(creator, meeting.id, { mailer });
   assert.equal(res.status, 'cancelled');
   assert.equal(res.notified, 1); // the lead (no internal participant was added, so the creator isn't invited)
-  assert.deepEqual(daily.deleted, ['flare-test0']);
   const ics = icsOf(mailer.sent[0]);
   assert.match(ics, /METHOD:CANCEL/);
   assert.match(ics, /STATUS:CANCELLED/);
@@ -228,8 +217,8 @@ test('cancel: deletes the room, sends a CANCEL for the same UID with a higher se
   assert.match(acts.at(-1).description, /Meeting cancelled/);
   assert.equal(acts.length, 2); // the original entry is kept, a new one is added
 
-  await assert.rejects(meetings.cancel(creator, meeting.id, { daily, mailer }), (e) => e.statusCode === 409);
-  await assert.rejects(meetings.cancel(creator, new mongoose.Types.ObjectId(), { daily, mailer }), (e) => e.statusCode === 404);
+  await assert.rejects(meetings.cancel(creator, meeting.id, { mailer }), (e) => e.statusCode === 409);
+  await assert.rejects(meetings.cancel(creator, new mongoose.Types.ObjectId(), { mailer }), (e) => e.statusCode === 404);
   assert.equal(mailer.sent.length, 1); // the second attempt sent nothing
 });
 
@@ -242,28 +231,25 @@ async function seeded() {
   const creator = await mkUser('boss@flare.com');
   const colleague = await mkUser('col@flare.com');
   const l = await lead('lead@x.com');
-  const daily = fakeDaily();
   const mailer = fakeMailer();
-  const { meeting } = await meetings.create(creator, { ...base(), internalParticipants: [{ user: String(colleague._id) }], externalParticipants: [{ sourceType: 'lead', id: String(l._id) }] }, { daily, mailer });
+  const { meeting } = await meetings.create(creator, { ...base(), internalParticipants: [{ user: String(colleague._id) }], externalParticipants: [{ sourceType: 'lead', id: String(l._id) }] }, { mailer });
   mailer.sent.length = 0;
-  return { creator, colleague, l, daily, mailer, meeting };
+  return { creator, colleague, l, mailer, meeting };
 }
 
-test('reschedule: same event UID, higher SEQUENCE, everyone re-invited, the room expiry follows, the calendar moves', async () => {
-  const { creator, daily, mailer, meeting } = await seeded();
+test('reschedule: same event UID, higher SEQUENCE, everyone re-invited, the link stays, the calendar moves', async () => {
+  const { creator, mailer, meeting } = await seeded();
   const newStart = inHours(48);
-  const res = await meetings.update(creator, meeting.id, { startTime: newStart.toISOString(), endTime: new Date(newStart.getTime() + 3_600_000).toISOString() }, { daily, mailer });
+  const res = await meetings.update(creator, meeting.id, { startTime: newStart.toISOString(), endTime: new Date(newStart.getTime() + 3_600_000).toISOString() }, { mailer });
 
   assert.equal(mailer.sent.length, 2);
   for (const m of mailer.sent) { assert.equal(methodOf(m), 'REQUEST'); assert.equal(seqOf(m), 1); assert.equal(uidOf(m), `${meeting.id}@flare-crm`); assert.match(m.subject, /^Invitation:/); }
   assert.equal(res.notified.updated, 2);
-  assert.equal(daily.expiries.length, 1); // the video room is kept alive until after the NEW end time
-  assert.equal(daily.deleted.length, 0);
-  assert.equal(res.meeting.dailyRoomUrl, meeting.dailyRoomUrl); // same link
+  assert.equal(res.meeting.meetingLink, meeting.meetingLink); // same link
 
   // a second change bumps it again, so apps always order the updates correctly
   mailer.sent.length = 0;
-  await meetings.update(creator, meeting.id, { title: 'Renamed' }, { daily, mailer });
+  await meetings.update(creator, meeting.id, { title: 'Renamed' }, { mailer });
   assert.equal(seqOf(mailer.sent[0]), 2);
   assert.match(icsOf(mailer.sent[0]), /SUMMARY:Renamed/);
 
@@ -273,9 +259,9 @@ test('reschedule: same event UID, higher SEQUENCE, everyone re-invited, the room
 });
 
 test('removed participants get a cancellation, added ones their first invite; a participants-only change does not re-email the rest', async () => {
-  const { creator, colleague, l, daily, mailer, meeting } = await seeded();
+  const { creator, colleague, l, mailer, meeting } = await seeded();
   const guest = { sourceType: 'manual', name: 'Newbie', email: 'new@x.com' };
-  const res = await meetings.update(creator, meeting.id, { externalParticipants: [guest] }, { daily, mailer }); // lead out, guest in; colleague stays
+  const res = await meetings.update(creator, meeting.id, { externalParticipants: [guest] }, { mailer }); // lead out, guest in; colleague stays
 
   const to = (email) => mailer.sent.filter((m) => m.to === email);
   assert.equal(to('col@flare.com').length, 0); // unchanged details + still invited: nothing sent
@@ -289,39 +275,39 @@ test('removed participants get a cancellation, added ones their first invite; a 
 });
 
 test('editing keeps the other participant group and never invites anyone twice', async () => {
-  const { creator, colleague, l, daily, mailer, meeting } = await seeded();
+  const { creator, colleague, l, mailer, meeting } = await seeded();
   // internal replaced with the same person + the creator; lead (external) untouched
-  const res = await meetings.update(creator, meeting.id, { internalParticipants: [{ user: String(colleague._id) }, { user: String(creator._id) }] }, { daily, mailer });
+  const res = await meetings.update(creator, meeting.id, { internalParticipants: [{ user: String(colleague._id) }, { user: String(creator._id) }] }, { mailer });
   assert.deepEqual(res.meeting.internalParticipants.map((p) => p.email).sort(), ['boss@flare.com', 'col@flare.com']);
   assert.deepEqual(res.meeting.externalParticipants.map((p) => p.email), ['lead@x.com']);
   assert.deepEqual(mailer.sent.map((m) => m.to), ['boss@flare.com']);
   // a CRM person already invited as external can't be added again as a manual guest
   mailer.sent.length = 0;
-  const again = await meetings.update(creator, meeting.id, { externalParticipants: [{ sourceType: 'lead', id: String(l._id) }, { sourceType: 'manual', name: 'dup', email: 'LEAD@x.com' }] }, { daily, mailer });
+  const again = await meetings.update(creator, meeting.id, { externalParticipants: [{ sourceType: 'lead', id: String(l._id) }, { sourceType: 'manual', name: 'dup', email: 'LEAD@x.com' }] }, { mailer });
   assert.equal(again.meeting.externalParticipants.length, 1);
   void again;
 });
 
-test('replacing the link deletes the old room; an invalid or foreign link is refused', async () => {
-  const { creator, daily, mailer, meeting } = await seeded();
-  const fresh = await meetings.generateRoom({ endTime: inHours(60).toISOString() }, { daily });
-  const res = await meetings.update(creator, meeting.id, { dailyRoomUrl: fresh.url, dailyRoomName: fresh.name }, { daily, mailer });
-  assert.equal(res.meeting.dailyRoomUrl, fresh.url);
-  assert.deepEqual(daily.deleted, ['flare-test0']);
+test('replacing the link re-invites everyone; an invalid or foreign link is refused', async () => {
+  const { creator, mailer, meeting } = await seeded();
+  const fresh = meetings.generateRoom();
+  const res = await meetings.update(creator, meeting.id, { meetingLink: fresh.url, meetingRoomName: fresh.name }, { mailer });
+  assert.equal(res.meeting.meetingLink, fresh.url);
+  assert.notEqual(fresh.url, meeting.meetingLink);
   assert.equal(mailer.sent.length, 2); // the link changed, so everyone gets the updated invite
-  await assert.rejects(meetings.update(creator, meeting.id, { dailyRoomUrl: 'https://evil.com/x', dailyRoomName: 'x' }, { daily, mailer }), /link is not valid/);
+  await assert.rejects(meetings.update(creator, meeting.id, { meetingLink: 'https://evil.com/x', meetingRoomName: 'x' }, { mailer }), /link is not valid/);
 });
 
 test('edit rules: validation, cancelled/ended meetings, archived people, unknown ids, concurrent edits', async () => {
-  const { creator, l, daily, mailer, meeting } = await seeded();
-  const edit = (patch, opts) => meetings.update(creator, meeting.id, patch, { daily, mailer, ...opts });
+  const { creator, l, mailer, meeting } = await seeded();
+  const edit = (patch, opts) => meetings.update(creator, meeting.id, patch, { mailer, ...opts });
 
   await assert.rejects(edit({ endTime: new Date(Date.parse(meeting.startTime) - 3_600_000).toISOString() }), (e) => e.errors[0].field === 'endTime'); // end not after the stored start
   await assert.rejects(edit({ timezone: 'Mars/Olympus' }), /time zone/i);
   await assert.rejects(edit({ externalParticipants: [{ sourceType: 'manual', name: 'x', email: 'bad' }] }), /valid email/);
   await Lead.updateOne({ _id: l._id }, { isActive: false });
   await assert.rejects(edit({ externalParticipants: [{ sourceType: 'lead', id: String(l._id) }] }), (e) => e.statusCode === 400);
-  await assert.rejects(meetings.update(creator, new mongoose.Types.ObjectId(), { title: 'x' }, { daily, mailer }), (e) => e.statusCode === 404);
+  await assert.rejects(meetings.update(creator, new mongoose.Types.ObjectId(), { title: 'x' }, { mailer }), (e) => e.statusCode === 404);
   assert.equal(mailer.sent.length, 0); // nothing was emailed for any refused edit
   assert.equal((await Meeting.findById(meeting.id)).sequence, 0); // and the event wasn't touched
 
@@ -332,18 +318,18 @@ test('edit rules: validation, cancelled/ended meetings, archived people, unknown
   assert.equal(final.sequence, results.filter((r) => r.status === 'fulfilled').length);
 
   // cancelled meetings can't be edited; ended ones can't either
-  await meetings.cancel(creator, meeting.id, { daily, mailer });
+  await meetings.cancel(creator, meeting.id, { mailer });
   await assert.rejects(edit({ title: 'late' }), (e) => e.statusCode === 409 && /cancelled/.test(e.message));
   const past = await Meeting.create({ title: 'Old', date: new Date(), startTime: inHours(-3), endTime: inHours(-2), timezone: 'UTC', createdBy: creator._id, internalParticipants: [{ user: creator._id, name: 'x', email: 'boss@flare.com' }] });
-  await assert.rejects(meetings.update(creator, past._id, { title: 'x' }, { daily, mailer }), (e) => e.statusCode === 409 && /already ended/.test(e.message));
+  await assert.rejects(meetings.update(creator, past._id, { title: 'x' }, { mailer }), (e) => e.statusCode === 409 && /already ended/.test(e.message));
 });
 
 test('cancelling after edits uses the next sequence number and updates are logged on the records', async () => {
-  const { creator, l, daily, mailer, meeting } = await seeded();
-  await meetings.update(creator, meeting.id, { title: 'Moved', startTime: inHours(30).toISOString(), endTime: inHours(31).toISOString() }, { daily, mailer });
+  const { creator, l, mailer, meeting } = await seeded();
+  await meetings.update(creator, meeting.id, { title: 'Moved', startTime: inHours(30).toISOString(), endTime: inHours(31).toISOString() }, { mailer });
   assert.match((await Lead.findById(l._id)).activities.at(-1).description, /Meeting updated: "Moved"/);
   mailer.sent.length = 0;
-  await meetings.cancel(creator, meeting.id, { daily, mailer });
+  await meetings.cancel(creator, meeting.id, { mailer });
   assert.equal(seqOf(mailer.sent[0]), 2); // 0 invite, 1 reschedule, 2 cancel
   assert.equal(methodOf(mailer.sent[0]), 'CANCEL');
 });
@@ -422,41 +408,23 @@ test('permissions: view to see, create to schedule/search/generate, delete to ca
     const bad = await call('POST', '/events', creator, { title: '', startTime: 'nope', endTime: 'nope', timezone: 'UTC' });
     assert.equal(bad.status, 400);
     assert.ok((await bad.json()).errors.some((e) => e.field === 'title'));
-    // no DAILY_API_KEY: a clear message, not a crash
-    const noKey = await call('POST', '/room', creator, { endTime: new Date(Date.now() + 3_600_000).toISOString() });
-    assert.equal(noKey.status, 503);
-    assert.match((await noKey.json()).message, /DAILY_API_KEY/);
+    // link generation needs no configuration: instant, and always a valid Jitsi room
+    const gen = await call('POST', '/room', creator);
+    assert.equal(gen.status, 200);
+    const { url, name } = (await gen.json()).data;
+    assert.ok(isValidMeetingRoom(url, name));
   });
 });
 
-// ---- Daily.co client (fake server) -----------------------------------------------------------------------------
-test('Daily client: sends the key + expiry, returns the room url, deletes rooms, maps provider errors to plain messages', async () => {
-  const seen = [];
-  let failWith = null;
-  const srv = http.createServer((rq, rs) => {
-    let body = '';
-    rq.on('data', (c) => (body += c));
-    rq.on('end', () => {
-      seen.push({ method: rq.method, url: rq.url, auth: rq.headers.authorization, body: body ? JSON.parse(body) : null });
-      rs.setHeader('content-type', 'application/json');
-      if (failWith) { rs.statusCode = failWith; return rs.end(JSON.stringify({ error: 'secret provider detail' })); }
-      rs.end(JSON.stringify(rq.method === 'POST' ? { name: JSON.parse(body).name, url: `https://flare.daily.co/${JSON.parse(body).name}` } : {}));
-    });
-  }).listen(0);
-  process.env.DAILY_API_URL = `http://127.0.0.1:${srv.address().port}`;
-  try {
-    await assert.rejects(dailyRoom.createRoom({ endTime: new Date() }), (e) => e.statusCode === 503); // no key
-    process.env.DAILY_API_KEY = 'secret-key';
-    const end = new Date(Date.now() + 3_600_000);
-    const room = await dailyRoom.createRoom({ endTime: end });
-    assert.match(room.url, /^https:\/\/flare\.daily\.co\/flare-/);
-    assert.equal(seen[0].auth, 'Bearer secret-key');
-    assert.equal(seen[0].body.properties.exp, Math.floor((end.getTime() + 3 * 3_600_000) / 1000));
-    await dailyRoom.deleteRoom(room.name);
-    assert.equal(seen[1].method, 'DELETE');
-    failWith = 401;
-    await assert.rejects(dailyRoom.createRoom({ endTime: end }), (e) => e.statusCode === 502 && /DAILY_API_KEY/.test(e.message) && !/secret provider detail/.test(e.message));
-    failWith = 500;
-    await assert.rejects(dailyRoom.createRoom({ endTime: end }), (e) => e.statusCode === 502 && !/secret provider detail/.test(e.message));
-  } finally { srv.close(); }
+// ---- meeting link helper -----------------------------------------------------------------------------------------
+test('meeting links: Jitsi URL with the meeting id plus random bytes; only our own format validates', () => {
+  const id = new mongoose.Types.ObjectId();
+  const a = generateMeetingRoom(id);
+  const b = generateMeetingRoom(id);
+  assert.match(a.url, new RegExp('^https://meet\\.jit\\.si/flarecrm-' + id + '-[0-9a-f]{8}$'));
+  assert.equal(a.url, 'https://meet.jit.si/' + a.name);
+  assert.notEqual(a.url, b.url); // same meeting id, still unguessable
+  assert.equal(isValidMeetingRoom(a.url, a.name), true);
+  assert.equal(isValidMeetingRoom(a.url + '?x=1', a.name), false);
+  assert.equal(isValidMeetingRoom('not a url', 'x'), false);
 });

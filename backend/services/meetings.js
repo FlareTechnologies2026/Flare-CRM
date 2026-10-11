@@ -5,7 +5,7 @@ const User = require('../models/User');
 const Lead = require('../models/Lead');
 const Investor = require('../models/Investor');
 const Client = require('../models/Client');
-const dailyRoom = require('./dailyRoom');
+const { generateMeetingRoom, isValidMeetingRoom } = require('../utils/meetingLink');
 const { escapeHtml, isValidEmail } = require('../utils/broadcastEmail');
 const { escapeRegex } = require('../utils/helpers');
 
@@ -49,7 +49,7 @@ function serialize(m, { detailed = false } = {}) {
   if (!detailed) return base;
   return {
     ...base,
-    dailyRoomUrl: m.dailyRoomUrl || null,
+    meetingLink: m.meetingLink || null,
     internalParticipants: (m.internalParticipants || []).map((p) => ({ name: p.name, email: p.email, user: p.user ? String(p.user) : null })),
     externalParticipants: (m.externalParticipants || []).map((p) => ({
       name: p.name, email: p.email, sourceType: p.sourceType,
@@ -185,7 +185,7 @@ function buildIcs({ meeting, method, sequence, organizer, attendees }) {
   const cancel = method === 'CANCEL';
   const cal = ical({ prodId: { company: 'Flare Technologies', product: 'Flare CRM' }, method: cancel ? ICalCalendarMethod.CANCEL : ICalCalendarMethod.REQUEST });
   const lines = [];
-  if (meeting.dailyRoomUrl) lines.push(`Join the video meeting: ${meeting.dailyRoomUrl}`);
+  if (meeting.meetingLink) lines.push(`Join the video meeting: ${meeting.meetingLink}`);
   lines.push(`Organised by ${organizer.name || organizer.email}`);
   cal.createEvent({
     id: `${meeting._id}@flare-crm`, // same UID on every update/cancel so calendar apps replace the right event
@@ -194,8 +194,8 @@ function buildIcs({ meeting, method, sequence, organizer, attendees }) {
     end: meeting.endTime,
     summary: meeting.title,
     description: lines.join('\n'),
-    location: meeting.dailyRoomUrl || undefined,
-    url: meeting.dailyRoomUrl || undefined,
+    location: meeting.meetingLink || undefined,
+    url: meeting.meetingLink || undefined,
     status: cancel ? ICalEventStatus.CANCELLED : ICalEventStatus.CONFIRMED,
     organizer: { name: organizer.name || organizer.email, email: organizer.email },
     attendees: attendees.map((a) => ({ name: a.name || a.email, email: a.email, rsvp: !cancel })),
@@ -206,7 +206,7 @@ function buildIcs({ meeting, method, sequence, organizer, attendees }) {
 function inviteEmail({ meeting, cancelled, organizerName }) {
   const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'short', timeZone: meeting.timezone }).format(meeting.startTime);
   const t = escapeHtml(meeting.title);
-  const link = meeting.dailyRoomUrl ? escapeHtml(meeting.dailyRoomUrl) : null;
+  const link = meeting.meetingLink ? escapeHtml(meeting.meetingLink) : null;
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:560px">
     <h2 style="margin:0 0 8px">${cancelled ? 'Meeting cancelled' : 'Meeting invitation'}: ${t}</h2>
     <p style="margin:0 0 4px"><strong>When:</strong> ${escapeHtml(when)} (${escapeHtml(meeting.timezone)})</p>
@@ -215,7 +215,7 @@ function inviteEmail({ meeting, cancelled, organizerName }) {
       : link ? `<p><a href="${link}" style="background:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px">Join video meeting</a></p><p style="font-size:13px;color:#666">Or open ${link}</p>` : ''}
     ${cancelled ? '' : '<p style="font-size:13px;color:#666">The attached calendar file adds this meeting to your calendar.</p>'}
   </div>`;
-  const text = `${cancelled ? 'Meeting cancelled' : 'Meeting invitation'}: ${meeting.title}\nWhen: ${when} (${meeting.timezone})\nOrganiser: ${organizerName}${!cancelled && meeting.dailyRoomUrl ? `\nJoin: ${meeting.dailyRoomUrl}` : ''}`;
+  const text = `${cancelled ? 'Meeting cancelled' : 'Meeting invitation'}: ${meeting.title}\nWhen: ${when} (${meeting.timezone})\nOrganiser: ${organizerName}${!cancelled && meeting.meetingLink ? `\nJoin: ${meeting.meetingLink}` : ''}`;
   return { html, text, subject: `${cancelled ? 'Cancelled: ' : 'Invitation: '}${meeting.title}` };
 }
 
@@ -279,23 +279,14 @@ async function logOnRecords(meeting, userId, kind) {
 // ---------------------------------------------------------------------------------------------
 // Create / cancel
 // ---------------------------------------------------------------------------------------------
-// Used by the form's "Generate meeting link" button, before the meeting is saved.
-async function generateRoom({ endTime }, opts = {}) {
-  const daily = opts.daily || dailyRoom;
-  const end = new Date(endTime);
-  if (isNaN(end)) throw httpError(400, 'Choose the meeting time first', [{ field: 'endTime', message: 'Choose the meeting time first' }]);
-  return daily.createRoom({ endTime: end });
+// Used by the form's "Generate meeting link" button, before the meeting is saved. Instant: nothing is called or stored.
+function generateRoom() {
+  return generateMeetingRoom();
 }
 
-function validRoom(url, name) {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' && u.hostname.endsWith('.daily.co') && u.pathname.replace(/^\//, '') === name && /^[a-zA-Z0-9_-]+$/.test(name);
-  } catch (e) { return false; }
-}
+const invalidLink = () => httpError(400, 'The meeting link is not valid. Generate it again.', [{ field: 'meetingLink', message: 'The meeting link is not valid. Generate it again.' }]);
 
 async function create(actor, input, opts = {}) {
-  const daily = opts.daily || dailyRoom;
   const mailer = opts.mailer || defaultMailer;
   const now = (opts.now || (() => new Date()))();
 
@@ -308,32 +299,26 @@ async function create(actor, input, opts = {}) {
 
   const { internal, external } = await resolveParticipants(input, actor);
 
-  // The link: use the one generated in the form (checked), otherwise create one now.
+  // The link: use the one generated in the form (checked), otherwise build one from the meeting's own id.
+  const _id = new mongoose.Types.ObjectId();
   let room;
-  let createdHere = false;
-  if (input.dailyRoomUrl || input.dailyRoomName) {
-    if (!validRoom(input.dailyRoomUrl, input.dailyRoomName)) throw httpError(400, 'The meeting link is not valid. Generate it again.', [{ field: 'dailyRoomUrl', message: 'The meeting link is not valid. Generate it again.' }]);
-    room = { url: input.dailyRoomUrl, name: input.dailyRoomName };
+  if (input.meetingLink || input.meetingRoomName) {
+    if (!isValidMeetingRoom(input.meetingLink, input.meetingRoomName)) throw invalidLink();
+    room = { url: input.meetingLink, name: input.meetingRoomName };
   } else {
-    room = await daily.createRoom({ endTime: end });
-    createdHere = true;
+    room = generateMeetingRoom(_id);
   }
 
-  let meeting;
-  try {
-    meeting = await Meeting.create({
-      title: input.title,
-      date: new Date(`${dayKey(start, input.timezone)}T00:00:00Z`),
-      startTime: start, endTime: end, timezone: input.timezone,
-      dailyRoomUrl: room.url, dailyRoomName: room.name,
-      internalParticipants: internal, externalParticipants: external,
-      lead: input.lead || undefined, investor: input.investor || undefined, client: input.client || undefined, project: input.project || undefined,
-      createdBy: actor._id,
-    });
-  } catch (err) {
-    if (createdHere) await daily.deleteRoom(room.name);
-    throw err;
-  }
+  const meeting = await Meeting.create({
+    _id,
+    title: input.title,
+    date: new Date(`${dayKey(start, input.timezone)}T00:00:00Z`),
+    startTime: start, endTime: end, timezone: input.timezone,
+    meetingLink: room.url, meetingRoomName: room.name,
+    internalParticipants: internal, externalParticipants: external,
+    lead: input.lead || undefined, investor: input.investor || undefined, client: input.client || undefined, project: input.project || undefined,
+    createdBy: actor._id,
+  });
 
   const organizer = { name: fullName(actor), email: normEmail(actor.email) };
   const invites = await sendInvites({ meeting, organizer, method: 'REQUEST', sequence: 0, mailer });
@@ -348,7 +333,6 @@ async function create(actor, input, opts = {}) {
 // the same event (same UID, higher SEQUENCE) so calendar apps replace it instead of adding a duplicate. People removed
 // get a cancellation; people added get their first invite. A participants-only change doesn't re-email everyone.
 async function update(actor, id, input, opts = {}) {
-  const daily = opts.daily || dailyRoom;
   const mailer = opts.mailer || defaultMailer;
   const now = (opts.now || (() => new Date()))();
 
@@ -388,11 +372,11 @@ async function update(actor, id, input, opts = {}) {
   }
 
   // Link: keep the room, or switch to a freshly generated one (validated)
-  let room = { url: existing.dailyRoomUrl, name: existing.dailyRoomName };
-  const roomChanged = Boolean(input.dailyRoomUrl) && input.dailyRoomName !== existing.dailyRoomName;
+  let room = { url: existing.meetingLink, name: existing.meetingRoomName };
+  const roomChanged = Boolean(input.meetingLink) && input.meetingRoomName !== existing.meetingRoomName;
   if (roomChanged) {
-    if (!validRoom(input.dailyRoomUrl, input.dailyRoomName)) throw httpError(400, 'The meeting link is not valid. Generate it again.', [{ field: 'dailyRoomUrl', message: 'The meeting link is not valid. Generate it again.' }]);
-    room = { url: input.dailyRoomUrl, name: input.dailyRoomName };
+    if (!isValidMeetingRoom(input.meetingLink, input.meetingRoomName)) throw invalidLink();
+    room = { url: input.meetingLink, name: input.meetingRoomName };
   }
 
   // Atomic and ordered: if someone else edited/cancelled in the meantime the sequence moved and this refuses
@@ -402,7 +386,7 @@ async function update(actor, id, input, opts = {}) {
       $set: {
         title, startTime: start, endTime: end, timezone,
         date: new Date(`${dayKey(start, timezone)}T00:00:00Z`),
-        dailyRoomUrl: room.url, dailyRoomName: room.name,
+        meetingLink: room.url, meetingRoomName: room.name,
         internalParticipants: internal, externalParticipants: external,
         ...(input.lead !== undefined ? { lead: input.lead || undefined } : {}),
         ...(input.investor !== undefined ? { investor: input.investor || undefined } : {}),
@@ -415,9 +399,6 @@ async function update(actor, id, input, opts = {}) {
   );
   if (!updated) throw httpError(409, 'This meeting was changed by someone else. Reload it and try again.');
 
-  if (roomChanged) await daily.deleteRoom(existing.dailyRoomName);
-  else if (end.getTime() !== existing.endTime.getTime()) await daily.updateRoomExpiry(existing.dailyRoomName, end);
-
   // Who needs to hear about what
   const oldEmails = new Set([...existing.internalParticipants, ...existing.externalParticipants].map((p) => p.email));
   const current = [...updated.internalParticipants, ...updated.externalParticipants];
@@ -425,7 +406,7 @@ async function update(actor, id, input, opts = {}) {
   const added = current.filter((p) => !oldEmails.has(p.email)).map((p) => ({ name: p.name, email: p.email }));
   const removed = [...existing.internalParticipants, ...existing.externalParticipants].filter((p) => !newEmails.has(p.email)).map((p) => ({ name: p.name, email: p.email }));
   const detailsChanged = title !== existing.title || start.getTime() !== existing.startTime.getTime() || end.getTime() !== existing.endTime.getTime()
-    || timezone !== existing.timezone || room.url !== existing.dailyRoomUrl;
+    || timezone !== existing.timezone || room.url !== existing.meetingLink;
 
   const creatorDoc = await User.findById(updated.createdBy).select('firstName lastName email').lean();
   const organizer = { name: fullName(creatorDoc || actor), email: normEmail((creatorDoc || actor).email) };
@@ -451,7 +432,6 @@ async function update(actor, id, input, opts = {}) {
 }
 
 async function cancel(actor, id, opts = {}) {
-  const daily = opts.daily || dailyRoom;
   const mailer = opts.mailer || defaultMailer;
   // Atomic: only a scheduled meeting can be cancelled, and only once (a double click can't send two cancellations)
   const meeting = await Meeting.findOneAndUpdate(
@@ -464,7 +444,6 @@ async function cancel(actor, id, opts = {}) {
     if (!existing) throw httpError(404, 'Meeting not found');
     throw httpError(409, 'This meeting is already cancelled');
   }
-  await daily.deleteRoom(meeting.dailyRoomName);
   const creator = await User.findById(meeting.createdBy).select('firstName lastName email').lean();
   const organizer = { name: fullName(creator || actor), email: normEmail((creator || actor).email) };
   // CANCEL for the same UID with a higher sequence: calendar apps remove the original event

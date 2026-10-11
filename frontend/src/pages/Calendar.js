@@ -24,7 +24,6 @@ const Calendar = () => {
   const [month, setMonth] = useState(startOfMonth(new Date()));
   const [selected, setSelected] = useState(new Date());
   const [days, setDays] = useState({});          // 'yyyy-MM-dd' -> [{ id, title, startTime, endTime }]
-  const [videoConfigured, setVideoConfigured] = useState(true);
   const [monthLoading, setMonthLoading] = useState(true);
   const [monthError, setMonthError] = useState(null);
   const [dayItems, setDayItems] = useState([]);
@@ -44,7 +43,6 @@ const Calendar = () => {
       const res = await calendarAPI.month({ year: month.getFullYear(), month: month.getMonth() + 1, tz: TZ });
       if (my !== monthReq.current) return;
       setDays(res.data.data.days);
-      setVideoConfigured(res.data.data.videoConfigured);
     } catch (e) {
       if (my === monthReq.current) setMonthError(e.response?.data?.message || 'Could not load the calendar.');
     } finally { if (my === monthReq.current) setMonthLoading(false); }
@@ -190,11 +188,11 @@ const Calendar = () => {
                     <div className="min-w-0 space-y-1.5">
                       <p className="font-semibold text-gray-900 dark:text-white">{m.title}</p>
                       <p className="text-sm text-gray-600 dark:text-gray-300">{time(m.startTime)} – {time(m.endTime)}{m.createdBy?.name ? <span className="text-gray-400"> · organised by {m.createdBy.name}</span> : null}</p>
-                      {m.dailyRoomUrl ? (
+                      {m.meetingLink ? (
                         <p className="flex items-center gap-2 text-sm">
                           <VideoCameraIcon className="h-4 w-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
-                          <a href={m.dailyRoomUrl} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline truncate">{m.dailyRoomUrl}</a>
-                          <button type="button" aria-label="Copy meeting link" onClick={() => copy(m.dailyRoomUrl)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><ClipboardIcon className="h-4 w-4" /></button>
+                          <a href={m.meetingLink} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline truncate">{m.meetingLink}</a>
+                          <button type="button" aria-label="Copy meeting link" onClick={() => copy(m.meetingLink)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><ClipboardIcon className="h-4 w-4" /></button>
                         </p>
                       ) : <p className="text-sm text-gray-400">No video link</p>}
                       <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
@@ -226,16 +224,16 @@ const Calendar = () => {
       </Card>
 
       {adding && (
-        <MeetingModal isOpen key={key(adding)} date={adding} videoConfigured={videoConfigured} onClose={() => setAdding(null)} onCreated={created} />
+        <MeetingModal isOpen key={key(adding)} date={adding} onClose={() => setAdding(null)} onCreated={created} />
       )}
 
       {editing && (
-        <MeetingModal isOpen key={`edit-${editing.id}`} meeting={editing} date={new Date(editing.startTime)} videoConfigured={videoConfigured} onClose={() => setEditing(null)} onCreated={created} />
+        <MeetingModal isOpen key={`edit-${editing.id}`} meeting={editing} date={new Date(editing.startTime)} onClose={() => setEditing(null)} onCreated={created} />
       )}
 
       <Modal isOpen={!!cancelling} onClose={busy ? () => {} : () => setCancelling(null)} title="Cancel this meeting?" size="sm">
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          “{cancelling?.title}” will be removed from the calendar, its video link will stop working, and everyone invited gets a cancellation email.
+          “{cancelling?.title}” will be removed from the calendar, and everyone invited gets a cancellation email.
         </p>
         <div className="flex justify-end gap-3 mt-6">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setCancelling(null)}>Keep meeting</button>

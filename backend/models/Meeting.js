@@ -28,8 +28,8 @@ const meetingSchema = new Schema({
   endTime: { type: Date, required: true },
   timezone: { type: String, required: true }, // IANA, e.g. "Asia/Kolkata"
 
-  dailyRoomUrl: { type: String },
-  dailyRoomName: { type: String }, // needed to delete the room when the meeting is cancelled
+  meetingLink: { type: String },
+  meetingRoomName: { type: String }, // Jitsi room name (the last part of the link)
 
   internalParticipants: { type: [internalParticipantSchema], default: [] },
   externalParticipants: { type: [externalParticipantSchema], default: [] },
