@@ -19,7 +19,6 @@ exports.getUsers = asyncHandler(async (req, res, next) => {
   if (req.query.role) filter.role = req.query.role;
   if (req.query.isActive !== undefined) filter.isActive = req.query.isActive === 'true';
   if (req.query.availability) filter.availability = req.query.availability;
-  if (req.query.department) filter.department = req.query.department;
 
   if (req.query.search) {
     const searchQuery = buildSearchQuery(req.query.search, [
@@ -294,7 +293,7 @@ exports.getAssignableUsers = asyncHandler(async (req, res, next) => {
   }
 
   const users = await User.find(filter)
-    .select('firstName lastName email avatar role department')
+    .select('firstName lastName email avatar role jobRole')
     .sort({ firstName: 1 })
     .limit(50);
 
