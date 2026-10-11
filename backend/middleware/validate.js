@@ -38,7 +38,6 @@ const schemas = {
     password: Joi.string().min(6).required(),
     role: Joi.string().valid('superadmin', 'admin', 'fte', 'intern'),
     phone: Joi.string().allow(''),
-    department: Joi.string().allow(''),
     jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
     permissions: Joi.array().items(Joi.string())
   }),
@@ -60,7 +59,6 @@ const schemas = {
     email: Joi.string().email(),
     password: Joi.string().min(6).allow(''),
     phone: Joi.string().allow(''),
-    department: Joi.string().allow(''),
     jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
     skills: Joi.array().items(Joi.string()),
     availability: Joi.string().valid('available', 'partially_available', 'unavailable'),

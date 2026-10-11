@@ -62,10 +62,6 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
-  department: {
-    type: String,
-    trim: true
-  },
   // What the person does (drives their KPIs). Independent of `role`, which is the access level.
   jobRole: {
     type: String,

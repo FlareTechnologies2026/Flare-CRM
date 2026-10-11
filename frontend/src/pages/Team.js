@@ -38,7 +38,6 @@ const Team = () => {
     email: '',
     phone: '',
     role: 'fte',
-    department: '',
     jobRole: '',
     skills: '',
     password: ''
@@ -93,7 +92,6 @@ const Team = () => {
         lastName: formData.lastName,
         phone: formData.phone,
         role: formData.role,
-        department: formData.department,
         jobRole: formData.jobRole,
         skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean)
       };
@@ -114,7 +112,6 @@ const Team = () => {
       email: '',
       phone: '',
       role: 'fte',
-      department: '',
       jobRole: '',
       skills: '',
       password: ''
@@ -130,7 +127,6 @@ const Team = () => {
       email: user.email || '',
       phone: user.phone || '',
       role: user.role || 'fte',
-      department: user.department || '',
       jobRole: user.jobRole || '',
       skills: user.skills?.join(', ') || '',
       password: ''
@@ -367,7 +363,7 @@ const Team = () => {
                 <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
                   {user.firstName} {user.lastName}
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{user.department || 'No department'}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{jobRoleLabel(user.jobRole) || 'No job role'}</p>
 
                 <div className="mt-3 flex items-center justify-center gap-2">
                   <span className={`text-xs font-medium px-3 py-1 rounded-full ${getRoleColor(user.role)}`}>
@@ -429,7 +425,7 @@ const Team = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Member</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Department</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Job role</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Utilization</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
@@ -459,7 +455,7 @@ const Team = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                      {user.department || '-'}
+                      {jobRoleLabel(user.jobRole) || '-'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900 dark:text-white">{user.email}</div>
@@ -572,7 +568,7 @@ const Team = () => {
               className="input"
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Access Level *
@@ -586,18 +582,6 @@ const Team = () => {
                 <option value="admin">Admin</option>
                 <option value="intern">Intern</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Role
-              </label>
-              <input
-                type="text"
-                value={formData.department}
-                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                className="input"
-                placeholder="e.g. Engineering"
-              />
             </div>
           </div>
           <div>
@@ -708,7 +692,7 @@ const Team = () => {
               className="input"
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Access Level *
@@ -722,18 +706,6 @@ const Team = () => {
                 <option value="admin">Admin</option>
                 <option value="intern">Intern</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Role
-              </label>
-              <input
-                type="text"
-                value={formData.department}
-                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                className="input"
-                placeholder="e.g. Engineering"
-              />
             </div>
           </div>
           <div>
@@ -794,7 +766,7 @@ const Team = () => {
                 <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
                   {selectedUser.firstName} {selectedUser.lastName}
                 </h3>
-                <p className="text-gray-500 dark:text-gray-400">{jobRoleLabel(selectedUser.jobRole) || selectedUser.department || 'No department'}</p>
+                <p className="text-gray-500 dark:text-gray-400">{jobRoleLabel(selectedUser.jobRole) || 'No job role'}</p>
                 <div className="flex items-center gap-2 mt-2">
                   <span className={`text-xs font-medium px-3 py-1 rounded-full ${getRoleColor(selectedUser.role)}`}>
                     {formatRole(selectedUser.role)}

@@ -92,7 +92,7 @@ const UserManagement = () => {
   const [permsDirty, setPermsDirty] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: '', phone: '', department: '', jobRole: '', permissions: []
+    role: '', phone: '', jobRole: '', permissions: []
   });
 
   useEffect(() => {
@@ -113,7 +113,7 @@ const UserManagement = () => {
   const resetForm = () => {
     setFormData({
       firstName: '', lastName: '', email: '', password: '',
-      role: '', phone: '', department: '', jobRole: '', permissions: []
+      role: '', phone: '', jobRole: '', permissions: []
     });
     setPermsDirty(false);
   };
@@ -174,7 +174,6 @@ const UserManagement = () => {
       password: '',
       role: user.role,
       phone: user.phone || '',
-      department: user.department || '',
       jobRole: user.jobRole || '',
       permissions: user.permissions || []
     });
@@ -435,10 +434,6 @@ const UserManagement = () => {
                 {/* Details */}
                 <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/50 grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="text-slate-400 font-medium">Department</p>
-                    <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">{u.department || '—'}</p>
-                  </div>
-                  <div>
                     <p className="text-slate-400 font-medium">Job role</p>
                     <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">{jobRoleLabel(u.jobRole) || '—'}</p>
                   </div>
@@ -540,14 +535,10 @@ const UserManagement = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password *</label>
                 <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required minLength={6} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
                   <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
-                  <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                 </div>
               </div>
             <div>
@@ -700,14 +691,10 @@ const UserManagement = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password (leave blank to keep current)</label>
               <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" minLength={6} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
                 <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
-                <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
               </div>
             </div>
             <div>

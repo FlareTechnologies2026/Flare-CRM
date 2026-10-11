@@ -7,7 +7,7 @@ const kpiAssignments = require('../services/kpi/assignments');
 // @route   POST /api/auth/register
 // @access  Private/Admin
 exports.register = asyncHandler(async (req, res, next) => {
-  const { firstName, lastName, email, password, role, phone, department, skills } = req.body;
+  const { firstName, lastName, email, password, role, phone, skills } = req.body;
   const jobRole = req.body.jobRole || null;
 
   // Check if user exists
@@ -23,7 +23,6 @@ exports.register = asyncHandler(async (req, res, next) => {
     password,
     role,
     phone,
-    department,
     skills,
     jobRole
   });
@@ -130,8 +129,7 @@ exports.updateDetails = asyncHandler(async (req, res, next) => {
     firstName: req.body.firstName,
     lastName: req.body.lastName,
     email: req.body.email,
-    phone: req.body.phone,
-    department: req.body.department
+    phone: req.body.phone
   };
 
   // Remove undefined fields
