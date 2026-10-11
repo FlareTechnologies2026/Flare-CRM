@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 const userSchema = new mongoose.Schema({
   firstName: {
@@ -49,7 +50,8 @@ const userSchema = new mongoose.Schema({
       'settings.view', 'settings.manage',
       'users.view', 'users.create', 'users.edit', 'users.delete',
       'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
-      'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'
+      'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
+      'kpis.view_all', 'kpis.manage'
     ]
   }],
   phone: {
@@ -63,6 +65,12 @@ const userSchema = new mongoose.Schema({
   department: {
     type: String,
     trim: true
+  },
+  // What the person does (drives their KPIs). Independent of `role`, which is the access level.
+  jobRole: {
+    type: String,
+    enum: [...JOB_ROLE_KEYS, null],
+    default: null
   },
   skills: [{
     type: String,
@@ -130,5 +138,7 @@ userSchema.methods.getSignedJwtToken = function() {
 userSchema.methods.matchPassword = async function(enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
+
+userSchema.index({ jobRole: 1, isActive: 1 });
 
 module.exports = mongoose.model('User', userSchema);

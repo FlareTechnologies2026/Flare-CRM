@@ -1,0 +1,36 @@
+# Closes finished KPI periods and opens the new ones, once a day at 00:30 IST (19:00 UTC).
+# Closing freezes each result (final value, status and the target that applied), so history stays trustworthy.
+# Safe to run twice: the second run changes nothing.
+#
+# Repository secrets required (same ones the broadcast scheduler uses):
+#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
+name: KPI period close
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: kpi-period-close
+  cancel-in-progress: false
+
+jobs:
+  close:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Call the KPI period endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET repository secrets." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/kpis"

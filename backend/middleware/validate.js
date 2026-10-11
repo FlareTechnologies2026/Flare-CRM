@@ -1,5 +1,6 @@
 const Joi = require('joi');
 const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 // Generic validation middleware factory
 const validate = (schema, property = 'body') => {
@@ -38,6 +39,7 @@ const schemas = {
     role: Joi.string().valid('superadmin', 'admin', 'fte', 'intern'),
     phone: Joi.string().allow(''),
     department: Joi.string().allow(''),
+    jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
     permissions: Joi.array().items(Joi.string())
   }),
 
@@ -59,6 +61,7 @@ const schemas = {
     password: Joi.string().min(6).allow(''),
     phone: Joi.string().allow(''),
     department: Joi.string().allow(''),
+    jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
     skills: Joi.array().items(Joi.string()),
     availability: Joi.string().valid('available', 'partially_available', 'unavailable'),
     hourlyRate: Joi.number().min(0),
@@ -80,7 +83,8 @@ const schemas = {
       'settings.view', 'settings.manage',
       'users.view', 'users.create', 'users.edit', 'users.delete',
       'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
-      'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'
+      'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
+      'kpis.view_all', 'kpis.manage'
     )).required()
   }),
 

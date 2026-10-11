@@ -14,7 +14,8 @@ const defaults = {
     'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
     'leaves.view', 'leaves.create', 'leaves.manage',
     'reports.view', 'reports.export',
-    'team.view', 'team.manage'
+    'team.view', 'team.manage',
+    'kpis.view_all', 'kpis.manage'
     // deliberately excludes settings.* and users.*
   ],
   fte: [

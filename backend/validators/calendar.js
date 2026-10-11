@@ -18,8 +18,8 @@ const createMeeting = Joi.object({
   startTime: Joi.date().iso().required().messages({ 'any.required': 'Start time is required', 'date.base': 'Enter a valid start time', 'date.format': 'Enter a valid start time' }),
   endTime: Joi.date().iso().required().messages({ 'any.required': 'End time is required', 'date.base': 'Enter a valid end time', 'date.format': 'Enter a valid end time' }),
   timezone: Joi.string().max(64).required(),
-  dailyRoomUrl: Joi.string().max(300).allow('', null),
-  dailyRoomName: Joi.string().max(100).allow('', null),
+  meetingLink: Joi.string().max(300).allow('', null),
+  meetingRoomName: Joi.string().max(100).allow('', null),
   internalParticipants: Joi.array().items(Joi.object({ user: objectId.required() })).max(50),
   externalParticipants: Joi.array().items(externalParticipant).max(50),
   lead: objectId.allow(null, ''),
@@ -34,8 +34,8 @@ const updateMeeting = Joi.object({
   startTime: Joi.date().iso().messages({ 'date.base': 'Enter a valid start time', 'date.format': 'Enter a valid start time' }),
   endTime: Joi.date().iso().messages({ 'date.base': 'Enter a valid end time', 'date.format': 'Enter a valid end time' }),
   timezone: Joi.string().max(64),
-  dailyRoomUrl: Joi.string().max(300).allow('', null),
-  dailyRoomName: Joi.string().max(100).allow('', null),
+  meetingLink: Joi.string().max(300).allow('', null),
+  meetingRoomName: Joi.string().max(100).allow('', null),
   internalParticipants: Joi.array().items(Joi.object({ user: objectId.required() })).max(50),
   externalParticipants: Joi.array().items(externalParticipant).max(50),
   lead: objectId.allow(null, ''),
@@ -44,8 +44,4 @@ const updateMeeting = Joi.object({
   project: objectId.allow(null, '')
 }).min(1);
 
-const generateRoom = Joi.object({
-  endTime: Joi.date().iso().required().messages({ 'any.required': 'Choose the meeting time first', 'date.base': 'Choose the meeting time first' })
-});
-
-module.exports = { createMeeting, updateMeeting, generateRoom };
+module.exports = { createMeeting, updateMeeting };

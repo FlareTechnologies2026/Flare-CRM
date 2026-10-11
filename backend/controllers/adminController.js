@@ -6,6 +6,7 @@ const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort } = require('../utils/helpers');
 const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
+const kpiAssignments = require('../services/kpi/assignments');
 
 // ==================== USER MANAGEMENT ====================
 
@@ -159,6 +160,7 @@ exports.updateUserStatus = asyncHandler(async (req, res, next) => {
 
   user.isActive = req.body.isActive;
   await user.save();
+  await kpiAssignments.safeSyncUser(user); // deactivating ends their KPIs, reactivating restores their role KPIs
 
   await AuditLog.log({
     user: req.user._id,

@@ -78,6 +78,16 @@ export const statusConfig = {
   delayed: { label: 'Delayed', variant: 'danger' },
   critical: { label: 'Critical', variant: 'danger' },
 
+  // KPI statuses (on_track and at_risk are shared with the health statuses above)
+  achieved: { label: 'Achieved', variant: 'success' },
+  partial: { label: 'Partially met', variant: 'warning' },
+  off_track: { label: 'Off track', variant: 'danger' },
+  missed: { label: 'Missed', variant: 'danger' },
+  too_early: { label: 'Too early', variant: 'gray' },
+  no_data: { label: 'No data yet', variant: 'gray' },
+  not_reported: { label: 'Not reported', variant: 'gray' },
+  tracking: { label: 'Tracking only', variant: 'gray' },
+
   // Priority
   low: { label: 'Low', variant: 'gray' },
   medium: { label: 'Medium', variant: 'info' },

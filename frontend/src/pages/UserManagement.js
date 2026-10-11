@@ -18,6 +18,7 @@ import { adminAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+import { JOB_ROLES, jobRoleLabel } from '../utils/jobRoles';
 
 import { BILLING_ENABLED } from '../config/features';
 
@@ -34,6 +35,7 @@ const ALL_PERMISSION_GROUPS = [
   { group: 'Leave', icon: '🌴', perms: ['leaves.view', 'leaves.create', 'leaves.manage'] },
   { group: 'Broadcasts', icon: '📣', perms: ['broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'] },
   { group: 'Calendar', icon: '📅', perms: ['calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'] },
+  { group: 'KPIs', icon: '🎯', perms: ['kpis.view_all', 'kpis.manage'] },
   { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },
   { group: 'Team', icon: '👥', perms: ['team.view', 'team.manage'] },
   { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },
@@ -59,7 +61,8 @@ const ROLE_DEFAULT_PERMISSIONS = {
     ...crud('quotes'), ...crud('invoices'), ...crud('expenses'),
     'leaves.view', 'leaves.create', 'leaves.manage',
     'reports.view', 'reports.export',
-    'team.view', 'team.manage'
+    'team.view', 'team.manage',
+    'kpis.view_all', 'kpis.manage'
   ],
   fte: [
     ...crud('leads'), ...crud('clients'), ...crud('projects'), ...crud('expenses'),
@@ -89,7 +92,7 @@ const UserManagement = () => {
   const [permsDirty, setPermsDirty] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', password: '',
-    role: '', phone: '', department: '', permissions: []
+    role: '', phone: '', department: '', jobRole: '', permissions: []
   });
 
   useEffect(() => {
@@ -110,7 +113,7 @@ const UserManagement = () => {
   const resetForm = () => {
     setFormData({
       firstName: '', lastName: '', email: '', password: '',
-      role: '', phone: '', department: '', permissions: []
+      role: '', phone: '', department: '', jobRole: '', permissions: []
     });
     setPermsDirty(false);
   };
@@ -172,6 +175,7 @@ const UserManagement = () => {
       role: user.role,
       phone: user.phone || '',
       department: user.department || '',
+      jobRole: user.jobRole || '',
       permissions: user.permissions || []
     });
     setShowEditModal(true);
@@ -435,6 +439,10 @@ const UserManagement = () => {
                     <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">{u.department || '—'}</p>
                   </div>
                   <div>
+                    <p className="text-slate-400 font-medium">Job role</p>
+                    <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">{jobRoleLabel(u.jobRole) || '—'}</p>
+                  </div>
+                  <div>
                     <p className="text-slate-400 font-medium">Last Login</p>
                     <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">
                       {formatDate(u.lastLogin, 'MMM d, h:mm a', 'Never')}
@@ -542,6 +550,13 @@ const UserManagement = () => {
                   <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                 </div>
               </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
+              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <option value="">— None —</option>
+                {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+              </select>
+            </div>
 
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Access Level *</h4>
               <div className="space-y-2">
@@ -694,6 +709,13 @@ const UserManagement = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
                 <input type="text" autoComplete="off" value={formData.department} onChange={(e) => setFormData(p => ({ ...p, department: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
               </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
+              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <option value="">— None —</option>
+                {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level</label>

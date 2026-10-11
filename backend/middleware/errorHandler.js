@@ -20,7 +20,12 @@ const errorHandler = (err, req, res, next) => {
   error.message = err.message;
 
   // Log method, path, and message in all environments (no full stack in production logs)
-  console.error(`[${req.method}] ${req.originalUrl} — ${err.message}`);
+  // Unknown routes are mostly internet scanners probing for .env/.git files; skip them
+  // outside development so real errors stay visible in the Railway log stream.
+  const quiet = err.isRouteNotFound && process.env.NODE_ENV !== 'development';
+  if (!quiet) {
+    console.error(`[${req.method}] ${req.originalUrl} — ${err.message}`);
+  }
   if (process.env.NODE_ENV === 'development') {
     console.error(err.stack);
   }
@@ -80,6 +85,7 @@ const errorHandler = (err, req, res, next) => {
 // Not found handler
 const notFound = (req, res, next) => {
   const error = new AppError(`Route ${req.originalUrl} not found`, 404);
+  error.isRouteNotFound = true;
   next(error);
 };
 

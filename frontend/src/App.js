@@ -32,6 +32,8 @@ import Expenses from './pages/Expenses';
 import Leave from './pages/Leave';
 import Broadcasts from './pages/Broadcasts';
 import Calendar from './pages/Calendar';
+import Kpis from './pages/Kpis';
+import KpiDetail from './pages/KpiDetail';
 import { BILLING_ENABLED } from './config/features';
 import Profile from './pages/Profile';
 import ProjectCreate from './pages/ProjectCreate';
@@ -50,6 +52,7 @@ const PAGE_PERMISSION = {
   leave: 'leaves.view',
   broadcasts: 'broadcasts.view',
   calendar: 'calendar.view',
+  kpis: null, // any signed-in user sees their own KPIs; the Team and Library tabs check their own permissions
   team: 'team.view',
   reports: 'reports.view',
   settings: 'settings.view',
@@ -189,6 +192,13 @@ function App() {
 
           <Route path="calendar" element={
             <ProtectedRoute page="calendar"><Calendar /></ProtectedRoute>
+          } />
+
+          <Route path="kpis" element={
+            <ProtectedRoute page="kpis"><Kpis /></ProtectedRoute>
+          } />
+          <Route path="kpis/:assignmentId" element={
+            <ProtectedRoute page="kpis"><KpiDetail /></ProtectedRoute>
           } />
 
           <Route path="broadcasts" element={

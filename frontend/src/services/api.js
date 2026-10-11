@@ -214,6 +214,23 @@ export const calendarAPI = {
   cancel: (id) => api.patch(`/calendar/events/${id}/cancel`, {}, { timeout: 60000 })
 };
 
+export const kpiAPI = {
+  getMeta: () => api.get('/kpis/meta'),
+  getMy: (params) => api.get('/kpis/my', { params }),
+  getResults: (params) => api.get('/kpis/results', { params }),
+  getAssignment: (id, params) => api.get(`/kpis/assignments/${id}`, { params }),
+  addEntry: (id, data) => api.post(`/kpis/assignments/${id}/entries`, data),
+  getDefinitions: (params) => api.get('/kpis/definitions', { params }),
+  createDefinition: (data) => api.post('/kpis/definitions', data),
+  updateDefinition: (id, data) => api.put(`/kpis/definitions/${id}`, data),
+  archiveDefinition: (id) => api.post(`/kpis/definitions/${id}/archive`),
+  unarchiveDefinition: (id) => api.post(`/kpis/definitions/${id}/unarchive`),
+  getDefinitionAssignments: (id) => api.get(`/kpis/definitions/${id}/assignments`),
+  addAssignment: (id, data) => api.post(`/kpis/definitions/${id}/assignments`, data),
+  updateAssignment: (id, data) => api.put(`/kpis/assignments/${id}`, data),
+  endAssignment: (id) => api.delete(`/kpis/assignments/${id}`)
+};
+
 export const serviceAPI = {
   getAll: (params) => api.get('/services', { params }),
   getActive: () => api.get('/services/active'),

@@ -1,0 +1,42 @@
+const Joi = require('joi');
+const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
+
+const objectId = Joi.string().hex().length(24);
+const target = Joi.number().allow(null);
+
+const definitionFields = {
+  name: Joi.string().trim().min(1).max(80).messages({ 'string.empty': 'Name is required', 'string.max': 'Name can be at most 80 characters' }),
+  description: Joi.string().trim().min(1).max(300).messages({ 'string.empty': 'Say why this KPI matters', 'string.max': 'Keep it to 300 characters' }),
+  jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
+  frequency: Joi.string().valid('weekly', 'monthly', 'quarterly'),
+  source: Joi.string().valid('auto', 'manual'),
+  metricKey: Joi.string().max(60).allow(null, ''),
+  metricParams: Joi.object().unknown(true).allow(null),
+  unit: Joi.string().valid('count', 'percent', 'currency', 'hours', 'number'),
+  direction: Joi.string().valid('higher_is_better', 'lower_is_better'),
+  accumulates: Joi.boolean(),
+  defaultTarget: target,
+  tolerancePct: Joi.number().min(0).max(50)
+};
+
+const createDefinition = Joi.object({
+  ...definitionFields,
+  name: definitionFields.name.required().messages({ 'any.required': 'Name is required', 'string.empty': 'Name is required' }),
+  description: definitionFields.description.required().messages({ 'any.required': 'Say why this KPI matters', 'string.empty': 'Say why this KPI matters' }),
+  source: definitionFields.source.required().messages({ 'any.required': 'Choose how this KPI is measured' }),
+  owners: Joi.array().items(Joi.object({ owner: objectId.required(), target })).max(100)
+});
+
+// Every field optional; the service refuses changes to locked fields once results exist
+const updateDefinition = Joi.object(definitionFields).min(1);
+
+const entry = Joi.object({
+  value: Joi.number().required().messages({ 'number.base': 'Enter a valid number', 'any.required': 'Enter a value', 'number.infinity': 'Enter a valid number' }),
+  note: Joi.string().trim().max(300).allow('', null),
+  periodStart: Joi.date().iso()
+});
+
+const setTarget = Joi.object({ target: target.required() });
+const addAssignment = Joi.object({ owner: objectId.required(), target });
+
+module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment };
