@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const Client = require('../models/Client');
 const Card = require('../models/Card');
+const CardCompletion = require('../models/CardCompletion');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
@@ -10,6 +11,16 @@ const { calculateDeadlineHealth, getHealthStatus, MIN_HEALTH } = require('../uti
 const { parseProjectName, deriveNameClientPart, deriveCodeClientPrefix, validateMotive, deriveCodePrefix, escapeRegex, lettersOnly } = require('../utils/projectNaming');
 
 const PROJECT_OWNERSHIP_FIELDS = ['projectManager', 'team.user'];
+
+// KPI ledger: Done cards are hard-deleted after 10 days, so each completion is recorded the moment it happens.
+// Idempotent, and a failure here must never fail the card request.
+const recordCardCompletion = async (card) => {
+  try {
+    await CardCompletion.record(card, card.doneAt || new Date());
+  } catch (err) {
+    console.error('[kpi] Could not record card completion:', err.message);
+  }
+};
 
 const nextProjectCode = async (prefix, excludeId = null) => {
   const codeFilter = { code: new RegExp(`^${escapeRegex(prefix)}-\\d+$`, 'i') };
@@ -376,6 +387,12 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
     payload.code = await nextProjectCode(naming.prefix, req.params.id);
   }
 
+  // Completion date (used by the KPI "projects completed" metric): set on completion, cleared on restart
+  if (payload.status && payload.status !== previousStatus) {
+    if (payload.status === 'completed') payload.actualEndDate = new Date();
+    else if (previousStatus === 'completed') payload.actualEndDate = null;
+  }
+
   project = await Project.findByIdAndUpdate(req.params.id, payload, {
     new: true,
     runValidators: true
@@ -494,6 +511,8 @@ exports.createCard = asyncHandler(async (req, res, next) => {
     recurrenceSeriesId
   });
 
+  if (card.status === 'done') await recordCardCompletion(card);
+
   card.assignees.forEach(userId => {
     notifyCardAssignment({ cardId: card._id, userId, assignedBy: req.user._id })
       .catch(err => console.error('[notifications] Card assignment email failed:', err));
@@ -581,6 +600,8 @@ exports.updateCard = asyncHandler(async (req, res, next) => {
   }
 
   await card.save();
+
+  if (transitioningToDone) await recordCardCompletion(card);
 
   // On first transition into Done, spawn the next occurrence for recurring cards
   if (transitioningToDone && card.recurrence?.type && card.recurrence.type !== 'none') {

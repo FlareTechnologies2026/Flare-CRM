@@ -1,0 +1,31 @@
+const express = require('express');
+const router = express.Router();
+const { protect, checkPermission } = require('../middleware/auth');
+const { validate } = require('../middleware/validate');
+const v = require('../validators/kpi');
+const c = require('../controllers/kpiController');
+
+router.use(protect);
+
+// Any signed-in user: their own KPIs. Ownership and window rules for entries are enforced in the service.
+router.get('/meta', c.getMeta);
+router.get('/my', c.getMy);
+router.get('/assignments/:id', c.getAssignment);
+router.post('/assignments/:id/entries', validate(v.entry), c.addEntry);
+
+// Other people's results: kpis.view_all or kpis.manage (the controller also lets a user ask for themselves)
+router.get('/results', c.getResults);
+
+// The library: kpis.manage
+const manage = checkPermission('kpis.manage');
+router.get('/definitions', manage, c.listDefinitions);
+router.post('/definitions', manage, validate(v.createDefinition), c.createDefinition);
+router.put('/definitions/:id', manage, validate(v.updateDefinition), c.updateDefinition);
+router.post('/definitions/:id/archive', manage, c.archiveDefinition);
+router.post('/definitions/:id/unarchive', manage, c.unarchiveDefinition);
+router.get('/definitions/:id/assignments', manage, c.listDefinitionAssignments);
+router.post('/definitions/:id/assignments', manage, validate(v.addAssignment), c.addAssignment);
+router.put('/assignments/:id', manage, validate(v.setTarget), c.updateAssignment);
+router.delete('/assignments/:id', manage, c.endAssignment);
+
+module.exports = router;

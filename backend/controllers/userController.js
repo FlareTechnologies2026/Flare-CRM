@@ -4,6 +4,7 @@ const Project = require('../models/Project');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
+const kpiAssignments = require('../services/kpi/assignments');
 
 // @desc    Get all users
 // @route   GET /api/users
@@ -80,7 +81,9 @@ exports.createUser = asyncHandler(async (req, res, next) => {
   } else if (canSetPermissions) {
     payload.permissions = [...new Set(payload.permissions)];
   }
+  if (payload.jobRole === '') payload.jobRole = null;
   const user = await User.create(payload);
+  await kpiAssignments.safeSyncUser(user); // role KPIs for the new person (failures are logged, never fatal)
 
   res.status(201).json({
     success: true,
@@ -119,10 +122,18 @@ exports.updateUser = asyncHandler(async (req, res, next) => {
     delete req.body.password;
   }
 
+  if (req.body.jobRole === '') req.body.jobRole = null;
+  const before = { jobRole: user.jobRole || null, isActive: user.isActive };
+
   user = await User.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
     runValidators: true
   }).select('-password');
+
+  // Job role or active state changed: re-sync that person's role KPIs
+  if ((user.jobRole || null) !== before.jobRole || user.isActive !== before.isActive) {
+    await kpiAssignments.safeSyncUser(user);
+  }
 
   res.status(200).json({
     success: true,
@@ -150,6 +161,8 @@ exports.deleteUser = asyncHandler(async (req, res, next) => {
     return next(new AppError('Cannot delete a superadmin account', 403));
   }
 
+  // The user is hard-deleted, so end their KPI assignments first (their results are kept)
+  try { await kpiAssignments.endUserAssignments(user._id); } catch (err) { console.error('[kpi] endUserAssignments failed:', err.message); }
   await User.findByIdAndDelete(req.params.id);
 
   res.status(200).json({

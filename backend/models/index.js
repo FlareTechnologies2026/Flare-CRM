@@ -18,6 +18,10 @@ const Meeting = require('./Meeting');
 const Broadcast = require('./Broadcast');
 const BroadcastDelivery = require('./BroadcastDelivery');
 const BroadcastAttachment = require('./BroadcastAttachment');
+const KpiDefinition = require('./KpiDefinition');
+const KpiAssignment = require('./KpiAssignment');
+const KpiPeriodResult = require('./KpiPeriodResult');
+const CardCompletion = require('./CardCompletion');
 
 module.exports = {
   User,
@@ -39,5 +43,9 @@ module.exports = {
   Meeting,
   Broadcast,
   BroadcastDelivery,
-  BroadcastAttachment
+  BroadcastAttachment,
+  KpiDefinition,
+  KpiAssignment,
+  KpiPeriodResult,
+  CardCompletion
 };

@@ -9,6 +9,7 @@ import {
   Bars3Icon, SunIcon, MoonIcon,
   UserCircleIcon, ArrowRightOnRectangleIcon, Cog6ToothIcon,
 } from '@heroicons/react/24/outline';
+import { jobRoleLabel } from '../../utils/jobRoles';
 
 const Header = ({ onMenuClick }) => {
   const { user, logout, isSuperAdmin } = useAuth();
@@ -110,7 +111,7 @@ const Header = ({ onMenuClick }) => {
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-xs leading-tight" style={{ color: theme.accent }}>
-                {user?.title || user?.role}
+                {jobRoleLabel(user?.jobRole) || user?.title || user?.role}
               </p>
             </div>
           </Menu.Button>

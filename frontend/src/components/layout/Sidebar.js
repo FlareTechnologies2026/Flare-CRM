@@ -19,7 +19,9 @@ import {
   ShieldCheckIcon,
   MegaphoneIcon,
   CalendarIcon,
+  PresentationChartLineIcon,
 } from '@heroicons/react/24/outline';
+import { jobRoleLabel } from '../../utils/jobRoles';
 
 import { BILLING_ENABLED } from '../../config/features';
 
@@ -27,6 +29,7 @@ const BILLING_NAV = new Set(['/quotes', '/invoices']);
 
 const ALL_NAV_ITEMS = [
   { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, permission: null },
+  { name: 'KPIs', href: '/kpis', icon: PresentationChartLineIcon, permission: null },
   { name: 'Leads and Investors', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
   { name: 'Clients', href: '/clients', icon: BuildingOfficeIcon, permission: 'clients.view' },
   { name: 'Projects', href: '/projects', icon: FolderIcon, permission: 'projects.view' },
@@ -63,8 +66,8 @@ const Sidebar = ({ isOpen, onClose }) => {
     hasPermission(user, item.permission)
   );
 
-  const roleLabel = {
-    superadmin: 'CEO · Super Admin',
+  const jobLabel = jobRoleLabel(user?.jobRole); // what they do (drives their KPIs); preferred over the access level
+  const roleLabel = (user?.role === 'superadmin' ? 'CEO · Super Admin' : jobLabel) || {
     admin: 'Admin',
     fte: user?.title || 'Team Member',
     project_manager: user?.title || 'Project Manager',

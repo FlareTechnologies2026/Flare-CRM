@@ -18,6 +18,7 @@ import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import { userAPI } from '../services/api';
 import toast from 'react-hot-toast';
+import { JOB_ROLES, jobRoleLabel } from '../utils/jobRoles';
 
 const Team = () => {
   const [users, setUsers] = useState([]);
@@ -38,6 +39,7 @@ const Team = () => {
     phone: '',
     role: 'fte',
     department: '',
+    jobRole: '',
     skills: '',
     password: ''
   });
@@ -92,6 +94,7 @@ const Team = () => {
         phone: formData.phone,
         role: formData.role,
         department: formData.department,
+        jobRole: formData.jobRole,
         skills: formData.skills.split(',').map(s => s.trim()).filter(Boolean)
       };
       await userAPI.update(selectedUser._id, data);
@@ -112,6 +115,7 @@ const Team = () => {
       phone: '',
       role: 'fte',
       department: '',
+      jobRole: '',
       skills: '',
       password: ''
     });
@@ -127,6 +131,7 @@ const Team = () => {
       phone: user.phone || '',
       role: user.role || 'fte',
       department: user.department || '',
+      jobRole: user.jobRole || '',
       skills: user.skills?.join(', ') || '',
       password: ''
     });
@@ -597,6 +602,19 @@ const Team = () => {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Job role <span className="font-normal text-gray-400">(sets which KPIs they get)</span>
+            </label>
+            <select
+              value={formData.jobRole}
+              onChange={(e) => setFormData({ ...formData, jobRole: e.target.value })}
+              className="input"
+            >
+              <option value="">— None —</option>
+              {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Skills
             </label>
             <input
@@ -720,6 +738,19 @@ const Team = () => {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Job role <span className="font-normal text-gray-400">(sets which KPIs they get)</span>
+            </label>
+            <select
+              value={formData.jobRole}
+              onChange={(e) => setFormData({ ...formData, jobRole: e.target.value })}
+              className="input"
+            >
+              <option value="">— None —</option>
+              {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Skills
             </label>
             <input
@@ -763,7 +794,7 @@ const Team = () => {
                 <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
                   {selectedUser.firstName} {selectedUser.lastName}
                 </h3>
-                <p className="text-gray-500 dark:text-gray-400">{selectedUser.department || 'No department'}</p>
+                <p className="text-gray-500 dark:text-gray-400">{jobRoleLabel(selectedUser.jobRole) || selectedUser.department || 'No department'}</p>
                 <div className="flex items-center gap-2 mt-2">
                   <span className={`text-xs font-medium px-3 py-1 rounded-full ${getRoleColor(selectedUser.role)}`}>
                     {formatRole(selectedUser.role)}

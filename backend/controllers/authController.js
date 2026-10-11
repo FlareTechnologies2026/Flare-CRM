@@ -1,12 +1,14 @@
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
+const kpiAssignments = require('../services/kpi/assignments');
 
 // @desc    Register user
 // @route   POST /api/auth/register
 // @access  Private/Admin
 exports.register = asyncHandler(async (req, res, next) => {
   const { firstName, lastName, email, password, role, phone, department, skills } = req.body;
+  const jobRole = req.body.jobRole || null;
 
   // Check if user exists
   const existingUser = await User.findOne({ email });
@@ -22,8 +24,10 @@ exports.register = asyncHandler(async (req, res, next) => {
     role,
     phone,
     department,
-    skills
+    skills,
+    jobRole
   });
+  await kpiAssignments.safeSyncUser(user);
 
   // Log action
   await AuditLog.log({

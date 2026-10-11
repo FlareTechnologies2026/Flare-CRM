@@ -17,6 +17,8 @@ import { formatDate } from '../utils/dateUtils';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
 import { BILLING_ENABLED } from '../config/features';
+import { jobRoleLabel } from '../utils/jobRoles';
+import MyKpisWidget from '../components/kpis/MyKpisWidget';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
 
@@ -374,6 +376,7 @@ const DevDashboard = ({ data, theme, user }) => {
         <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>Your assigned projects and tasks.</p>
       </div>
       <MyWork theme={theme} />
+      <MyKpisWidget theme={theme} />
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {stats.map((s,i) => (
           <Link key={i} to={s.link} className="rounded-2xl p-5 hover:-translate-y-1 transition-all duration-300"
@@ -421,10 +424,11 @@ const InternDashboard = ({ data, theme, user }) => {
       <div>
         <h1 className="text-2xl font-bold" style={{ color: theme.textPrimary }}>Hey, {user?.firstName} 👋</h1>
         <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>
-          {user?.title || 'Intern'} · Flare Technologies
+          {jobRoleLabel(user?.jobRole) || user?.title || 'Intern'} · Flare Technologies
         </p>
       </div>
       <MyWork theme={theme} />
+      <MyKpisWidget theme={theme} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {taskStats.map((s,i) => (
           <Link key={i} to={s.link} className="rounded-2xl p-6 hover:-translate-y-1 transition-all duration-300"
