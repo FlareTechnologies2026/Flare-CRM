@@ -223,6 +223,7 @@ export const kpiAPI = {
   getDefinitions: (params) => api.get('/kpis/definitions', { params }),
   createDefinition: (data) => api.post('/kpis/definitions', data),
   updateDefinition: (id, data) => api.put(`/kpis/definitions/${id}`, data),
+  deleteDefinition: (id) => api.delete(`/kpis/definitions/${id}`),
   archiveDefinition: (id) => api.post(`/kpis/definitions/${id}/archive`),
   unarchiveDefinition: (id) => api.post(`/kpis/definitions/${id}/unarchive`),
   getDefinitionAssignments: (id) => api.get(`/kpis/definitions/${id}/assignments`),

@@ -34,6 +34,7 @@ const LibraryTab = () => {
   const [editor, setEditor] = useState(null);       // { definition, defaultJobRole }
   const [assignees, setAssignees] = useState(null); // definition
   const [archiving, setArchiving] = useState(null); // definition
+  const [deleting, setDeleting] = useState(null);   // definition
   const [busy, setBusy] = useState(false);
   const { meta, metric } = useKpiMeta();
 
@@ -56,6 +57,16 @@ const LibraryTab = () => {
       setArchiving(null);
       reload();
     } catch (err) { toast.error(err.response?.data?.message || 'Could not archive the KPI.'); } finally { setBusy(false); }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await kpiAPI.deleteDefinition(deleting._id);
+      toast.success('KPI deleted');
+      setDeleting(null);
+      reload();
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not delete the KPI.'); } finally { setBusy(false); }
   };
 
   const unarchive = async (def) => {
@@ -120,12 +131,16 @@ const LibraryTab = () => {
                       <Menu.Button aria-label={`Actions for ${d.name}`} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><EllipsisVerticalIcon className="h-5 w-5" /></Menu.Button>
                       <Menu.Items className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg focus:outline-none dark:border-gray-600 dark:bg-gray-800">
                         {archived ? (
-                          <MenuItem onClick={() => unarchive(d)}>Unarchive</MenuItem>
+                          <>
+                            <MenuItem onClick={() => unarchive(d)}>Unarchive</MenuItem>
+                            <MenuItem danger onClick={() => setDeleting(d)}>Delete</MenuItem>
+                          </>
                         ) : (
                           <>
                             <MenuItem onClick={() => setEditor({ definition: d, defaultJobRole: null })}>Edit</MenuItem>
                             <MenuItem onClick={() => setAssignees(d)}>Manage assignees</MenuItem>
-                            <MenuItem danger onClick={() => setArchiving(d)}>Archive</MenuItem>
+                            <MenuItem onClick={() => setArchiving(d)}>Archive</MenuItem>
+                            <MenuItem danger onClick={() => setDeleting(d)}>Delete</MenuItem>
                           </>
                         )}
                       </Menu.Items>
@@ -150,6 +165,22 @@ const LibraryTab = () => {
         <div className="mt-5 flex justify-end gap-3">
           <button type="button" className="btn btn-secondary" onClick={() => setArchiving(null)} disabled={busy}>Cancel</button>
           <button type="button" className="btn btn-danger" onClick={archive} disabled={busy}>{busy ? 'Archiving…' : 'Archive'}</button>
+        </div>
+      </Modal>
+      <Modal isOpen={Boolean(deleting)} onClose={busy ? () => {} : () => setDeleting(null)} title="Delete this KPI?" size="sm">
+        <div className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
+          <p>
+            <strong>{deleting?.name}</strong> will be permanently deleted
+            {deleting && deleting.resultCount > 0
+              ? <>, together with its {deleting.assigneeCount} current {deleting.assigneeCount === 1 ? 'assignment' : 'assignments'} and {deleting.resultCount === 1 ? 'its 1 recorded period result' : `all ${deleting.resultCount} recorded period results`} (including any values people entered).</>
+              : <> and removed from everyone it is assigned to.</>}
+          </p>
+          <p className="font-medium text-red-600 dark:text-red-400">This can't be undone.</p>
+          {!deleting?.isArchived && <p>If you only want it to stop appearing, archive it instead: archiving keeps the history and can be reversed.</p>}
+        </div>
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" className="btn btn-secondary" onClick={() => setDeleting(null)} disabled={busy}>Cancel</button>
+          <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
         </div>
       </Modal>
     </div>

@@ -93,3 +93,114 @@ export function mapLeadRow(row, index) {
 
   return { payload, flags, rawName };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Investors. Unlike leads there is no fixed export format, so headers are matched loosely
+// (case, spaces and punctuation ignored, a few common aliases). Unlike leads, a row without a usable email is
+// SKIPPED rather than given a placeholder: an investor's email is the address broadcasts are sent to.
+// ---------------------------------------------------------------------------------------------
+const normHeader = (h) => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const INVESTOR_ALIASES = {
+  name: ['name', 'investorname', 'fullname', 'contactname', 'contact'],
+  firstName: ['firstname', 'first'],
+  lastName: ['lastname', 'surname', 'last'],
+  company: ['company', 'companyname', 'firm', 'fund', 'organisation', 'organization'],
+  email: ['email', 'emailaddress', 'emailid'],
+  phone: ['phone', 'phonenumber', 'mobile', 'telephone'],
+  jobTitle: ['jobtitle', 'title', 'designation', 'position'],
+  website: ['website', 'url', 'site'],
+  investorType: ['investortype', 'type'],
+  status: ['status'],
+  investmentFocus: ['investmentfocus', 'focus', 'sectors', 'sector'],
+  ticketMin: ['ticketmin', 'minticket', 'minimumticket', 'ticketsizemin'],
+  ticketMax: ['ticketmax', 'maxticket', 'maximumticket', 'ticketsizemax'],
+  source: ['source', 'leadsource'],
+  notes: ['notes', 'note', 'comments', 'remarks'],
+};
+
+const INVESTOR_STATUS_KEYS = ['prospect', 'contacted', 'interested', 'committed', 'passed'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function investorType(raw) {
+  const t = normHeader(raw);
+  if (t.includes('angel')) return 'angel';
+  if (t.includes('venture') || t === 'vc') return 'venture_capital';
+  if (t.includes('privateequity') || t === 'pe') return 'private_equity';
+  if (t.includes('family')) return 'family_office';
+  if (t.includes('corporate') || t === 'cvc') return 'corporate';
+  return 'other';
+}
+
+const money = (raw) => {
+  const n = parseFloat(String(raw || '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : undefined;
+};
+
+// Maps one parsed CSV row to an investorAPI.create payload.
+// Returns { payload, errors, flags, rawName }; a row with any `errors` is skipped, not imported.
+export function mapInvestorRow(row) {
+  const byKey = {};
+  Object.entries(row).forEach(([h, v]) => { byKey[normHeader(h)] = String(v ?? '').trim(); });
+  const get = (field) => {
+    for (const alias of INVESTOR_ALIASES[field]) if (byKey[alias]) return byKey[alias];
+    return '';
+  };
+
+  const errors = [];
+  const flags = { placeholderName: false };
+
+  let firstName = get('firstName');
+  let lastName = get('lastName');
+  const fullName = get('name');
+  if (!firstName && fullName) {
+    const tokens = fullName.split(/\s+/).filter(Boolean);
+    firstName = tokens[0] || '';
+    lastName = lastName || tokens.slice(1).join(' ');
+  }
+  const company = get('company');
+  const isCompany = !firstName && Boolean(company); // just a firm, no person
+
+  if (!firstName && !company) errors.push('No name or company');
+  if (firstName && !lastName) { lastName = '\u2014'; flags.placeholderName = true; }
+
+  const email = get('email').toLowerCase();
+  if (!email) errors.push('Missing email');
+  else if (!EMAIL_RE.test(email)) errors.push('Invalid email');
+
+  const status = normHeader(get('status'));
+  const min = money(get('ticketMin'));
+  const max = money(get('ticketMax'));
+  if (min !== undefined && max !== undefined && min > max) errors.push('Minimum ticket exceeds maximum');
+
+  const payload = {
+    entityType: isCompany ? 'company' : 'individual',
+    email,
+    investorType: investorType(get('investorType')),
+    status: INVESTOR_STATUS_KEYS.includes(status) ? status : 'prospect',
+    tags: ['imported'],
+  };
+  if (isCompany) payload.company = company;
+  else {
+    payload.firstName = firstName;
+    payload.lastName = lastName;
+    if (company) payload.company = company;
+    if (get('jobTitle')) payload.jobTitle = get('jobTitle');
+  }
+  if (get('phone')) payload.phone = get('phone');
+  if (get('website')) payload.website = get('website');
+  if (get('investmentFocus')) payload.investmentFocus = get('investmentFocus').slice(0, 200);
+  if (get('source')) payload.source = get('source').slice(0, 100);
+  if (get('notes')) payload.notes = get('notes').slice(0, 5000);
+  if (min !== undefined || max !== undefined) payload.ticketSize = { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), currency: 'USD' };
+
+  const rawName = [firstName, firstName ? lastName : '', company && !firstName ? company : ''].join(' ').replace(/\u2014/g, '').trim() || email;
+  return { payload, errors, flags, rawName };
+}
+
+// A downloadable example of the columns the importer understands
+export const INVESTOR_CSV_TEMPLATE = [
+  'Name,Company,Email,Phone,Job Title,Website,Investor Type,Status,Investment Focus,Ticket Min,Ticket Max,Source,Notes',
+  'Asha Rao,Seed Fund One,asha@seedfund-example.com,+91 98765 43210,Partner,https://seedfund-example.com,Venture capital,Contacted,B2B SaaS,50000,250000,Referral,Met at a demo day',
+  ',Family Capital Partners,office@familycapital-example.com,,,,Family office,Prospect,Consumer brands,,,,',
+].join('\n');

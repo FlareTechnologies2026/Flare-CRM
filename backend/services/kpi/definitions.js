@@ -1,4 +1,4 @@
-// The KPI library: creating, editing and archiving definitions, with the rule that how a KPI is measured is locked
+// The KPI library: creating, editing, archiving and deleting definitions, with the rule that how a KPI is measured is locked
 // once it has results (so history can't be silently rewritten).
 const KpiDefinition = require('../../models/KpiDefinition');
 const KpiAssignment = require('../../models/KpiAssignment');
@@ -139,6 +139,24 @@ async function unarchive(actor, id, now = new Date()) {
   return { definition: def.toObject(), restored: synced.created };
 }
 
+// Permanently removes a KPI and everything recorded against it: every assignment and every period result (including
+// manual entries). Unlike archiving this cannot be undone, so the UI asks for confirmation and recommends archiving.
+async function remove(actor, id) {
+  const def = await KpiDefinition.findById(id);
+  if (!def) throw new AppError('KPI not found', 404);
+  // results first, then assignments, then the definition: if this stops part way, running it again finishes the job
+  const results = await KpiPeriodResult.deleteMany({ definition: def._id });
+  const ended = await KpiAssignment.deleteMany({ definition: def._id });
+  await KpiDefinition.deleteOne({ _id: def._id });
+  const counts = { assignments: ended.deletedCount || 0, results: results.deletedCount || 0 };
+  await AuditLog.log({
+    user: actor._id, action: 'delete', entity: 'kpi', entityId: def._id,
+    description: `Deleted KPI "${def.name}" (${counts.assignments} assignments and ${counts.results} period results removed)`,
+    changes: { before: { name: def.name, jobRole: def.jobRole, source: def.source, metricKey: def.metricKey || null, frequency: def.frequency, isArchived: def.isArchived, ...counts } }
+  });
+  return { id: key(def._id), ...counts };
+}
+
 async function list({ jobRole, archived } = {}) {
   const filter = { isArchived: archived === true || archived === 'true' };
   if (jobRole === 'none') filter.jobRole = null;
@@ -149,8 +167,11 @@ async function list({ jobRole, archived } = {}) {
     { $group: { _id: '$definition', n: { $sum: 1 } } }
   ]);
   const by = new Map(counts.map((c) => [key(c._id), c.n]));
-  const withResults = new Set((await KpiPeriodResult.distinct('definition', { definition: { $in: defs.map((d) => d._id) } })).map(key));
-  return defs.map((d) => ({ ...d, assigneeCount: by.get(key(d._id)) || 0, hasResults: withResults.has(key(d._id)) }));
+  const resultCounts = new Map((await KpiPeriodResult.aggregate([
+    { $match: { definition: { $in: defs.map((d) => d._id) } } },
+    { $group: { _id: '$definition', n: { $sum: 1 } } }
+  ])).map((c) => [key(c._id), c.n]));
+  return defs.map((d) => ({ ...d, assigneeCount: by.get(key(d._id)) || 0, hasResults: resultCounts.has(key(d._id)), resultCount: resultCounts.get(key(d._id)) || 0 }));
 }
 
 // Active assignees of a definition with target and current-period status
@@ -179,4 +200,4 @@ async function listAssignments(viewer, id, now = new Date()) {
   };
 }
 
-module.exports = { create, update, archive, unarchive, list, listAssignments, LOCKED_MESSAGE };
+module.exports = { create, update, archive, unarchive, remove, list, listAssignments, LOCKED_MESSAGE };

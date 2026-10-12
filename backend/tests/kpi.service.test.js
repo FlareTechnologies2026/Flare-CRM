@@ -160,6 +160,43 @@ test('archive ends every assignment but keeps results; unarchive restores the ro
   assert.equal((await AuditLog.find({ entity: 'kpi', description: /Archived|Unarchived/ })).length, 2);
 });
 
+test('delete removes the KPI with its assignments and results, leaves other KPIs alone, and is audit-logged', async () => {
+  const actor = await boss();
+  const u = await poster();
+  const doomed = await manualDef(actor);
+  const keeper = await manualDef(actor, { name: 'Engagement', unit: 'percent', accumulates: false, defaultTarget: 4 });
+  await assignmentsSvc.syncUser(u, { now: NOW });
+  await results.addEntry(u, (await assignmentOf(u, doomed))._id, { value: 5 }, NOW);
+  await results.closeDuePeriods(NOV);                                     // a closed result as well as an open one
+  await results.ensureCurrentPeriods(NOV);
+  assert.equal(await KpiPeriodResult.countDocuments({ definition: doomed._id }), 2);
+  const listed = (await definitions.list({ archived: false })).find((d) => String(d._id) === String(doomed._id));
+  assert.equal(listed.resultCount, 2);
+
+  const out = await definitions.remove(actor, doomed._id);
+  assert.deepEqual([out.assignments, out.results], [1, 2]);
+  assert.equal(await KpiDefinition.countDocuments({ _id: doomed._id }), 0);
+  assert.equal(await KpiAssignment.countDocuments({ definition: doomed._id }), 0);
+  assert.equal(await KpiPeriodResult.countDocuments({ definition: doomed._id }), 0);
+  assert.equal(await KpiAssignment.countDocuments({ definition: keeper._id }), 1);   // another KPI of the same person is untouched
+  assert.equal(await KpiPeriodResult.countDocuments({ definition: keeper._id }), 2);
+  const log = await AuditLog.findOne({ entity: 'kpi', action: 'delete' });
+  assert.match(log.description, /Deleted KPI "Posts published" \(1 assignments and 2 period results removed\)/);
+  assert.equal(log.changes.before.name, 'Posts published');
+
+  await assert.rejects(definitions.remove(actor, doomed._id), (e) => e.statusCode === 404);   // already gone
+});
+
+test('an archived KPI can be deleted too', async () => {
+  const actor = await boss();
+  const u = await poster();
+  const def = await manualDef(actor);
+  await assignmentsSvc.syncUser(u, { now: NOW });
+  await definitions.archive(actor, def._id, NOW);
+  await definitions.remove(actor, def._id);
+  assert.deepEqual([await KpiDefinition.countDocuments(), await KpiAssignment.countDocuments(), await KpiPeriodResult.countDocuments()], [0, 0, 0]);
+});
+
 test('individual assignments: per-person targets, 409 on a duplicate, refused for inactive people', async () => {
   const actor = await boss();
   const def = await manualDef(actor, { jobRole: null, defaultTarget: 7 });
@@ -653,6 +690,23 @@ test('permissions over HTTP: own KPIs for everyone, view_all for the Team view, 
     assert.equal(my.counts.onTrack + my.counts.atRisk + my.counts.offTrack + my.counts.other, 1);
     assert.equal(my.progress.isCurrent, true);
     assert.equal(my.hasJobRole, true);
+  });
+});
+
+test('DELETE /definitions/:id needs kpis.manage and answers 404 for unknown ids', async () => {
+  const actor = await boss();
+  const viewer = await mkUser('viewer@x.com', { permissions: ['kpis.view_all'] });
+  const manager = await mkUser('manager@x.com', { role: 'admin', permissions: ['kpis.manage'] });
+  const def = await manualDef(actor);
+  await withApp(async ({ call: api, tokenFor }) => {
+    assert.equal((await api('DELETE', `/definitions/${def._id}`)).status, 401);
+    assert.equal((await api('DELETE', `/definitions/${def._id}`, tokenFor(viewer))).status, 403);
+    assert.equal(await KpiDefinition.countDocuments({ _id: def._id }), 1);            // nothing happened
+    assert.equal((await api('DELETE', '/definitions/not-an-id', tokenFor(manager))).status, 404);
+    const ok = await api('DELETE', `/definitions/${def._id}`, tokenFor(manager));
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).data.id, String(def._id));
+    assert.equal(await KpiDefinition.countDocuments({ _id: def._id }), 0);
   });
 });
 

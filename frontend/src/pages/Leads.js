@@ -19,6 +19,7 @@ import { Card, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
+import ImportInvestorsModal from '../components/leads/ImportInvestorsModal';
 import EntityTypeSwitch, { EntityBadge } from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
 import { CategoryBadge, CategoryRadio } from '../components/leads/CategoryBadge';
@@ -50,6 +51,8 @@ const Leads = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showInvestorImport, setShowInvestorImport] = useState(false);
+  const [investorReloadKey, setInvestorReloadKey] = useState(0);
   const [services, setServices] = useState([]);
   const [salesReps, setSalesReps] = useState([]);
   const [formData, setFormData] = useState({
@@ -211,6 +214,15 @@ const Leads = () => {
             Import CSV
           </button>
           )}
+          {tab === 'investors' && hasPerm(user, 'leads.create') && (
+          <button
+            onClick={() => setShowInvestorImport(true)}
+            className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+          >
+            <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
+            Import CSV
+          </button>
+          )}
           {tab === 'leads' ? (
             hasPerm(user, 'leads.create') && (
             <button
@@ -266,6 +278,7 @@ const Leads = () => {
           canEdit={hasPerm(user, 'leads.edit')}
           canDelete={hasPerm(user, 'leads.delete')}
           createRequest={investorCreateRequest}
+          reloadKey={investorReloadKey}
           onChanged={refreshCounts}
         />
       ) : (
@@ -791,6 +804,11 @@ const Leads = () => {
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         onComplete={fetchLeads}
+      />
+      <ImportInvestorsModal
+        isOpen={showInvestorImport}
+        onClose={() => setShowInvestorImport(false)}
+        onComplete={() => { setInvestorReloadKey((n) => n + 1); refreshCounts(); }}
       />
     </div>
   );

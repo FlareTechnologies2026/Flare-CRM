@@ -126,6 +126,10 @@ exports.unarchiveDefinition = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await definitions.unarchive(req.user, req.params.id) });
 });
 
+exports.deleteDefinition = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await definitions.remove(req.user, req.params.id) });
+});
+
 exports.listDefinitionAssignments = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await definitions.listAssignments(req.user, req.params.id) });
 });

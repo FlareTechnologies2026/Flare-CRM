@@ -51,7 +51,7 @@ const ticketText = (t) => {
 };
 
 // The Investors tab of Leads and Investors: list, filters, and a create/edit modal.
-const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, onChanged }) => {
+const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKey, onChanged }) => {
   const { isAdmin } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -89,6 +89,13 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, onChange
   }, [pagination.page, pagination.limit, debounced, filters]);
 
   useEffect(() => { load(); }, [load]);
+
+  // The page bumps reloadKey after a CSV import
+  const lastReloadKey = useRef(reloadKey);
+  useEffect(() => {
+    if (reloadKey !== lastReloadKey.current) { lastReloadKey.current = reloadKey; load(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
 
   useEffect(() => {
     if (isAdmin) userAPI.getAssignable().then((r) => setTeam(r.data.data || [])).catch(() => {});

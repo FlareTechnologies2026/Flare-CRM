@@ -21,6 +21,7 @@ const manage = checkPermission('kpis.manage');
 router.get('/definitions', manage, c.listDefinitions);
 router.post('/definitions', manage, validate(v.createDefinition), c.createDefinition);
 router.put('/definitions/:id', manage, validate(v.updateDefinition), c.updateDefinition);
+router.delete('/definitions/:id', manage, c.deleteDefinition);
 router.post('/definitions/:id/archive', manage, c.archiveDefinition);
 router.post('/definitions/:id/unarchive', manage, c.unarchiveDefinition);
 router.get('/definitions/:id/assignments', manage, c.listDefinitionAssignments);
