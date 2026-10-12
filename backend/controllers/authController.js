@@ -2,6 +2,7 @@ const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const kpiAssignments = require('../services/kpi/assignments');
+const roles = require('../services/roles');
 
 // @desc    Register user
 // @route   POST /api/auth/register
@@ -9,6 +10,7 @@ const kpiAssignments = require('../services/kpi/assignments');
 exports.register = asyncHandler(async (req, res, next) => {
   const { firstName, lastName, email, password, role, phone, skills } = req.body;
   const jobRole = req.body.jobRole || null;
+  if (role) await roles.assertRoleExists(role);
 
   // Check if user exists
   const existingUser = await User.findOne({ email });
@@ -106,7 +108,7 @@ exports.login = asyncHandler(async (req, res, next) => {
     userAgent: req.get('User-Agent')
   });
 
-  sendTokenResponse(user, 200, res);
+  await sendTokenResponse(user, 200, res);
 });
 
 // @desc    Get current logged in user
@@ -117,7 +119,7 @@ exports.getMe = asyncHandler(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: user
+    data: { ...user.toJSON(), roleName: await roles.roleNameFor(user.role) }
   });
 });
 
@@ -172,7 +174,7 @@ exports.updatePassword = asyncHandler(async (req, res, next) => {
     userAgent: req.get('User-Agent')
   });
 
-  sendTokenResponse(user, 200, res);
+  await sendTokenResponse(user, 200, res);
 });
 
 // @desc    Logout user
@@ -199,12 +201,12 @@ exports.logout = asyncHandler(async (req, res, next) => {
 // Returns the full user document (permissions included) — safe to do because
 // the schema's toJSON transform strips password/reset-token fields on
 // serialization regardless of how the document was queried.
-const sendTokenResponse = (user, statusCode, res) => {
+const sendTokenResponse = async (user, statusCode, res) => {
   const token = user.getSignedJwtToken();
 
   res.status(statusCode).json({
     success: true,
     token,
-    data: user
+    data: { ...user.toJSON(), roleName: await roles.roleNameFor(user.role) }
   });
 };

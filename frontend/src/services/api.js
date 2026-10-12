@@ -286,6 +286,13 @@ export const teamAPI = {
   getMember: (id, params) => api.get(`/team/members/${id}`, { params })
 };
 
+export const roleAPI = {
+  getAll: () => api.get('/admin/roles'),
+  create: (data) => api.post('/admin/roles', data),
+  update: (key, data) => api.put(`/admin/roles/${key}`, data),
+  remove: (key, data) => api.delete(`/admin/roles/${key}`, { data })
+};
+
 export const adminAPI = {
   getUsers: (params) => api.get('/admin/users', { params }),
   updateUserRole: (id, data) => api.put(`/admin/users/${id}/role`, data),

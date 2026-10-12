@@ -3,7 +3,7 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
-const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
+const roles = require('../services/roles');
 const kpiAssignments = require('../services/kpi/assignments');
 
 // @desc    Get all users
@@ -74,9 +74,10 @@ exports.createUser = asyncHandler(async (req, res, next) => {
   // only a fallback when none were sent. Editing permissions is otherwise
   // superadmin-only (see admin routes), so a non-superadmin creator can't use this
   // endpoint to grant a custom set — they always get the role defaults.
+  if (payload.role) await roles.assertRoleExists(payload.role);
   const canSetPermissions = req.user.role === 'superadmin' && Array.isArray(payload.permissions);
   if (!canSetPermissions && payload.role && payload.role !== 'superadmin') {
-    payload.permissions = ACCESS_LEVEL_DEFAULTS[payload.role] || [];
+    payload.permissions = await roles.defaultPermissionsFor(payload.role);
   } else if (canSetPermissions) {
     payload.permissions = [...new Set(payload.permissions)];
   }

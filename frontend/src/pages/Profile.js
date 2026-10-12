@@ -109,7 +109,7 @@ const Profile = () => {
                 </div>
                 <div>
                   <p className="font-semibold text-gray-900 dark:text-white">{user?.firstName} {user?.lastName}</p>
-                  <p className="text-sm text-gray-500 capitalize">{user?.role?.replace('_', ' ')}</p>
+                  <p className="text-sm text-gray-500 capitalize">{user?.roleName || user?.role?.replace('_', ' ')}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">

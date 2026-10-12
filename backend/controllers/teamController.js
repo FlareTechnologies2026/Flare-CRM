@@ -2,6 +2,7 @@
 // listForPeriods), so it is identical to what the KPI pages show. Work context (cards, projects, leave) comes from
 // services/analytics/work.js. KPI data is returned only to viewers allowed to see everyone's KPIs.
 const User = require('../models/User');
+const Role = require('../models/Role');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { parseDate, parseFrequency, parseObjectId, clampInt } = require('../utils/analyticsParams');
 const periodsSvc = require('../services/kpi/periods');
@@ -126,7 +127,8 @@ exports.getMembers = asyncHandler(async (req, res) => {
   }
   // an explicit allow-list: never password, reset fields or hourlyRate
   const members = await User.find(filter).select('firstName lastName email phone jobRole role skills isActive avatar').sort({ firstName: 1, lastName: 1 }).limit(MAX_MEMBERS).lean();
-  res.json({ success: true, data: members });
+  const names = new Map((await Role.find().select('key name').lean()).map((r) => [r.key, r.name]));
+  res.json({ success: true, data: members.map((m) => ({ ...m, roleName: names.get(m.role) || null })) });
 });
 
 // ---------------------------------------------------------------------------------------------
