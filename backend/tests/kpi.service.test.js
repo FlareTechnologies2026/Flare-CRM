@@ -298,13 +298,13 @@ test('closeDuePeriods freezes the auto value, stores status and explanation, is 
   await mkCompletion([d], new Date('2026-10-20T10:00:00Z'));
   await mkCompletion([d], new Date('2026-11-02T10:00:00Z'));              // belongs to November
 
-  assert.deepEqual(await results.closeDuePeriods(new Date('2026-10-20T00:00:00Z')), { closed: 0 }); // nothing has ended yet
-  assert.deepEqual(await results.closeDuePeriods(NOV), { closed: 1 });
+  assert.equal((await results.closeDuePeriods(new Date('2026-10-20T00:00:00Z'))).closed, 0); // nothing has ended yet
+  assert.equal((await results.closeDuePeriods(NOV)).closed, 1);
   const r = await resultOf(a);
   assert.deepEqual([r.state, r.actual, r.status], ['closed', 2, 'missed']);
   assert.ok(r.closedAt && r.explanation.startsWith('2 against a target of at least 3.'));
 
-  assert.deepEqual(await results.closeDuePeriods(NOV), { closed: 0 });    // second run changes nothing
+  assert.equal((await results.closeDuePeriods(NOV)).closed, 0);    // second run changes nothing
   await mkCompletion([d], new Date('2026-10-25T10:00:00Z'));              // a late, back-dated completion
   await results.closeDuePeriods(new Date('2026-11-05T00:00:00Z'));
   assert.equal((await resultOf(a)).actual, 2);                            // a closed period is never recomputed

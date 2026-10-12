@@ -38,5 +38,6 @@ kpiPeriodResultSchema.index({ assignment: 1, periodStart: 1 }, { unique: true })
 kpiPeriodResultSchema.index({ owner: 1, periodStart: 1 });
 kpiPeriodResultSchema.index({ definition: 1, periodStart: 1 });
 kpiPeriodResultSchema.index({ state: 1, periodEnd: 1 });
+kpiPeriodResultSchema.index({ frequency: 1, periodStart: 1 }); // ranged reads across owners (Team / Reports) and historyStart
 
 module.exports = mongoose.model('KpiPeriodResult', kpiPeriodResultSchema);

@@ -1,20 +1,20 @@
 import React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import MyKpisTab from '../components/kpis/MyKpisTab';
-import TeamTab from '../components/kpis/TeamTab';
 import LibraryTab from '../components/kpis/LibraryTab';
 
 // KPIs: what am I expected to achieve, how am I performing, what needs my attention.
-// Tabs live in ?tab= so a link can be shared. Team and Library only appear for people who may use them.
+// Tabs live in ?tab= so a link can be shared. The Library only appears for people who manage KPIs. The old Team tab
+// now lives at /team (Performance).
 const Kpis = () => {
   const { user } = useAuth();
   const can = (p) => user?.role === 'superadmin' || (user?.permissions || []).includes(p);
   const [params, setParams] = useSearchParams();
+  if (params.get('tab') === 'team') return <Navigate to="/team" replace />;
 
   const tabs = [
     { key: 'my', label: 'My KPIs', show: true },
-    { key: 'team', label: 'Team', show: can('kpis.view_all') || can('kpis.manage') },
     { key: 'library', label: 'Library', show: can('kpis.manage') },
   ].filter((t) => t.show);
   const tab = tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'my';
@@ -38,7 +38,6 @@ const Kpis = () => {
       )}
 
       {tab === 'my' && <MyKpisTab user={user} />}
-      {tab === 'team' && <TeamTab />}
       {tab === 'library' && <LibraryTab />}
     </div>
   );

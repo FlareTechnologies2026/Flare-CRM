@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
@@ -16,6 +16,7 @@ import SourceTag from '../components/kpis/SourceTag';
 import KpiUpdateModal from '../components/kpis/KpiUpdateModal';
 import useKpiMeta from '../components/kpis/useKpiMeta';
 import { FREQUENCY_LABEL, UNIT_ADORNMENT, formatIst } from '../components/kpis/kpiStatus';
+import { backTarget } from '../utils/backLink';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend);
 
@@ -79,7 +80,12 @@ const KpiDetail = () => {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState(null); // period key the user picked in the history table
+  // The selected period lives in the URL (?period=) so a link from Team or Reports opens the right one; ?from= is the
+  // page to go back to. Both survive a refresh.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const period = searchParams.get('period');
+  const setPeriod = useCallback((key) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('period', key); return next; }, { replace: true }), [setSearchParams]);
+  const back = backTarget(searchParams.get('from'));
   const [tick, setTick] = useState(0);
   const [updating, setUpdating] = useState(false);
   const [targetDraft, setTargetDraft] = useState(null);
@@ -125,7 +131,7 @@ const KpiDetail = () => {
   if (error && !data) {
     return (
       <div className="space-y-4">
-        <Link to="/kpis" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ArrowLeftIcon className="h-4 w-4" /> Back to KPIs</Link>
+        <Link to={back.to} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ArrowLeftIcon className="h-4 w-4" /> {back.label}</Link>
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">
           {error} <button type="button" onClick={reload} className="font-medium underline">Retry</button>
         </div>
@@ -152,7 +158,7 @@ const KpiDetail = () => {
 
   return (
     <div className="space-y-5 pb-8">
-      <Link to="/kpis" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400"><ArrowLeftIcon className="h-4 w-4" /> Back to KPIs</Link>
+      <Link to={back.to} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400"><ArrowLeftIcon className="h-4 w-4" /> {back.label}</Link>
 
       <header>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

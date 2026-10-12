@@ -17,18 +17,18 @@ export const KPI_STATUS = {
   no_data: { label: 'No data yet', variant: 'gray', Icon: MinusCircleIcon },
   not_reported: { label: 'Not reported', variant: 'gray', Icon: ExclamationTriangleIcon },
   tracking: { label: 'Tracking only', variant: 'gray', Icon: EyeIcon },
+  unavailable: { label: 'Unavailable', variant: 'gray', Icon: ExclamationCircleIcon },
 };
 
 export const statusMeta = (status) => KPI_STATUS[status] || { label: status || '—', variant: 'gray', Icon: MinusCircleIcon };
 
-// Buckets used for the chips and filters (grouping only: the status itself always comes from the server)
-export const GOOD_STATUSES = ['achieved', 'on_track'];
-export const ATTENTION_STATUSES = ['at_risk', 'off_track', 'partial', 'missed'];
-export const isGood = (row) => GOOD_STATUSES.includes(row.status);
-export const isAttention = (row) => ATTENTION_STATUSES.includes(row.status);
-export const isOffTrack = (row) => row.status === 'off_track' || row.status === 'missed';
-export const isAtRisk = (row) => row.status === 'at_risk' || row.status === 'partial';
-export const isAwaiting = (row) => row.definition.source === 'manual' && (row.status === 'no_data' || row.status === 'not_reported');
+// Buckets used for the chips and filters. The server groups statuses (services/kpi/buckets.js) and puts `bucket` and
+// `severity` on every row; these helpers only read them, so the grouping is defined in one place.
+export const isGood = (row) => row.bucket === 'good';
+export const isAttention = (row) => row.bucket === 'below';
+export const isOffTrack = (row) => row.severity === 'bad';
+export const isAtRisk = (row) => row.severity === 'band';
+export const isAwaiting = (row) => row.bucket === 'awaiting';
 export const needsUpdate = (row) => Boolean(row.canEdit && row.definition.source === 'manual' && (row.status === 'no_data' || row.status === 'not_reported' || row.stale));
 
 export const FREQUENCY_LABEL = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };

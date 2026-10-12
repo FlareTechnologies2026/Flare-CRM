@@ -271,7 +271,19 @@ export const reportAPI = {
   getProjectProfitability: () => api.get('/reports/project-profitability'),
   getTeamPerformance: (params) => api.get('/reports/team-performance', { params }),
   getClientAcquisition: (params) => api.get('/reports/client-acquisition', { params }),
-  export: (type) => api.get(`/reports/export/${type}`, { responseType: 'blob' })
+  export: (type) => api.get(`/reports/export/${type}`, { responseType: 'blob' }),
+  getKpiReview: (params) => api.get('/reports/kpi/review', { params }),
+  getKpiReviewCsv: (params) => api.get('/reports/kpi/review.csv', { params, responseType: 'blob' }),
+  getKpiTrends: (params) => api.get('/reports/kpi/trends', { params }),
+  getKpiCompleteness: (params) => api.get('/reports/kpi/completeness', { params }),
+  getDelivery: (params) => api.get('/reports/delivery', { params }),
+  getLeadFlow: (params) => api.get('/reports/leads', { params })
+};
+
+export const teamAPI = {
+  getOverview: (params) => api.get('/team/overview', { params }),
+  getMembers: (params) => api.get('/team/members', { params }),
+  getMember: (id, params) => api.get(`/team/members/${id}`, { params })
 };
 
 export const adminAPI = {
