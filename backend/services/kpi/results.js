@@ -11,6 +11,7 @@ const { AppError } = require('../../middleware/errorHandler');
 const { getPeriod, listPeriods } = require('./periods');
 const { evaluate, LATE_ENTRY_GRACE_DAYS } = require('./status');
 const { CATALOGUE } = require('./metrics');
+const { bucketOf, severityOf } = require('./buckets');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (id) => String(id);
@@ -109,8 +110,10 @@ async function computeActuals(results, defsById, now, { live }) {
     const def = defsById.get(key(r.definition));
     if (!def) continue;
     if (def.source === 'manual') {
+      // The latest entry is the value. Ranged reads (Team / Reports) leave `entries` out for speed; the stored
+      // `actual` is always kept equal to the latest entry (entries and corrections set both), so fall back to it.
       const e = latestEntry(r);
-      out.set(key(r._id), { actual: e ? e.value : null, detail: null });
+      out.set(key(r._id), { actual: e ? e.value : (r.actual == null ? null : r.actual), detail: null });
     } else if (r.state === 'closed' || !live) {
       out.set(key(r._id), { actual: r.actual == null ? null : r.actual, detail: r.detail || null });
     } else {
@@ -123,9 +126,17 @@ async function computeActuals(results, defsById, now, { live }) {
   }
   await Promise.all([...groups.values()].map(async (g) => {
     const metric = CATALOGUE[g.def.metricKey];
-    const values = metric
-      ? await metric.compute({ ownerIds: [...g.owners].map(oid), start: g.start, end: g.end, asOf: now, params: g.def.metricParams || {} })
-      : new Map();
+    let values;
+    try {
+      values = metric
+        ? await metric.compute({ ownerIds: [...g.owners].map(oid), start: g.start, end: g.end, asOf: now, params: g.def.metricParams || {} })
+        : new Map();
+    } catch (err) {
+      // One failing metric must not take the whole request (or the close job) down: its rows become "unavailable".
+      console.error(`[kpi] metric "${g.def.metricKey}" failed for the period starting ${g.start.toISOString()}:`, err && err.message ? err.message : err);
+      for (const r of g.results) out.set(key(r._id), { actual: null, detail: null, unavailable: true });
+      return;
+    }
     for (const r of g.results) {
       const v = values.get(key(r.owner));
       out.set(key(r._id), { actual: v && v.value != null ? v.value : null, detail: v ? v.detail : null });
@@ -136,6 +147,7 @@ async function computeActuals(results, defsById, now, { live }) {
 
 const userView = (u) => (u ? { _id: u._id, firstName: u.firstName, lastName: u.lastName, jobRole: u.jobRole || null } : null);
 const DELETED_USER = { _id: null, firstName: 'Deleted', lastName: 'user', jobRole: null, deleted: true };
+const UNAVAILABLE_EXPLANATION = "Couldn't be calculated just now. It will be retried automatically.";
 
 function canEditResult(viewer, result, def, now) {
   if (!viewer || !def || def.source !== 'manual') return false;
@@ -162,12 +174,16 @@ async function resolve(results, now = new Date(), ctx = {}) {
   return results.map((r) => {
     const def = defsById.get(key(r.definition));
     const metric = def && def.source === 'auto' ? CATALOGUE[def.metricKey] : null;
-    const { actual, detail } = actuals.get(key(r._id)) || { actual: null, detail: null };
-    const ev = evaluate({
-      actual, target: r.target, direction: def.direction, tolerancePct: r.tolerancePct == null ? def.tolerancePct : r.tolerancePct,
-      accumulates: def.accumulates, state: r.state, effectiveStart: r.effectiveStart, periodEnd: r.periodEnd, now,
-      unit: def.unit, source: def.source, lastUpdatedAt: r.lastUpdatedAt, frequency: def.frequency, noDataNote: metric && metric.noDataNote
-    });
+    const { actual, detail, unavailable } = actuals.get(key(r._id)) || { actual: null, detail: null };
+    // An unavailable result is not evaluated: it is neither zero nor a verdict.
+    const ev = unavailable
+      ? { status: 'unavailable', progressPct: null, expected: null, explanation: UNAVAILABLE_EXPLANATION, stale: false }
+      : evaluate({
+        actual, target: r.target, direction: def.direction, tolerancePct: r.tolerancePct == null ? def.tolerancePct : r.tolerancePct,
+        accumulates: def.accumulates, state: r.state, effectiveStart: r.effectiveStart, periodEnd: r.periodEnd, now,
+        unit: def.unit, source: def.source, lastUpdatedAt: r.lastUpdatedAt, frequency: def.frequency, noDataNote: metric && metric.noDataNote
+      });
+    const status = unavailable ? 'unavailable' : (r.state === 'closed' && r.status ? r.status : ev.status);
     const period = getPeriod(r.frequency, r.periodStart);
     const owner = people.get(key(r.owner));
     return {
@@ -188,7 +204,9 @@ async function resolve(results, now = new Date(), ctx = {}) {
       target: r.target == null ? null : r.target,
       actual,
       detail: detail || null,
-      status: r.state === 'closed' && r.status ? r.status : ev.status,
+      status,
+      bucket: bucketOf(status, def.source),
+      severity: severityOf(status),
       progressPct: ev.progressPct,
       expected: ev.expected,
       explanation: ev.explanation,
@@ -219,7 +237,11 @@ const byAttention = (a, b) => attentionRank(a) - attentionRank(b)
  * assignment's own frequency). For the current period, missing results are created first.
  * Returns { rows (view models, sorted by attention), periods: { frequency: period } }.
  */
-async function listForOwners({ ownerIds, frequency = null, date, now = new Date(), viewer, definitionId = null, jobRole = null, owners = null }) {
+// Shared by listForOwners and listForPeriods: the owners' active assignments with their (non-archived) definitions,
+// and the creation of the current-period result rows for those that are under way.
+// `periodFor(definition)` is the period (or null) a live assignment is being listed for; only a period that is
+// currently running gets rows created.
+async function loadAssignments({ ownerIds, frequency, jobRole, definitionId }) {
   const assignFilter = { owner: { $in: ownerIds }, isActive: true };
   if (definitionId) assignFilter.definition = definitionId;
   const assignments = await KpiAssignment.find(assignFilter).lean();
@@ -230,27 +252,24 @@ async function listForOwners({ ownerIds, frequency = null, date, now = new Date(
     const d = defsById.get(key(a.definition));
     return d && (!frequency || d.frequency === frequency) && (!jobRole || d.jobRole === jobRole);
   });
+  return { assignments, defsById, liveAssignments };
+}
 
-  const frequencies = frequency ? [frequency] : [...new Set(liveAssignments.map((a) => defsById.get(key(a.definition)).frequency))];
-  const periods = Object.fromEntries(['weekly', 'monthly', 'quarterly'].filter((f) => !frequency || f === frequency).map((f) => [f, getPeriod(f, date)]));
-  // make sure this period's results exist for everything currently assigned (only possible for a period that is under way)
+async function ensureRunningPeriods(liveAssignments, defsById, periodFor, now) {
   const toEnsure = liveAssignments.filter((a) => {
-    const p = periods[defsById.get(key(a.definition)).frequency];
-    return p.start <= now && now < p.end;
+    const p = periodFor(defsById.get(key(a.definition)));
+    return p && p.start <= now && now < p.end;
   });
   await ensureForAssignments(toEnsure, defsById, now);
+}
 
-  // read: results of this period for these owners (ended assignments keep their past results)
-  const or = frequencies.map((f) => ({ frequency: f, periodStart: periods[f].start }));
-  const stored = or.length ? await KpiPeriodResult.find({ owner: { $in: ownerIds }, $or: or }).lean() : [];
-
-  // open results of an assignment that has ended (archived KPI, role change) aren't shown
+// The inclusion rule for both read paths: closed results always; open ones only while their assignment is active.
+async function selectResults(stored, { assignments, defsById, frequency, jobRole, definitionId }) {
   const activeAssignmentIds = new Set(assignments.map((a) => key(a._id)));
-  const allDefIds = new Set(stored.map((r) => key(r.definition)));
-  const missingDefs = [...allDefIds].filter((id) => !defsById.has(id));
+  const missingDefs = [...new Set(stored.map((r) => key(r.definition)))].filter((id) => !defsById.has(id));
   if (missingDefs.length) (await KpiDefinition.find({ _id: { $in: missingDefs } }).lean()).forEach((d) => defsById.set(key(d._id), d));
 
-  const results = stored.filter((r) => {
+  return stored.filter((r) => {
     const d = defsById.get(key(r.definition));
     if (!d) return false;
     if (frequency && d.frequency !== frequency) return false;
@@ -258,10 +277,52 @@ async function listForOwners({ ownerIds, frequency = null, date, now = new Date(
     if (definitionId && key(r.definition) !== key(definitionId)) return false;
     return r.state === 'closed' || activeAssignmentIds.has(key(r.assignment));
   });
+}
 
+async function listForOwners({ ownerIds, frequency = null, date, now = new Date(), viewer, definitionId = null, jobRole = null, owners = null }) {
+  const { assignments, defsById, liveAssignments } = await loadAssignments({ ownerIds, frequency, jobRole, definitionId });
+
+  const frequencies = frequency ? [frequency] : [...new Set(liveAssignments.map((a) => defsById.get(key(a.definition)).frequency))];
+  const periods = Object.fromEntries(['weekly', 'monthly', 'quarterly'].filter((f) => !frequency || f === frequency).map((f) => [f, getPeriod(f, date)]));
+  // make sure this period's results exist for everything currently assigned (only possible for a period that is under way)
+  await ensureRunningPeriods(liveAssignments, defsById, (d) => periods[d.frequency], now);
+
+  // read: results of this period for these owners (ended assignments keep their past results)
+  const or = frequencies.map((f) => ({ frequency: f, periodStart: periods[f].start }));
+  const stored = or.length ? await KpiPeriodResult.find({ owner: { $in: ownerIds }, $or: or }).lean() : [];
+
+  const results = await selectResults(stored, { assignments, defsById, frequency, jobRole, definitionId });
   const rows = await resolve(results, now, { viewer, defs: defsById, owners });
   rows.sort(byAttention);
   return { rows, periods };
+}
+
+/**
+ * Results for `ownerIds` over several periods of ONE frequency, in a single indexed query. `periodStarts` are the
+ * periods' start instants (use periods.getPeriod / listPeriods). Same inclusion rule and same resolve() as
+ * listForOwners, so a number can never differ between screens. Each row keeps `period.start` for bucketing.
+ * With includeEntries the stored documents (entries included) come back too, keyed by result id (completeness).
+ */
+async function listForPeriods({ ownerIds, frequency, periodStarts, viewer, now = new Date(), definitionId = null, jobRole = null, owners = null, includeEntries = false }) {
+  if (!ownerIds.length || !periodStarts.length) return { rows: [], stored: new Map() };
+  const { assignments, defsById, liveAssignments } = await loadAssignments({ ownerIds, frequency, jobRole, definitionId });
+
+  const current = getPeriod(frequency, now);
+  const wantsCurrent = periodStarts.some((d) => new Date(d).getTime() === current.start.getTime());
+  if (wantsCurrent) await ensureRunningPeriods(liveAssignments, defsById, () => current, now);
+
+  const query = KpiPeriodResult.find({ owner: { $in: ownerIds }, frequency, periodStart: { $in: periodStarts } });
+  const stored = await (includeEntries ? query : query.select('-entries')).lean();
+
+  const results = await selectResults(stored, { assignments, defsById, frequency, jobRole, definitionId });
+  const rows = await resolve(results, now, { viewer, defs: defsById, owners });
+  return { rows, stored: includeEntries ? new Map(results.map((r) => [key(r._id), r])) : new Map() };
+}
+
+// The earliest period start stored for a frequency (when KPI tracking began), or null when there is no history yet.
+async function historyStart(frequency) {
+  const first = await KpiPeriodResult.findOne({ frequency }).sort({ periodStart: 1 }).select('periodStart').lean();
+  return first ? first.periodStart : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -329,15 +390,18 @@ async function addEntry(viewer, assignmentId, input, now = new Date()) {
 // ---------------------------------------------------------------------------------------------
 async function closeDuePeriods(now = new Date()) {
   const due = await KpiPeriodResult.find({ state: 'open', periodEnd: { $lte: now } }).lean();
-  if (!due.length) return { closed: 0 };
+  if (!due.length) return { closed: 0, skipped: 0 };
   const defsById = new Map((await KpiDefinition.find({ _id: { $in: [...new Set(due.map((r) => key(r.definition)))] } }).lean()).map((d) => [key(d._id), d]));
   const actuals = await computeActuals(due, defsById, now, { live: true });
 
   const ops = [];
+  let skipped = 0;
   for (const r of due) {
     const def = defsById.get(key(r.definition));
     if (!def) continue;
-    const { actual, detail } = actuals.get(key(r._id)) || { actual: null, detail: null };
+    const { actual, detail, unavailable } = actuals.get(key(r._id)) || { actual: null, detail: null };
+    // A metric that couldn't be calculated stays open so the next run retries it (a frozen "no data" would be wrong).
+    if (unavailable) { skipped += 1; continue; }
     const metric = def.source === 'auto' ? CATALOGUE[def.metricKey] : null;
     const ev = evaluate({
       actual, target: r.target, direction: def.direction, tolerancePct: r.tolerancePct == null ? def.tolerancePct : r.tolerancePct,
@@ -352,7 +416,7 @@ async function closeDuePeriods(now = new Date()) {
     });
   }
   const res = ops.length ? await KpiPeriodResult.bulkWrite(ops, { ordered: false }) : { modifiedCount: 0 };
-  return { closed: res.modifiedCount || 0 };
+  return { closed: res.modifiedCount || 0, skipped };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -426,5 +490,5 @@ async function assignmentDetail(viewer, assignmentId, { history = 12, period: pe
 module.exports = {
   isManager, canViewAll,
   ensureResult, ensureForAssignments, ensureCurrentPeriods, closeDuePeriods,
-  resolve, listForOwners, addEntry, assignmentDetail, byAttention
+  resolve, listForOwners, listForPeriods, historyStart, addEntry, assignmentDetail, byAttention
 };

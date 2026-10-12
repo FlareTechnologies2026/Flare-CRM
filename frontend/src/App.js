@@ -26,6 +26,7 @@ import QuoteDetails from './pages/QuoteDetails';
 import Invoices from './pages/Invoices';
 import InvoiceDetails from './pages/InvoiceDetails';
 import Team from './pages/Team';
+import TeamMember from './pages/TeamMember';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Expenses from './pages/Expenses';
@@ -208,6 +209,9 @@ function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="team" element={
             <ProtectedRoute page="team"><Team /></ProtectedRoute>
+          } />
+          <Route path="team/:userId" element={
+            <ProtectedRoute page="team"><TeamMember /></ProtectedRoute>
           } />
           <Route path="reports" element={
             <ProtectedRoute page="reports"><Reports /></ProtectedRoute>

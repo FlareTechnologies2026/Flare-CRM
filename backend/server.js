@@ -99,6 +99,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/broadcasts', broadcastRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/kpis', kpiRoutes);
+app.use('/api/team', require('./routes/team'));
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
 app.use('/api/cron', cronRoutes);
 

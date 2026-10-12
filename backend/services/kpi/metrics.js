@@ -31,6 +31,44 @@ async function completionsByOwner(ownerIds, start, end) {
   return new Map(rows.map((r) => [key(r._id), r]));
 }
 
+// completions per owner for EVERY assignee of a card completed in the period (no owner list needed)
+async function completionsByOwnerAll({ start, end, projectId = null }) {
+  const match = { doneAt: { $gte: start, $lt: end } };
+  if (projectId) match.project = projectId;
+  const rows = await CardCompletion.aggregate([
+    { $match: match },
+    { $unwind: '$assignees' },
+    {
+      $group: {
+        _id: '$assignees',
+        total: { $sum: 1 },
+        withDeadline: { $sum: { $cond: [{ $ne: ['$onTime', null] }, 1, 0] } },
+        onTime: { $sum: { $cond: [{ $eq: ['$onTime', true] }, 1, 0] } }
+      }
+    }
+  ]);
+  return new Map(rows.map((r) => [key(r._id), r]));
+}
+
+// completions per project (same onTime semantics). projectIds = null means every project.
+async function completionsByProject({ projectIds = null, ownerId = null, start, end }) {
+  const match = { doneAt: { $gte: start, $lt: end } };
+  if (projectIds) match.project = { $in: projectIds };
+  if (ownerId) match.assignees = ownerId;
+  const rows = await CardCompletion.aggregate([
+    { $match: match },
+    {
+      $group: {
+        _id: '$project',
+        total: { $sum: 1 },
+        withDeadline: { $sum: { $cond: [{ $ne: ['$onTime', null] }, 1, 0] } },
+        onTime: { $sum: { $cond: [{ $eq: ['$onTime', true] }, 1, 0] } }
+      }
+    }
+  ]);
+  return new Map(rows.map((r) => [key(r._id), { total: r.total, withDeadline: r.withDeadline, onTime: r.onTime }]));
+}
+
 async function completedCardRows(ownerId, start, end) {
   const rows = await CardCompletion.find({ assignees: ownerId, doneAt: { $gte: start, $lt: end } })
     .populate('project', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
@@ -230,4 +268,4 @@ function publicCatalogue() {
   }));
 }
 
-module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES };
+module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES, completionsByOwner, completionsByOwnerAll, completionsByProject, overdueCards };

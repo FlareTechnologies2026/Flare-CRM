@@ -17,9 +17,9 @@ const targetText = (row) => {
 
 // One KPI result: name, source, actual / target, progress, bullet bar, status, the server's explanation and actions.
 // Used by My KPIs and Team. Everything shown (status, progress, explanation) was decided by the server.
-const KpiRow = ({ row, onUpdate, showOwner = false, metricDescription }) => {
+const KpiRow = ({ row, onUpdate, showOwner = false, metricDescription, detailQuery = '' }) => {
   const { definition, owner } = row;
-  const detailPath = `/kpis/${row.assignmentId}`;
+  const detailPath = `/kpis/${row.assignmentId}${detailQuery}`; // detailQuery lets Team / Reports add ?from= for the back link
   const notes = [];
   if (row.period.partial) notes.push(`Started ${formatIst(row.period.effectiveStart)}`);
   if (definition.pointInTime && row.state === 'closed' && row.closedAt) notes.push(`As of ${formatIst(row.closedAt, { time: true })}`);

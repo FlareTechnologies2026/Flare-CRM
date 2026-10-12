@@ -8,26 +8,12 @@ const results = require('../services/kpi/results');
 const definitions = require('../services/kpi/definitions');
 const assignments = require('../services/kpi/assignments');
 
+const { parseDate, parseFrequency } = require('../utils/analyticsParams');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (id) => String(id);
 
-const GOOD = ['achieved', 'on_track'];
-const ATTENTION = ['at_risk', 'off_track', 'partial', 'missed'];
-
-const awaiting = (r) => r.definition.source === 'manual' && (r.status === 'no_data' || r.status === 'not_reported');
-
-function parseDate(value) {
-  if (!value) return new Date();
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new AppError('Choose a valid date.', 400);
-  return d;
-}
-
-function parseFrequency(value, fallback = null) {
-  const f = value || fallback;
-  if (f && !periods.FREQUENCIES.includes(f)) throw new AppError('Frequency must be weekly, monthly or quarterly.', 400);
-  return f;
-}
+// Status grouping lives in services/kpi/buckets.js; resolve() puts `bucket` and `severity` on every row.
 
 // "Day 11 of 31" for the period containing `now`
 function dayProgress(period, now) {
@@ -61,9 +47,9 @@ exports.getMy = asyncHandler(async (req, res) => {
   const counts = { needsUpdate: 0, offTrack: 0, atRisk: 0, onTrack: 0, other: 0 };
   for (const r of rows) {
     if (r.canEdit && r.definition.source === 'manual' && (r.status === 'no_data' || r.status === 'not_reported' || r.stale)) counts.needsUpdate += 1;
-    if (r.status === 'off_track' || r.status === 'missed') counts.offTrack += 1;
-    else if (r.status === 'at_risk' || r.status === 'partial') counts.atRisk += 1;
-    else if (GOOD.includes(r.status)) counts.onTrack += 1;
+    if (r.severity === 'bad') counts.offTrack += 1;
+    else if (r.severity === 'band') counts.atRisk += 1;
+    else if (r.bucket === 'good') counts.onTrack += 1;
     else counts.other += 1;
   }
   const period = frequency ? byFrequency[frequency] : null;
@@ -93,15 +79,15 @@ exports.getResults = asyncHandler(async (req, res) => {
 
   const summary = {
     active: all.length,
-    good: all.filter((r) => GOOD.includes(r.status)).length,
-    attention: all.filter((r) => ATTENTION.includes(r.status)).length,
-    awaiting: all.filter(awaiting).length
+    good: all.filter((r) => r.bucket === 'good').length,
+    attention: all.filter((r) => r.bucket === 'below').length,
+    awaiting: all.filter((r) => r.bucket === 'awaiting').length
   };
 
   const status = req.query.status;
   let rows = all;
-  if (status === 'attention') rows = all.filter((r) => ATTENTION.includes(r.status));
-  else if (status === 'awaiting') rows = all.filter(awaiting);
+  if (status === 'attention') rows = all.filter((r) => r.bucket === 'below');
+  else if (status === 'awaiting') rows = all.filter((r) => r.bucket === 'awaiting');
   else if (status && status !== 'all') rows = all.filter((r) => r.status === status);
 
   const period = byFrequency[frequency];
