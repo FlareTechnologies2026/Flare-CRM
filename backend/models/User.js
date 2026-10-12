@@ -29,9 +29,10 @@ const userSchema = new mongoose.Schema({
     minLength: [6, 'Password must be at least 6 characters'],
     select: false
   },
+  // The key of a Role (see models/Role.js). Roles are managed in User Management, so this is no longer a fixed enum:
+  // the controllers check the key against the Role collection whenever it is set.
   role: {
     type: String,
-    enum: ['superadmin', 'admin', 'fte', 'intern'],
     default: 'fte'
   },
   permissions: [{

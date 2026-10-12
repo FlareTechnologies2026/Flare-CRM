@@ -21,12 +21,21 @@ const {
   getSystemStats,
   initializeSettings
 } = require('../controllers/adminController');
+const roleController = require('../controllers/roleController');
+const roleValidators = require('../validators/roles');
 
 // Public settings route
 router.get('/settings/public', getPublicSettings);
 
 // Protected admin routes
 router.use(protect);
+
+// Roles (access levels). Listing feeds the role pickers; changing role definitions is superadmin only, like every
+// other change to who may do what.
+router.get('/roles', checkPermission('users.view', 'users.create', 'users.edit'), roleController.listRoles);
+router.post('/roles', superadminOnly, validate(roleValidators.createRole), roleController.createRole);
+router.put('/roles/:key', superadminOnly, validate(roleValidators.updateRole), roleController.updateRole);
+router.delete('/roles/:key', superadminOnly, validate(roleValidators.removeRole), roleController.removeRole);
 
 // User management (superadmin only for role/status changes)
 router.get('/users', checkPermission('users.view'), getUsers);

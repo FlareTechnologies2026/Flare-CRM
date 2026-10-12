@@ -5,7 +5,7 @@ const Settings = require('../models/Settings');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort } = require('../utils/helpers');
-const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
+const roles = require('../services/roles');
 const kpiAssignments = require('../services/kpi/assignments');
 
 // ==================== USER MANAGEMENT ====================
@@ -52,9 +52,12 @@ exports.updateUserRole = asyncHandler(async (req, res, next) => {
     return res.status(200).json({ success: true, data: unchanged });
   }
 
+  await roles.assertRoleExists(req.body.role);
+  if (existing.role === 'superadmin') await roles.assertNotLastSuperadmin(existing._id);
+
   const update = { role: req.body.role };
   if (req.body.role !== 'superadmin') {
-    update.permissions = ACCESS_LEVEL_DEFAULTS[req.body.role] || [];
+    update.permissions = await roles.defaultPermissionsFor(req.body.role);
   }
 
   const user = await User.findByIdAndUpdate(req.params.id, update, {
@@ -95,7 +98,7 @@ exports.resetUserPermissions = asyncHandler(async (req, res, next) => {
 
   const user = await User.findByIdAndUpdate(
     req.params.id,
-    { permissions: ACCESS_LEVEL_DEFAULTS[existing.role] || [] },
+    { permissions: await roles.defaultPermissionsFor(existing.role) },
     { new: true, runValidators: true, context: 'query' }
   ).select('-password');
 

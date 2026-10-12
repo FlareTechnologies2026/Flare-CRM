@@ -14,71 +14,24 @@ import {
   UserCircleIcon
 } from '@heroicons/react/24/outline';
 import Modal from '../components/common/Modal';
-import { adminAPI, userAPI } from '../services/api';
+import { adminAPI, roleAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
 import { JOB_ROLES, jobRoleLabel } from '../utils/jobRoles';
 
 import { BILLING_ENABLED } from '../config/features';
+import { AVAILABLE_PERMISSIONS } from '../utils/permissionGroups';
+import { roleStyle } from '../utils/roleStyles';
+import ManageRolesModal from '../components/users/ManageRolesModal';
 
-const BILLING_GROUPS = new Set(['Quotes', 'Invoices']);
-
-const ALL_PERMISSION_GROUPS = [
-  { group: 'Leads and Investors',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
-  { group: 'Clients', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
-  { group: 'Credentials', icon: '🔑', perms: ['credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete'] },
-  { group: 'Projects', perms: ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'] },
-  { group: 'Quotes', perms: ['quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete'] },
-  { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
-  { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'] },
-  { group: 'Leave', icon: '🌴', perms: ['leaves.view', 'leaves.create', 'leaves.manage'] },
-  { group: 'Broadcasts', icon: '📣', perms: ['broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'] },
-  { group: 'Calendar', icon: '📅', perms: ['calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'] },
-  { group: 'KPIs', icon: '🎯', perms: ['kpis.view_all', 'kpis.manage'] },
-  { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },
-  { group: 'Team', icon: '👥', perms: ['team.view', 'team.manage'] },
-  { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },
-  { group: 'Users', icon: '🔐', perms: ['users.view', 'users.create', 'users.edit', 'users.delete'] }
-];
-// Quote/invoice permissions are hidden while billing is disconnected (an existing grant is left untouched).
-const AVAILABLE_PERMISSIONS = ALL_PERMISSION_GROUPS.filter((g) => BILLING_ENABLED || !BILLING_GROUPS.has(g.group));
-
-const ROLES = [
-  { value: 'superadmin', label: 'Super Admin', color: 'from-red-500 to-rose-600', badge: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', selected: 'border-red-500 bg-red-50/50 dark:bg-red-900/10', description: 'Full system access with delete privileges and user management' },
-  { value: 'admin', label: 'Admin', color: 'from-purple-500 to-violet-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', selected: 'border-purple-500 bg-purple-50/50 dark:bg-purple-900/10', description: 'Full CRUD on every module except User Management and Settings (editable)' },
-  { value: 'fte', label: 'Full Time (FTE)', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', selected: 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10', description: 'Leads, clients, projects, expenses, and leave (editable)' },
-  { value: 'intern', label: 'Intern', color: 'from-slate-500 to-slate-600', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300', selected: 'border-slate-500 bg-slate-50/50 dark:bg-slate-900/10', description: 'Leads, clients, projects, and leave — permissions can be fine-tuned afterward (editable)' }
-];
-
-// Suggested permissions per role, used ONLY to pre-fill the create-user panel.
-// Mirrors backend/utils/accessLevelDefaults.js (superadmin has none: it bypasses checks).
-// What gets saved is whatever the panel shows at submit time.
-const crud = (m) => [`${m}.view`, `${m}.create`, `${m}.edit`, `${m}.delete`];
-const ROLE_DEFAULT_PERMISSIONS = {
-  admin: [
-    ...crud('leads'), ...crud('clients'), ...crud('credentials'), ...crud('projects'),
-    ...crud('quotes'), ...crud('invoices'), ...crud('expenses'),
-    'leaves.view', 'leaves.create', 'leaves.manage',
-    'reports.view', 'reports.export',
-    'team.view', 'team.manage',
-    'kpis.view_all', 'kpis.manage'
-  ],
-  fte: [
-    ...crud('leads'), ...crud('clients'), ...crud('projects'), ...crud('expenses'),
-    'leaves.view', 'leaves.create'
-  ],
-  intern: [
-    ...crud('leads'), ...crud('clients'), ...crud('projects'),
-    'leaves.view', 'leaves.create'
-  ],
-  superadmin: []
-};
-
-const getRoleConfig = (role) => ROLES.find(r => r.value === role) || ROLES[2];
+// How a role is shown, built from the server's role list (see Manage Roles). Unknown keys still render, by key.
+const toOption = (r) => ({ value: r.key, label: r.name, description: r.description, locked: r.locked, ...roleStyle(r.key) });
 
 const UserManagement = () => {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isSuperAdmin } = useAuth();
+  const [roles, setRoles] = useState([]);
+  const [showRolesModal, setShowRolesModal] = useState(false);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -97,7 +50,22 @@ const UserManagement = () => {
 
   useEffect(() => {
     fetchUsers();
+    fetchRoles();
   }, []);
+
+  const fetchRoles = async () => {
+    try {
+      const response = await roleAPI.getAll();
+      setRoles(response.data.data);
+    } catch (error) {
+      toast.error('Failed to load roles');
+    }
+  };
+
+  const roleOptions = roles.map(toOption);
+  const getRoleConfig = (key) => roleOptions.find((r) => r.value === key) || { value: key, label: key || '—', description: '', ...roleStyle(key) };
+  // Role changes can alter who holds what, so reload people as well as roles
+  const handleRolesChanged = async () => { await Promise.all([fetchRoles(), fetchUsers()]); };
 
   const fetchUsers = async () => {
     try {
@@ -123,7 +91,7 @@ const UserManagement = () => {
   const handleCreateRoleChange = (newRole) => {
     if (newRole === formData.role) return;
     if (permsDirty && !window.confirm('Changing the role will replace your permission edits with the defaults for the new role. Continue?')) return;
-    setFormData(p => ({ ...p, role: newRole, permissions: (ROLE_DEFAULT_PERMISSIONS[newRole] || []).filter(perm => BILLING_ENABLED || !/^(quotes|invoices)\./.test(perm)) }));
+    setFormData(p => ({ ...p, role: newRole, permissions: ((roles.find((r) => r.key === newRole) || {}).permissions || []).filter(perm => BILLING_ENABLED || !/^(quotes|invoices)\./.test(perm)) }));
     setPermsDirty(false);
   };
 
@@ -318,13 +286,25 @@ const UserManagement = () => {
             </div>
           </div>
         </div>
-        <button
-          onClick={() => { resetForm(); setShowCreateModal(true); }}
-          className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-lg shadow-blue-600/30 hover:shadow-xl hover:-translate-y-0.5"
-        >
-          <UserPlusIcon className="h-5 w-5" />
-          Create User
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {isSuperAdmin && (
+            <button
+              onClick={() => { fetchRoles(); setShowRolesModal(true); }} // fresh counts every time it opens
+              title="Create, edit and remove the roles people can be given"
+              className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-300"
+            >
+              <KeyIcon className="h-5 w-5" />
+              Manage Roles
+            </button>
+          )}
+          <button
+            onClick={() => { resetForm(); setShowCreateModal(true); }}
+            className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-lg shadow-blue-600/30 hover:shadow-xl hover:-translate-y-0.5"
+          >
+            <UserPlusIcon className="h-5 w-5" />
+            Create User
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -364,7 +344,7 @@ const UserManagement = () => {
               className="px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border-0 rounded-xl focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Roles</option>
-              {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+              {roleOptions.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
             <select
               value={statusFilter}
@@ -551,7 +531,7 @@ const UserManagement = () => {
 
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Access Level *</h4>
               <div className="space-y-2">
-                {ROLES.map(role => (
+                {roleOptions.map(role => (
                   <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
@@ -707,7 +687,7 @@ const UserManagement = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level</label>
               <div className="space-y-2">
-                {ROLES.map(role => (
+                {roleOptions.map(role => (
                   <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
@@ -815,6 +795,8 @@ const UserManagement = () => {
           </div>
         </div>
       </Modal>
+
+      <ManageRolesModal isOpen={showRolesModal} onClose={() => setShowRolesModal(false)} roles={roles} onChanged={handleRolesChanged} />
     </div>
   );
 };

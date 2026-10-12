@@ -74,7 +74,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     sales: 'Growth & Data Lead',
     developer: user?.title || 'Developer',
     intern: user?.title || 'Intern',
-  }[user?.role] || user?.role;
+  }[user?.role] || user?.roleName || user?.role;
 
   return (
     <div

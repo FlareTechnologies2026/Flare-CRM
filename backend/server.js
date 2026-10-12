@@ -29,7 +29,8 @@ const calendarRoutes = require('./routes/calendar');
 const kpiRoutes = require('./routes/kpis');
 
 // Connect to database
-connectDB();
+// Make sure the built-in roles exist once the database is up (no-op when they already do)
+connectDB().then(() => require('./services/roles').ensureSystemRoles()).catch((err) => console.error('Could not set up built-in roles:', err.message));
 
 const app = express();
 

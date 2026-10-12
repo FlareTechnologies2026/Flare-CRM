@@ -36,7 +36,7 @@ const schemas = {
     lastName: Joi.string().required().max(50),
     email: Joi.string().email().required(),
     password: Joi.string().min(6).required(),
-    role: Joi.string().valid('superadmin', 'admin', 'fte', 'intern'),
+    role: Joi.string().max(40), // checked against the Role collection by the controller
     phone: Joi.string().allow(''),
     jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
     permissions: Joi.array().items(Joi.string())
