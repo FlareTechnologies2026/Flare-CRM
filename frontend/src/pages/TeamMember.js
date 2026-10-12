@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeftIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 import { teamAPI } from '../services/api';
-import { jobRoleLabel } from '../utils/jobRoles';
+import { useJobRoles } from '../context/JobRolesContext';
 import { isSafeRelativePath } from '../utils/backLink';
 import KpiRow from '../components/kpis/KpiRow';
 import { HealthCell } from '../components/common/HealthIndicator';
@@ -33,6 +33,7 @@ const InlineError = ({ message }) => (
 // One person: their KPIs (with the previous period and a recent-status strip) and the work context around them.
 // The work context is context for a conversation; it doesn't explain the results by itself.
 const TeamMember = () => {
+  const { jobRoleLabel } = useJobRoles();
   const { userId } = useParams();
   const location = useLocation();
   const [state, setState] = useUrlState(DEFAULTS);

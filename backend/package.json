@@ -14,7 +14,7 @@
     "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
     "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
     "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js",
-    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js tests/calendar.test.js tests/billing-disabled.test.js tests/kpi.periods.test.js tests/kpi.status.test.js tests/kpi.metrics.test.js tests/kpi.service.test.js tests/analytics.kpi.test.js tests/analytics.engine.test.js tests/analytics.work.test.js tests/analytics.routes.test.js tests/roles.test.js"
+    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js tests/calendar.test.js tests/billing-disabled.test.js tests/kpi.periods.test.js tests/kpi.status.test.js tests/kpi.metrics.test.js tests/kpi.service.test.js tests/analytics.kpi.test.js tests/analytics.engine.test.js tests/analytics.work.test.js tests/analytics.routes.test.js tests/roles.test.js tests/jobRoles.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

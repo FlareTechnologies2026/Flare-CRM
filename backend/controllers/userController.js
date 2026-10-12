@@ -4,6 +4,7 @@ const Project = require('../models/Project');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const roles = require('../services/roles');
+const jobRoles = require('../services/jobRoles');
 const kpiAssignments = require('../services/kpi/assignments');
 
 // @desc    Get all users
@@ -82,6 +83,7 @@ exports.createUser = asyncHandler(async (req, res, next) => {
     payload.permissions = [...new Set(payload.permissions)];
   }
   if (payload.jobRole === '') payload.jobRole = null;
+  if (payload.jobRole) await jobRoles.assertJobRoleExists(payload.jobRole);
   const user = await User.create(payload);
   await kpiAssignments.safeSyncUser(user); // role KPIs for the new person (failures are logged, never fatal)
 
@@ -123,6 +125,7 @@ exports.updateUser = asyncHandler(async (req, res, next) => {
   }
 
   if (req.body.jobRole === '') req.body.jobRole = null;
+  if (req.body.jobRole) await jobRoles.assertJobRoleExists(req.body.jobRole);
   const before = { jobRole: user.jobRole || null, isActive: user.isActive };
 
   user = await User.findByIdAndUpdate(req.params.id, req.body, {

@@ -30,7 +30,7 @@ const kpiRoutes = require('./routes/kpis');
 
 // Connect to database
 // Make sure the built-in roles exist once the database is up (no-op when they already do)
-connectDB().then(() => require('./services/roles').ensureSystemRoles()).catch((err) => console.error('Could not set up built-in roles:', err.message));
+connectDB().then(() => Promise.all([require('./services/roles').ensureSystemRoles(), require('./services/jobRoles').ensureSeedJobRoles()])).catch((err) => console.error('Could not set up built-in roles / job roles:', err.message));
 
 const app = express();
 

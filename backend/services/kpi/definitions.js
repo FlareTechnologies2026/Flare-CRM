@@ -7,6 +7,7 @@ const AuditLog = require('../../models/AuditLog');
 const { AppError } = require('../../middleware/errorHandler');
 const { CATALOGUE, validateParams } = require('./metrics');
 const assignments = require('./assignments');
+const jobRoles = require('../jobRoles');
 const { listForOwners } = require('./results');
 
 const key = (id) => String(id);
@@ -39,6 +40,7 @@ function measurement(input) {
 }
 
 async function create(actor, input, now = new Date()) {
+  if (input.jobRole) await jobRoles.assertJobRoleExists(input.jobRole);
   const fields = {
     name: input.name, description: input.description,
     jobRole: input.jobRole || null, frequency: input.frequency || 'monthly',
@@ -78,6 +80,7 @@ async function update(actor, id, input, now = new Date()) {
   const merged = { ...current, ...Object.fromEntries(LOCKED_FIELDS.filter((f) => incoming[f] !== undefined).map((f) => [f, incoming[f]])) };
   const wantsMeasurementChange = LOCKED_FIELDS.some((f) => incoming[f] !== undefined && !same(incoming[f], current[f]));
   const wantsRoleChange = input.jobRole !== undefined && (input.jobRole || null) !== (current.jobRole || null);
+  if (wantsRoleChange && input.jobRole) await jobRoles.assertJobRoleExists(input.jobRole);
 
   if (hasResults && wantsMeasurementChange) throw new AppError(LOCKED_MESSAGE, 400);
   if (hasResults && wantsRoleChange) throw new AppError(LOCKED_ROLE_MESSAGE, 400);

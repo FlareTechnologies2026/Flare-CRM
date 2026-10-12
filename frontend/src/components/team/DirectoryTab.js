@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import Modal from '../common/Modal';
 import DataState from '../analytics/DataState';
 import { teamAPI, userAPI } from '../../services/api';
-import { JOB_ROLES, jobRoleLabel } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 
 const ACCESS_LABEL = { superadmin: 'Super Admin', admin: 'Admin', fte: 'Full Time (FTE)', intern: 'Intern' };
 const emptyForm = { firstName: '', lastName: '', email: '', phone: '', jobRole: '', skills: '' };
@@ -15,6 +15,7 @@ const label = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
 // needs team.view, not users.view). Editing needs users.edit. New people are created in User Management, and so is the
 // access level: the edit form here only covers contact details, job role and skills.
 const DirectoryTab = ({ can }) => {
+  const { jobRoles: JOB_ROLES, jobRoleLabel } = useJobRoles();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

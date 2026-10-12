@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { reportAPI } from '../../services/api';
-import { JOB_ROLES, jobRoleLabel } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 import DataState from '../analytics/DataState';
 import FreshnessNote from '../analytics/FreshnessNote';
 import PeriodModeControl from '../analytics/PeriodModeControl';
@@ -22,6 +22,7 @@ function cellText(c) {
 // before the period ended; "late" afterwards; "not reported" is a finished period with nothing entered; "pending" is
 // a period still open with nothing entered yet.
 const CompletenessReport = ({ state, setState }) => {
+  const { jobRoles: JOB_ROLES, jobRoleLabel } = useJobRoles();
   const params = useMemo(() => ({
     frequency: state.frequency,
     periods: state.periods || 3,

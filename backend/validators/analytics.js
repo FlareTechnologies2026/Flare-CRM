@@ -1,11 +1,10 @@
 const Joi = require('joi');
-const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 const objectId = Joi.string().hex().length(24).messages({ '*': 'Choose a valid id.' });
 const frequency = Joi.string().valid('weekly', 'monthly', 'quarterly').messages({ '*': 'Frequency must be weekly, monthly or quarterly.' });
 // Kept as strings: the controllers parse them with utils/analyticsParams so a bad value is a readable 400
 const date = Joi.string().max(40);
-const jobRole = Joi.string().valid(...JOB_ROLE_KEYS);
+const jobRole = Joi.string().max(60); // a filter: an unknown job role simply matches nobody
 const count = Joi.number().integer();
 
 const teamOverview = Joi.object({

@@ -9,9 +9,10 @@ import {
   Bars3Icon, SunIcon, MoonIcon,
   UserCircleIcon, ArrowRightOnRectangleIcon, Cog6ToothIcon,
 } from '@heroicons/react/24/outline';
-import { jobRoleLabel } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 
 const Header = ({ onMenuClick }) => {
+  const { jobRoleLabel } = useJobRoles();
   const { user, logout, isSuperAdmin } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
   const { currency, setCurrency } = useCurrency();

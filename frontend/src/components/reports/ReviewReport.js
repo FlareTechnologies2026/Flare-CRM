@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronDownIcon, ChevronRightIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { reportAPI } from '../../services/api';
-import { JOB_ROLES } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 import BucketCounts from '../analytics/BucketCounts';
 import ComparisonLine from '../analytics/ComparisonLine';
 import DataState from '../analytics/DataState';
@@ -20,6 +20,7 @@ const unitLabel = { count: 'count', percent: '%', currency: '₹', hours: 'hours
 // KPI review: how did we do in a period, compared with the one before. Grouped by KPI; values are only combined within
 // a KPI (see the server's aggregate rules). There is no overall score and no ranking.
 const ReviewReport = ({ state, setState, can }) => {
+  const { jobRoles: JOB_ROLES } = useJobRoles();
   const location = useLocation();
   const here = `${location.pathname}${location.search}`;
   const [open, setOpen] = useState({});

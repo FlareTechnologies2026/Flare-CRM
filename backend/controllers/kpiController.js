@@ -1,6 +1,6 @@
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const User = require('../models/User');
-const { JOB_ROLES } = require('../utils/jobRoles');
+const jobRolesService = require('../services/jobRoles');
 const periods = require('../services/kpi/periods');
 const { TOO_EARLY_FRACTION, STALE_DAYS, LATE_ENTRY_GRACE_DAYS } = require('../services/kpi/status');
 const { publicCatalogue } = require('../services/kpi/metrics');
@@ -24,10 +24,11 @@ function dayProgress(period, now) {
 
 // @route GET /api/kpis/meta
 exports.getMeta = asyncHandler(async (req, res) => {
+  const jobRoles = (await jobRolesService.listJobRoles()).map((r) => ({ key: r.key, label: r.label }));
   res.json({
     success: true,
     data: {
-      jobRoles: JOB_ROLES,
+      jobRoles,
       metrics: publicCatalogue(),
       units: ['count', 'percent', 'currency', 'hours', 'number'],
       frequencies: periods.FREQUENCIES,

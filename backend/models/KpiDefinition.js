@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 const { Schema } = mongoose;
 
@@ -8,7 +7,7 @@ const { Schema } = mongoose;
 const kpiDefinitionSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 80 },
   description: { type: String, required: true, trim: true, maxlength: 300 },
-  jobRole: { type: String, enum: [...JOB_ROLE_KEYS, null], default: null },
+  jobRole: { type: String, default: null }, // a JobRole key, checked against the JobRole collection by services/kpi/definitions.js
   frequency: { type: String, enum: ['weekly', 'monthly', 'quarterly'], default: 'monthly' },
   source: { type: String, enum: ['auto', 'manual'], required: true },
   metricKey: { type: String },

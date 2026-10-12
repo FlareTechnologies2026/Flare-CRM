@@ -293,6 +293,13 @@ export const roleAPI = {
   remove: (key, data) => api.delete(`/admin/roles/${key}`, { data })
 };
 
+export const jobRoleAPI = {
+  getAll: () => api.get('/admin/job-roles'),
+  create: (data) => api.post('/admin/job-roles', data),
+  rename: (key, data) => api.put(`/admin/job-roles/${key}`, data),
+  remove: (key, data) => api.delete(`/admin/job-roles/${key}`, { data })
+};
+
 export const adminAPI = {
   getUsers: (params) => api.get('/admin/users', { params }),
   updateUserRole: (id, data) => api.put(`/admin/users/${id}/role`, data),

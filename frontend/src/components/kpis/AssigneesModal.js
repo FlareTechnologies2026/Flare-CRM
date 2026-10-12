@@ -5,7 +5,7 @@ import EmployeePicker from '../common/EmployeePicker';
 import KpiStatusPill from './KpiStatusPill';
 import { formatKpiValue } from './KpiValue';
 import { kpiAPI } from '../../services/api';
-import { jobRoleLabel } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 import { UNIT_ADORNMENT } from './kpiStatus';
 
 const msg = (err, fallback) => err.response?.data?.errors?.[0]?.message || err.response?.data?.message || fallback;
@@ -13,6 +13,7 @@ const msg = (err, fallback) => err.response?.data?.errors?.[0]?.message || err.r
 // Who owns this KPI, with each person's own target (edited inline, saved on blur or Enter) and their current status.
 // Role KPIs follow people's job roles automatically; "Add person" is for individually assigned KPIs.
 const AssigneesModal = ({ isOpen, onClose, definition, onChanged }) => {
+  const { jobRoleLabel } = useJobRoles();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [drafts, setDrafts] = useState({});

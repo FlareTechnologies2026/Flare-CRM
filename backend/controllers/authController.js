@@ -3,6 +3,7 @@ const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const kpiAssignments = require('../services/kpi/assignments');
 const roles = require('../services/roles');
+const jobRoles = require('../services/jobRoles');
 
 // @desc    Register user
 // @route   POST /api/auth/register
@@ -11,6 +12,7 @@ exports.register = asyncHandler(async (req, res, next) => {
   const { firstName, lastName, email, password, role, phone, skills } = req.body;
   const jobRole = req.body.jobRole || null;
   if (role) await roles.assertRoleExists(role);
+  if (jobRole) await jobRoles.assertJobRoleExists(jobRole);
 
   // Check if user exists
   const existingUser = await User.findOne({ email });

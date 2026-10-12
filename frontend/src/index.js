@@ -5,6 +5,7 @@ import './index.css';
 import App from './App';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
+import { JobRolesProvider } from './context/JobRolesContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 
@@ -15,9 +16,11 @@ root.render(
       <ThemeProvider>
         <CurrencyProvider>
           <AuthProvider>
-            <ErrorBoundary>
-              <App />
-            </ErrorBoundary>
+            <JobRolesProvider>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </JobRolesProvider>
           </AuthProvider>
         </CurrencyProvider>
       </ThemeProvider>

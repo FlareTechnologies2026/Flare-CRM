@@ -17,7 +17,7 @@ import { formatDate } from '../utils/dateUtils';
 import { StatusBadge } from '../components/common/Badge';
 import { HealthCell } from '../components/common/HealthIndicator';
 import { BILLING_ENABLED } from '../config/features';
-import { jobRoleLabel } from '../utils/jobRoles';
+import { useJobRoles } from '../context/JobRolesContext';
 import MyKpisWidget from '../components/kpis/MyKpisWidget';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
@@ -415,6 +415,7 @@ const DevDashboard = ({ data, theme, user }) => {
 
 // ── Intern dashboard ─────────────────────────────────────────────────────────
 const InternDashboard = ({ data, theme, user }) => {
+  const { jobRoleLabel } = useJobRoles();
   const taskStats = [
     { title: 'Assigned Tasks', value: data?.projects?.active||0, sub: 'currently active', icon: BoltIcon, link: '/projects' },
     { title: 'Completed', value: data?.projects?.completedThisMonth||0, sub: 'this month', icon: CheckCircleIcon, link: '/projects' },

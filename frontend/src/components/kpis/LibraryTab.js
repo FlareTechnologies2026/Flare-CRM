@@ -4,15 +4,13 @@ import { EllipsisVerticalIcon, PlusIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import Modal from '../common/Modal';
 import { kpiAPI } from '../../services/api';
-import { JOB_ROLES } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 import SourceTag from './SourceTag';
 import KpiDefinitionModal from './KpiDefinitionModal';
 import AssigneesModal from './AssigneesModal';
 import useKpiMeta from './useKpiMeta';
 import { formatKpiValue } from './KpiValue';
 import { FREQUENCY_LABEL } from './kpiStatus';
-
-const SECTIONS = [...JOB_ROLES.map((r) => ({ key: r.key, label: r.label })), { key: 'none', label: 'Individually assigned' }];
 
 const MenuItem = ({ children, onClick, danger }) => (
   <Menu.Item>
@@ -27,6 +25,8 @@ const MenuItem = ({ children, onClick, danger }) => (
 
 // The library: every KPI definition, by job role. Creating one for a role assigns it to everyone with that role.
 const LibraryTab = () => {
+  const { jobRoles: JOB_ROLES } = useJobRoles();
+  const SECTIONS = [...JOB_ROLES.map((r) => ({ key: r.key, label: r.label })), { key: 'none', label: 'Individually assigned' }];
   const [archived, setArchived] = useState(false);
   const [defs, setDefs] = useState(null);
   const [error, setError] = useState('');

@@ -21,7 +21,7 @@ import {
   CalendarIcon,
   PresentationChartLineIcon,
 } from '@heroicons/react/24/outline';
-import { jobRoleLabel } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 
 import { BILLING_ENABLED } from '../../config/features';
 
@@ -57,6 +57,7 @@ const superadminNav = [
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
+  const { jobRoleLabel } = useJobRoles();
   const { user, logout } = useAuth();
   const { isDarkMode } = useTheme();
   const theme = getTheme(user?.role, isDarkMode);

@@ -1,5 +1,4 @@
 const Joi = require('joi');
-const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 const objectId = Joi.string().hex().length(24);
 const target = Joi.number().allow(null);
@@ -7,7 +6,7 @@ const target = Joi.number().allow(null);
 const definitionFields = {
   name: Joi.string().trim().min(1).max(80).messages({ 'string.empty': 'Name is required', 'string.max': 'Name can be at most 80 characters' }),
   description: Joi.string().trim().min(1).max(300).messages({ 'string.empty': 'Say why this KPI matters', 'string.max': 'Keep it to 300 characters' }),
-  jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
+  jobRole: Joi.string().max(60).allow(null, ''), // existence is checked against the JobRole collection by the service
   frequency: Joi.string().valid('weekly', 'monthly', 'quarterly'),
   source: Joi.string().valid('auto', 'manual'),
   metricKey: Joi.string().max(60).allow(null, ''),

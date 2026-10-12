@@ -1,7 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 const userSchema = new mongoose.Schema({
   firstName: {
@@ -63,10 +62,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
-  // What the person does (drives their KPIs). Independent of `role`, which is the access level.
+  // What the person does (drives their KPIs). Independent of `role`, which is the access level. It is the key of a JobRole;
+  // the list can change at runtime, so controllers check it against the JobRole collection instead of a schema enum.
   jobRole: {
     type: String,
-    enum: [...JOB_ROLE_KEYS, null],
     default: null
   },
   skills: [{

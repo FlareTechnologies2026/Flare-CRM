@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import Modal from '../common/Modal';
 import EmployeePicker from '../common/EmployeePicker';
 import { kpiAPI } from '../../services/api';
-import { JOB_ROLES } from '../../utils/jobRoles';
+import { useJobRoles } from '../../context/JobRolesContext';
 import { FREQUENCY_LABEL, UNIT_LABEL, UNIT_ADORNMENT } from './kpiStatus';
 
 const LOCK_HINT = 'This KPI already has results. Archive it and create a new one to change how it is measured.';
@@ -12,6 +12,7 @@ const Err = ({ children }) => (children ? <p role="alert" className="mt-1 text-s
 // Create or edit a KPI definition. Three sections: basics, how it is measured, target.
 // While editing a KPI that already has results, the "how it is measured" fields are locked (the server enforces it too).
 const KpiDefinitionModal = ({ isOpen, onClose, definition, defaultJobRole = null, meta, onSaved }) => {
+  const { jobRoles: JOB_ROLES } = useJobRoles();
   const editing = Boolean(definition);
   const locked = editing && Boolean(definition.hasResults);
 

@@ -8,7 +8,7 @@ import { kpiAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getTheme } from '../theme/roleThemes';
-import { jobRoleLabel } from '../utils/jobRoles';
+import { useJobRoles } from '../context/JobRolesContext';
 import KpiStatusPill from '../components/kpis/KpiStatusPill';
 import KpiValue, { formatKpiValue } from '../components/kpis/KpiValue';
 import KpiBulletBar from '../components/kpis/KpiBulletBar';
@@ -70,6 +70,7 @@ const SourceRecords = ({ records }) => {
 };
 
 const KpiDetail = () => {
+  const { jobRoleLabel } = useJobRoles();
   const { assignmentId } = useParams();
   const { user } = useAuth();
   const { isDarkMode } = useTheme();

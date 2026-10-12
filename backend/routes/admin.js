@@ -23,6 +23,8 @@ const {
 } = require('../controllers/adminController');
 const roleController = require('../controllers/roleController');
 const roleValidators = require('../validators/roles');
+const jobRoleController = require('../controllers/jobRoleController');
+const jobRoleValidators = require('../validators/jobRoles');
 
 // Public settings route
 router.get('/settings/public', getPublicSettings);
@@ -36,6 +38,14 @@ router.get('/roles', checkPermission('users.view', 'users.create', 'users.edit')
 router.post('/roles', superadminOnly, validate(roleValidators.createRole), roleController.createRole);
 router.put('/roles/:key', superadminOnly, validate(roleValidators.updateRole), roleController.updateRole);
 router.delete('/roles/:key', superadminOnly, validate(roleValidators.removeRole), roleController.removeRole);
+
+// Job roles (what people do: Project Manager, Designer, ...). Separate from access-level roles above: they carry no
+// permissions. Anyone signed in can read the list (the names appear across the app); changing it needs users.edit,
+// the same permission that lets someone edit a person's job role.
+router.get('/job-roles', jobRoleController.listJobRoles);
+router.post('/job-roles', checkPermission('users.edit'), validate(jobRoleValidators.createJobRole), jobRoleController.createJobRole);
+router.put('/job-roles/:key', checkPermission('users.edit'), validate(jobRoleValidators.renameJobRole), jobRoleController.renameJobRole);
+router.delete('/job-roles/:key', checkPermission('users.edit'), validate(jobRoleValidators.removeJobRole), jobRoleController.removeJobRole);
 
 // User management (superadmin only for role/status changes)
 router.get('/users', checkPermission('users.view'), getUsers);

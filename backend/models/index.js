@@ -1,5 +1,6 @@
 const User = require('./User');
 const Role = require('./Role');
+const JobRole = require('./JobRole');
 const Service = require('./Service');
 const Lead = require('./Lead');
 const Client = require('./Client');
@@ -27,6 +28,7 @@ const CardCompletion = require('./CardCompletion');
 module.exports = {
   User,
   Role,
+  JobRole,
   Service,
   Lead,
   Client,

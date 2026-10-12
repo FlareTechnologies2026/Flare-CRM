@@ -1,6 +1,5 @@
 const Joi = require('joi');
 const { LEAD_CATEGORIES } = require('../utils/leadCategories');
-const { JOB_ROLE_KEYS } = require('../utils/jobRoles');
 
 // Generic validation middleware factory
 const validate = (schema, property = 'body') => {
@@ -38,7 +37,7 @@ const schemas = {
     password: Joi.string().min(6).required(),
     role: Joi.string().max(40), // checked against the Role collection by the controller
     phone: Joi.string().allow(''),
-    jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
+    jobRole: Joi.string().max(60).allow(null, ''), // checked against the JobRole collection by the controller
     permissions: Joi.array().items(Joi.string())
   }),
 
@@ -59,7 +58,7 @@ const schemas = {
     email: Joi.string().email(),
     password: Joi.string().min(6).allow(''),
     phone: Joi.string().allow(''),
-    jobRole: Joi.string().valid(...JOB_ROLE_KEYS).allow(null, ''),
+    jobRole: Joi.string().max(60).allow(null, ''),
     skills: Joi.array().items(Joi.string()),
     availability: Joi.string().valid('available', 'partially_available', 'unavailable'),
     hourlyRate: Joi.number().min(0),

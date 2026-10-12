@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon, ExclamationTriangleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { teamAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { JOB_ROLES, jobRoleLabel } from '../utils/jobRoles';
+import { useJobRoles } from '../context/JobRolesContext';
 import KpiStatusPill from '../components/kpis/KpiStatusPill';
 import BucketCounts from '../components/analytics/BucketCounts';
 import DataState from '../components/analytics/DataState';
@@ -19,6 +19,7 @@ const clock = (iso) => formatIst(iso, { time: true }).split(', ').pop();
 // Team › Performance: who needs attention now, and why. Every KPI number comes from the same server read path as the
 // KPI pages; "work now" is context (cards, projects), not a score. People are sorted by what needs attention, never ranked.
 const Performance = ({ state, setState, can }) => {
+  const { jobRoles: JOB_ROLES, jobRoleLabel } = useJobRoles();
   const navigate = useNavigate();
   const location = useLocation();
   const back = `/team${location.search}`; // lets the person page return to exactly this filtered view

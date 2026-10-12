@@ -11,6 +11,7 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   KeyIcon,
+  BriefcaseIcon,
   UserCircleIcon
 } from '@heroicons/react/24/outline';
 import Modal from '../components/common/Modal';
@@ -18,20 +19,24 @@ import { adminAPI, roleAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
-import { JOB_ROLES, jobRoleLabel } from '../utils/jobRoles';
+import { useJobRoles } from '../context/JobRolesContext';
 
 import { BILLING_ENABLED } from '../config/features';
 import { AVAILABLE_PERMISSIONS } from '../utils/permissionGroups';
 import { roleStyle } from '../utils/roleStyles';
 import ManageRolesModal from '../components/users/ManageRolesModal';
+import ManageJobRolesModal from '../components/users/ManageJobRolesModal';
 
 // How a role is shown, built from the server's role list (see Manage Roles). Unknown keys still render, by key.
 const toOption = (r) => ({ value: r.key, label: r.name, description: r.description, locked: r.locked, ...roleStyle(r.key) });
 
 const UserManagement = () => {
+  const { jobRoles: JOB_ROLES, jobRoleLabel } = useJobRoles();
   const { user: currentUser, isSuperAdmin } = useAuth();
   const [roles, setRoles] = useState([]);
   const [showRolesModal, setShowRolesModal] = useState(false);
+  const [showJobRolesModal, setShowJobRolesModal] = useState(false);
+  const canManageJobRoles = isSuperAdmin || (currentUser?.permissions || []).includes('users.edit');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -287,6 +292,16 @@ const UserManagement = () => {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {canManageJobRoles && (
+            <button
+              onClick={() => setShowJobRolesModal(true)}
+              title="Add, rename and remove job roles (what people do). Separate from access levels."
+              className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-300"
+            >
+              <BriefcaseIcon className="h-5 w-5" />
+              Manage Job Roles
+            </button>
+          )}
           {isSuperAdmin && (
             <button
               onClick={() => { fetchRoles(); setShowRolesModal(true); }} // fresh counts every time it opens
@@ -796,6 +811,7 @@ const UserManagement = () => {
         </div>
       </Modal>
 
+      <ManageJobRolesModal isOpen={showJobRolesModal} onClose={() => setShowJobRolesModal(false)} onChanged={fetchUsers} />
       <ManageRolesModal isOpen={showRolesModal} onClose={() => setShowRolesModal(false)} roles={roles} onChanged={handleRolesChanged} />
     </div>
   );
