@@ -3,13 +3,11 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
-import { HealthCell } from '../components/common/HealthIndicator';
 import Modal from '../components/common/Modal';
-import { clientAPI, projectAPI, credentialFolderAPI } from '../services/api';
+import { clientAPI, boardAPI, credentialFolderAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
 
 const emptyCredentialRow = () => ({ identifier: '', password: '' });
 
@@ -38,7 +36,7 @@ const ClientDetails = () => {
   const [budgetSummary, setBudgetSummary] = useState(null);
   const [budgetInput, setBudgetInput] = useState('');
   const [monthlyRetainerInput, setMonthlyRetainerInput] = useState('');
-  const [clientProjects, setClientProjects] = useState([]);
+  const [clientBoards, setClientBoards] = useState([]);
   const [credentialFolders, setCredentialFolders] = useState([]);
   const [showCredentialModal, setShowCredentialModal] = useState(false);
   const [savingFolder, setSavingFolder] = useState(false);
@@ -51,7 +49,7 @@ const ClientDetails = () => {
 
   useEffect(() => {
     fetchClient();
-    fetchClientProjects();
+    fetchClientBoards();
   }, [id]);
 
   useEffect(() => {
@@ -72,13 +70,13 @@ const ClientDetails = () => {
     }
   };
 
-  const fetchClientProjects = async () => {
+  const fetchClientBoards = async () => {
     try {
-      const response = await projectAPI.getAll({ client: id, limit: 100 });
-      setClientProjects(response.data.data || []);
+      const response = await boardAPI.getAll({ client: id });
+      setClientBoards(response.data.data || []);
     } catch (error) {
-      console.error('Error fetching client projects:', error);
-      setClientProjects([]);
+      console.error('Error fetching client boards:', error);
+      setClientBoards([]);
     }
   };
 
@@ -476,32 +474,30 @@ const ClientDetails = () => {
 
           <Card>
             <CardHeader>
-              <h3 className="text-lg font-semibold">Projects</h3>
+              <h3 className="text-lg font-semibold">Boards</h3>
             </CardHeader>
             <CardBody>
-              {clientProjects.length > 0 ? (
+              {clientBoards.length > 0 ? (
                 <div className="space-y-3">
-                  {clientProjects.map((project) => (
+                  {clientBoards.map((board) => (
                     <Link
-                      key={project._id}
-                      to={`/projects/${project._id}`}
+                      key={board._id}
+                      to={`/boards/${board._id}`}
                       className="flex items-center justify-between gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-gray-900 dark:text-white truncate">{project.name}</p>
-                        <p className="text-sm text-gray-500 mt-0.5">
-                          {project.startDate ? format(new Date(project.startDate), 'MMM d, yyyy') : '—'}
-                        </p>
+                        <p className="font-medium text-gray-900 dark:text-white truncate">{board.name}</p>
+                        <p className="text-sm text-gray-500 mt-0.5">{board.members?.length || 0} members</p>
                       </div>
-                      <div className="flex items-center gap-3 flex-shrink-0">
-                        <HealthCell percentage={project.deadlineHealth} status={project.healthStatus} />
-                        <StatusBadge status={project.status} />
+                      <div className="flex items-center gap-3 flex-shrink-0 text-sm">
+                        <span className="text-gray-600 dark:text-gray-300">{board.openCards} open</span>
+                        {board.overdueCards > 0 && <span className="font-semibold text-red-600">{board.overdueCards} overdue</span>}
                       </div>
                     </Link>
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 text-center py-4">No projects yet</p>
+                <p className="text-gray-500 text-center py-4">No boards yet</p>
               )}
             </CardBody>
           </Card>
@@ -586,12 +582,8 @@ const ClientDetails = () => {
                 )}
               </div>
               <div>
-                <dt className="text-sm text-gray-500">Total Projects</dt>
-                <dd className="text-lg font-medium">{client.projectsCount || 0}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-gray-500">Active Projects</dt>
-                <dd className="text-lg font-medium">{client.activeProjectsCount || 0}</dd>
+                <dt className="text-sm text-gray-500">Boards</dt>
+                <dd className="text-lg font-medium">{clientBoards.length}</dd>
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Account Manager</dt>

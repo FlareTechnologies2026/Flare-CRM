@@ -8,7 +8,7 @@ export const ALL_PERMISSION_GROUPS = [
   { group: 'Leads and Investors',  perms: ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'] },
   { group: 'Clients', perms: ['clients.view', 'clients.create', 'clients.edit', 'clients.delete'] },
   { group: 'Credentials', icon: '🔑', perms: ['credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete'] },
-  { group: 'Projects', perms: ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'] },
+  { group: 'Boards', perms: ['boards.view', 'boards.create', 'boards.edit', 'boards.delete'] },
   { group: 'Quotes', perms: ['quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete'] },
   { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
   { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete'] },

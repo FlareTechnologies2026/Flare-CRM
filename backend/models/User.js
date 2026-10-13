@@ -41,6 +41,7 @@ const userSchema = new mongoose.Schema({
       'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
       'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
       'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+      'boards.view', 'boards.create', 'boards.edit', 'boards.delete', // projects.* kept until scripts/cleanup-legacy-projects.js
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -84,6 +85,10 @@ const userSchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
+  },
+  starredBoards: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Board' }],
+    default: []
   },
   isServiceAccount: {
     type: Boolean,

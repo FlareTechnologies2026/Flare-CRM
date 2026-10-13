@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
-import { invoiceAPI, clientAPI, projectAPI } from '../services/api';
+import { invoiceAPI, clientAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 
@@ -11,10 +11,8 @@ const InvoiceCreate = () => {
   const { formatCurrency } = useCurrency();
   const [saving, setSaving] = useState(false);
   const [clients, setClients] = useState([]);
-  const [projects, setProjects] = useState([]);
   const [formData, setFormData] = useState({
     client: '',
-    project: '',
     title: '',
     description: '',
     dueDate: '',
@@ -32,12 +30,8 @@ const InvoiceCreate = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [clientRes, projectRes] = await Promise.all([
-          clientAPI.getAll({ limit: 100 }),
-          projectAPI.getAll({ limit: 100 })
-        ]);
+        const clientRes = await clientAPI.getAll({ limit: 100 });
         setClients(clientRes.data.data);
-        setProjects(projectRes.data.data);
       } catch (error) {
         console.error('Error loading form data:', error);
       }
@@ -99,8 +93,6 @@ const InvoiceCreate = () => {
         taxRate: parseFloat(formData.taxRate) || 0
       };
 
-      if (!payload.project) delete payload.project;
-
       const response = await invoiceAPI.create(payload);
       toast.success('Invoice created successfully');
       navigate(`/invoices/${response.data.data._id}`);
@@ -135,13 +127,6 @@ const InvoiceCreate = () => {
                     <select name="client" value={formData.client} onChange={handleChange} className="input" required>
                       <option value="">Select Client</option>
                       {clients.map(c => <option key={c._id} value={c._id}>{c.companyName}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Project</label>
-                    <select name="project" value={formData.project} onChange={handleChange} className="input">
-                      <option value="">None</option>
-                      {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
                     </select>
                   </div>
                 </div>

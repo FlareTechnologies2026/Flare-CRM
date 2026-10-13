@@ -6,7 +6,12 @@ const User = require('../models/User');
 const Service = require('../models/Service');
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
-const Project = require('../models/Project');
+const Board = require('../models/Board');
+const BoardList = require('../models/BoardList');
+const Card = require('../models/Card');
+const CardComment = require('../models/CardComment');
+const CardActivity = require('../models/CardActivity');
+const CardCompletion = require('../models/CardCompletion');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
 const Settings = require('../models/Settings');
@@ -178,7 +183,12 @@ const seedDatabase = async () => {
       Service.deleteMany({}),
       Lead.deleteMany({}),
       Client.deleteMany({}),
-      Project.deleteMany({}),
+      Board.deleteMany({}),
+      BoardList.deleteMany({}),
+      Card.deleteMany({}),
+      CardComment.deleteMany({}),
+      CardActivity.deleteMany({}),
+      CardCompletion.deleteMany({}),
       Quote.deleteMany({}),
       Invoice.deleteMany({}),
       Settings.deleteMany({}),
@@ -326,8 +336,6 @@ const seedDatabase = async () => {
         tier: 'enterprise',
         paymentTerms: 30,
         totalRevenue: 450000,
-        projectsCount: 5,
-        activeProjectsCount: 2,
         tags: ['enterprise', 'tech', 'long-term']
       },
       {
@@ -359,56 +367,88 @@ const seedDatabase = async () => {
         tier: 'premium',
         paymentTerms: 45,
         totalRevenue: 180000,
-        projectsCount: 2,
-        activeProjectsCount: 1,
         tags: ['healthcare', 'premium']
       }
     ];
     const createdClients = await Client.create(clients);
 
-    // Seed projects
-    console.log('Seeding projects...');
-    const projects = [
+    // Seed boards, lists and cards
+    console.log('Seeding boards...');
+    const day = 24 * 60 * 60 * 1000;
+    const boardSpecs = [
       {
         name: 'GlobalTech ERP Modernization',
-        code: 'GT-ERP-2024',
         description: 'Complete modernization of legacy ERP system to cloud-native architecture.',
         client: createdClients[0]._id,
-        status: 'in_progress',
-        startDate: new Date('2024-01-15'),
-        priority: 'high',
-        projectManager: pmUser._id,
-        team: [
-          { user: pmUser._id, role: 'project_manager', allocation: 50, hourlyRate: 100 },
-          { user: devUsers[0]._id, role: 'tech_lead', allocation: 100, hourlyRate: 85 },
-          { user: devUsers[1]._id, role: 'developer', allocation: 100, hourlyRate: 90 }
-        ],
-        budget: { actual: 125000, currency: 'USD' },
-        health: 'on_track',
-        completionPercentage: 45,
-        tags: ['modernization', 'cloud', 'enterprise']
+        color: 'blue',
+        members: [pmUser, devUsers[0], devUsers[1]],
+        labels: [{ name: 'Backend', color: 'blue' }, { name: 'Blocked', color: 'red' }, { name: 'Design', color: 'purple' }],
+        cards: [
+          { list: 0, title: 'Map legacy modules', assignees: [0], labels: [0], checklist: ['Inventory', 'Orders', 'Billing'] },
+          { list: 0, title: 'Set up CI pipeline', assignees: [1], due: 9 },
+          { list: 1, title: 'Design target architecture', assignees: [0, 1], due: 3, labels: [2], description: 'Cloud-native target with a strangler-fig migration path.' },
+          { list: 1, title: 'Weekly status report', assignees: [0], due: 2, recurrence: { type: 'weekly', daysOfWeek: [5] } },
+          { list: 2, title: 'Kick-off workshop', assignees: [0], doneDaysAgo: 4 }
+        ]
       },
       {
         name: 'MedTech Patient Portal',
-        code: 'MT-PP-2024',
         description: 'HIPAA-compliant patient portal with telemedicine integration.',
         client: createdClients[1]._id,
-        status: 'in_progress',
-        startDate: new Date('2024-02-01'),
-        priority: 'critical',
-        projectManager: pmUser._id,
-        team: [
-          { user: pmUser._id, role: 'project_manager', allocation: 30, hourlyRate: 100 },
-          { user: devUsers[0]._id, role: 'developer', allocation: 80, hourlyRate: 85 },
-          { user: devUsers[2]._id, role: 'qa', allocation: 50, hourlyRate: 70 }
-        ],
-        budget: { actual: 45000, currency: 'USD' },
-        health: 'at_risk',
-        completionPercentage: 35,
-        tags: ['healthcare', 'compliance', 'portal']
+        color: 'teal',
+        members: [pmUser, devUsers[0], devUsers[2]],
+        labels: [{ name: 'Compliance', color: 'orange' }],
+        cards: [
+          { list: 0, title: 'HIPAA checklist review', assignees: [0], labels: [0] },
+          { list: 1, title: 'Appointment booking flow', assignees: [1], due: -2 },
+          { list: 2, title: 'Requirements sign-off', assignees: [0], doneDaysAgo: 8 }
+        ]
       }
     ];
-    const createdProjects = await Project.create(projects);
+
+    for (const spec of boardSpecs) {
+      const board = await Board.create({
+        name: spec.name,
+        description: spec.description,
+        client: spec.client,
+        color: spec.color,
+        labels: spec.labels,
+        createdBy: pmUser._id,
+        members: spec.members.map((u, i) => ({ user: u._id, role: i === 0 ? 'admin' : 'member', addedBy: pmUser._id }))
+      });
+      const lists = await BoardList.create([
+        { board: board._id, name: 'To Do', position: 1024 },
+        { board: board._id, name: 'In Progress', position: 2048, requireDueDate: true },
+        { board: board._id, name: 'Done', position: 3072, completesCards: true }
+      ]);
+      const perList = [0, 0, 0];
+      for (const c of spec.cards) {
+        perList[c.list] += 1;
+        const doneAt = c.doneDaysAgo != null ? new Date(Date.now() - c.doneDaysAgo * day) : null;
+        const card = await Card.create({
+          board: board._id,
+          list: lists[c.list]._id,
+          position: perList[c.list] * 1024,
+          title: c.title,
+          description: c.description,
+          assignees: (c.assignees || []).map((i) => spec.members[i]._id),
+          labels: (c.labels || []).map((i) => board.labels[i]._id),
+          deadline: c.due != null ? new Date(Date.now() + c.due * day) : (doneAt ? new Date(doneAt.getTime() + day) : null),
+          doneAt,
+          completedBy: doneAt ? pmUser._id : null,
+          recurrence: c.recurrence || { type: 'none' },
+          recurrenceSeriesId: c.recurrence ? new mongoose.Types.ObjectId() : undefined,
+          checklists: c.checklist ? [{ title: 'Checklist', position: 1024, items: c.checklist.map((text, i) => ({ text, position: (i + 1) * 1024, done: i === 0 })) }] : [],
+          links: c.list === 1 ? [{ url: 'https://example.com/spec', title: 'Spec' }] : [],
+          createdBy: pmUser._id
+        });
+        if (doneAt) await CardCompletion.record(card, doneAt);
+        if (c.title === 'Design target architecture') {
+          await CardComment.create({ card: card._id, board: board._id, author: pmUser._id, body: 'Draft is in the linked spec. Comments welcome.' });
+          await Card.updateOne({ _id: card._id }, { commentCount: 1 });
+        }
+      }
+    }
 
     // Seed quotes
     console.log('Seeding quotes...');
@@ -449,7 +489,6 @@ const seedDatabase = async () => {
       {
         invoiceNumber: 'INV240301',
         client: createdClients[0]._id,
-        project: createdProjects[0]._id,
         title: 'ERP Modernization - Milestone 1',
         status: 'paid',
         type: 'milestone',
@@ -472,7 +511,6 @@ const seedDatabase = async () => {
       {
         invoiceNumber: 'INV240302',
         client: createdClients[0]._id,
-        project: createdProjects[0]._id,
         title: 'ERP Modernization - Milestone 2',
         status: 'paid',
         type: 'milestone',
@@ -495,7 +533,6 @@ const seedDatabase = async () => {
       {
         invoiceNumber: 'INV240303',
         client: createdClients[1]._id,
-        project: createdProjects[1]._id,
         title: 'Patient Portal - Advance Payment',
         status: 'sent',
         type: 'standard',

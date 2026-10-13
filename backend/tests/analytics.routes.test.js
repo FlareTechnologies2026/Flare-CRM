@@ -9,7 +9,7 @@ const fx = require('./kpiFixtures');
 const definitions = require('../services/kpi/definitions');
 const periods = require('../services/kpi/periods');
 
-const { mongoose, mkUser, mkProject, mkCard, mkCompletion, clearAll, models } = fx;
+const { mongoose, mkUser, mkBoard, mkCard, mkCompletion, clearAll, models } = fx;
 const { KpiAssignment, KpiPeriodResult } = models;
 
 let mongod;
@@ -41,7 +41,7 @@ const api = async (url, user) => {
   return { status: res.status, headers: res.headers, body: type.includes('json') ? await res.json() : await res.text() };
 };
 
-const ALL_REPORT_PERMS = ['team.view', 'kpis.view_all', 'reports.view', 'reports.export', 'projects.view', 'leads.view'];
+const ALL_REPORT_PERMS = ['team.view', 'kpis.view_all', 'reports.view', 'reports.export', 'boards.view', 'leads.view'];
 
 // A boss, a PM who manages one project, two designers (one on that project), plus accounts with partial permissions
 async function world() {
@@ -53,8 +53,8 @@ async function world() {
   const d2 = await mkUser('d2@x.com', { jobRole: 'graphic_designer', firstName: 'Omar' });
   const gone = await mkUser('gone@x.com', { jobRole: 'graphic_designer', isActive: false });
   const bot = await mkUser('bot@x.com', { jobRole: 'graphic_designer', isServiceAccount: true });
-  const project = await mkProject({ projectManager: pm._id, team: [{ user: d1._id, role: 'designer', isActive: true }] });
-  await mkCard(project, [d1], { status: 'todo', deadline: new Date('2020-01-01T00:00:00Z') });
+  const project = await mkBoard({ members: [{ user: pm, role: 'admin' }, d1] });
+  await mkCard(project, [d1], { deadline: new Date('2020-01-01T00:00:00Z') });
   const def = (await definitions.create(boss, {
     name: 'Cards completed', description: 'Steady delivery', source: 'auto', metricKey: 'cards_completed', frequency: 'monthly', defaultTarget: 5, jobRole: 'graphic_designer'
   }, NOW)).definition;
@@ -82,11 +82,11 @@ test('/api/team requires team.view; KPI data needs kpis.view_all; superadmin pas
   assert.equal((await api('/team/overview', w.boss)).status, 200);
 });
 
-test('scope: my_projects by default for a PM, everyone otherwise; inactive and service accounts never appear', async () => {
+test('scope: my_boards by default for a board admin, everyone otherwise; inactive and service accounts never appear', async () => {
   const w = await world();
   const mine = await api('/team/overview', w.pm);
   assert.equal(mine.body.data.scope.available, true);
-  assert.equal(mine.body.data.scope.applied, 'my_projects');
+  assert.equal(mine.body.data.scope.applied, 'my_boards');
   const ids = mine.body.data.people.map((p) => p.user._id);
   assert.ok(ids.includes(String(w.d1._id)) && ids.includes(String(w.pm._id)));
   assert.ok(!ids.includes(String(w.d2._id)));
@@ -95,10 +95,10 @@ test('scope: my_projects by default for a PM, everyone otherwise; inactive and s
   assert.ok(all.includes(String(w.d2._id)));
   assert.ok(!all.includes(String(w.gone._id)) && !all.includes(String(w.bot._id)));
 
-  const nobody = await api('/team/overview', w.noKpi);                      // manages no project: falls back to everyone
+  const nobody = await api('/team/overview', w.noKpi);                      // administers no board: falls back to everyone
   assert.equal(nobody.body.data.scope.available, false);
   assert.equal(nobody.body.data.scope.applied, 'all');
-  const forced = await api('/team/overview?scope=my_projects', w.noKpi);
+  const forced = await api('/team/overview?scope=my_boards', w.noKpi);
   assert.equal(forced.body.data.people.length, 0);
 });
 
@@ -150,7 +150,7 @@ test('person page: KPI rows, previous-period comparison and a status strip for v
   assert.equal(d.kpi.strips[id].cells[5].kind, 'result');
   assert.ok(['not_assigned', 'before_history'].includes(d.kpi.strips[id].cells[4].kind));
   assert.equal(d.work.overdueCards.length, 1);
-  assert.equal(d.work.activeProjects.length, 1);
+  assert.equal(d.work.boards.length, 1);
 
   const lim = await api(`/team/members/${w.d1._id}`, w.noKpi);
   assert.equal(lim.status, 200);
@@ -159,7 +159,7 @@ test('person page: KPI rows, previous-period comparison and a status strip for v
   assert.ok(lim.body.data.work);
 });
 
-test('KPI reports need reports.view AND kpis.view_all; delivery needs projects.view; leads needs leads.view; CSV needs reports.export', async () => {
+test('KPI reports need reports.view AND kpis.view_all; delivery needs boards.view; leads needs leads.view; CSV needs reports.export', async () => {
   const w = await world();
   const paths = ['/reports/kpi/review', '/reports/kpi/trends', '/reports/kpi/completeness'];
   for (const p of paths) {
@@ -171,7 +171,7 @@ test('KPI reports need reports.view AND kpis.view_all; delivery needs projects.v
     assert.equal((await api(p, w.pm)).status, 200);
     assert.equal((await api(p, w.boss)).status, 200);
   }
-  assert.equal((await api('/reports/delivery', w.noKpi)).status, 403);         // reports.view but no projects.view
+  assert.equal((await api('/reports/delivery', w.noKpi)).status, 403);         // reports.view but no boards.view
   assert.equal((await api('/reports/leads', w.noKpi)).status, 403);
   assert.equal((await api('/reports/delivery', w.pm)).status, 200);
   assert.equal((await api('/reports/leads', w.pm)).status, 200);
@@ -235,10 +235,10 @@ test('delivery and lead flow return the period and honour filters', async () => 
   const w = await world();
   const del = (await api(`/reports/delivery?date=${DATE}`, w.pm)).body.data;
   assert.equal(del.period.key, OCT_KEY);
-  assert.ok(Array.isArray(del.byProject) && Array.isArray(del.byPerson));
-  assert.equal((await api('/reports/delivery?project=xyz', w.pm)).status, 400);
+  assert.ok(Array.isArray(del.byBoard) && Array.isArray(del.byPerson));
+  assert.equal((await api('/reports/delivery?board=xyz', w.pm)).status, 400);
   const inactiveOwner = (await api(`/reports/delivery?owner=${w.gone._id}`, w.pm)).body.data;
-  assert.deepEqual([inactiveOwner.byProject, inactiveOwner.byPerson, inactiveOwner.overdueNow], [[], [], []]);
+  assert.deepEqual([inactiveOwner.byBoard, inactiveOwner.byPerson, inactiveOwner.overdueNow], [[], [], []]);
 
   const leads = (await api(`/reports/leads?date=${DATE}`, w.pm)).body.data;
   assert.equal(leads.created.total, 0);
@@ -282,7 +282,15 @@ test('query budgets: Team overview, person page and each report stay within a fi
     leads: await countQueries(() => api(`/reports/leads?date=${DATE}`, w.pm))
   };
   console.log('query counts:', JSON.stringify(budget));
-  assert.ok(budget.overview <= 15, `overview used ${budget.overview} queries`);
-  assert.ok(budget.person <= 22, `person page used ${budget.person} queries`);
-  for (const k of ['review', 'trends', 'completeness', 'delivery', 'leads']) assert.ok(budget[k] <= 12, `${k} used ${budget[k]} queries`);
+  // ceilings include the two lookups of archived boards and lists made by every open-card query (services/boards/queries.js)
+  assert.ok(budget.overview <= 22, `overview used ${budget.overview} queries`);
+  assert.ok(budget.person <= 32, `person page used ${budget.person} queries`);
+  for (const k of ['review', 'trends', 'completeness', 'delivery', 'leads']) assert.ok(budget[k] <= 16, `${k} used ${budget[k]} queries`);
+});
+
+test('the old my_projects scope name still works as an alias for my_boards', async () => {
+  const w = await world();
+  const r = await api('/team/overview?scope=my_projects', w.pm);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.scope.applied, 'my_boards');
 });

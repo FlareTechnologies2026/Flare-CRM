@@ -62,7 +62,7 @@ test('the dashboard still works and reports no billing figures', async () => {
   assert.equal(res.status, 200);
   const { data } = await res.json();
   assert.deepEqual(data.invoices, { paidThisMonth: { total: 0, count: 0 }, outstanding: { total: 0, count: 0 }, overdue: { total: 0, count: 0 } });
-  assert.ok(data.clients && data.leads && data.projects); // everything else is intact
+  assert.ok(data.clients && data.leads && data.cards); // everything else is intact
 
   const rev = await (await call('GET', '/dashboard/revenue')).json();
   assert.equal(rev.data.totalRevenue, 0);
@@ -86,16 +86,12 @@ test('client budget summary ignores quotes and invoices (nothing is read), the r
   assert.equal(data.remaining, 1000);
 });
 
-test('projects that reference a quote still load; admin stats still load', async () => {
-  const projectId = new mongoose.Types.ObjectId();
-  await mongoose.connection.db.collection('projects').insertOne({ _id: projectId, name: 'P', client: clientId, quote: new mongoose.Types.ObjectId(), isActive: true, status: 'planning', team: [], activities: [], timeEntries: [] });
-  const res = await call('GET', `/projects/${projectId}`);
-  assert.equal(res.status, 200);
-  const { data } = await res.json();
-  assert.equal(typeof data.quote, 'string'); // left as a plain id: not populated from the disconnected Quote collection
+test('admin stats still load, and the retired projects API answers 410 Gone', async () => {
   const stats = await call('GET', '/admin/stats');
   assert.equal(stats.status, 200);
   assert.equal((await stats.json()).data.invoices.total, 0);
+  const gone = await call('GET', '/projects');
+  assert.equal(gone.status, 410);
 });
 
 test('nothing was written to or removed from the billing collections, and the code and models are still in the project', async () => {

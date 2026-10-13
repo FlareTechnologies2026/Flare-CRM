@@ -5,10 +5,10 @@ const Settings = require('../models/Settings');
 const { emailTemplates } = require('./emailService');
 
 // Fired when a user is newly assigned to a Card. Fire-and-forget from the
-// caller (see projectController.js's createCard/updateCard) — never await
+// caller (see services/boards/cards.js) — never await
 // this in a way that blocks the request/response cycle.
 const notifyCardAssignment = async ({ cardId, userId, assignedBy }) => {
-  const card = await Card.findById(cardId).populate('project', 'name');
+  const card = await Card.findById(cardId).populate('board', 'name').populate('list', 'name');
   const assignedUser = await User.findById(userId);
   const assignedByUser = await User.findById(assignedBy);
 

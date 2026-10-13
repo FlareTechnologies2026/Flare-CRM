@@ -1,5 +1,5 @@
 // Team: who needs attention now and why. Every KPI number comes from results.resolve() (through listForOwners /
-// listForPeriods), so it is identical to what the KPI pages show. Work context (cards, projects, leave) comes from
+// listForPeriods), so it is identical to what the KPI pages show. Work context (cards, boards, leave) comes from
 // services/analytics/work.js. KPI data is returned only to viewers allowed to see everyone's KPIs.
 const User = require('../models/User');
 const Role = require('../models/Role');
@@ -35,13 +35,14 @@ exports.getOverview = asyncHandler(async (req, res) => {
   const statusFilter = req.query.status || 'all';
 
   // who is in scope (a convenience filter: there is no reporting line, so this is not access control)
-  const mine = await work.myProjectPeople(req.user._id);
-  const applied = req.query.scope || (mine.available ? 'my_projects' : 'all');
+  const mine = await work.myBoardPeople(req.user._id);
+  const requested = req.query.scope === 'my_projects' ? 'my_boards' : req.query.scope; // old name kept for saved links
+  const applied = requested || (mine.available ? 'my_boards' : 'all');
   const scope = { available: mine.available, applied };
 
-  const people = applied === 'my_projects' && !mine.available
+  const people = applied === 'my_boards' && !mine.available
     ? []
-    : await activePeople({ jobRole, q: req.query.q, ids: applied === 'my_projects' ? [...mine.ids] : null });
+    : await activePeople({ jobRole, q: req.query.q, ids: applied === 'my_boards' ? [...mine.ids] : null });
   const ownerIds = people.map((u) => u._id);
 
   const kpiAccess = results.canViewAll(req.user);
@@ -77,7 +78,7 @@ exports.getOverview = asyncHandler(async (req, res) => {
     return {
       user: { _id: u._id, firstName: u.firstName, lastName: u.lastName, jobRole: u.jobRole || null, role: u.role },
       kpi: kpiView,
-      work: context.get(key(u._id)) || { openCards: 0, overdueCards: 0, activeProjects: 0 }
+      work: context.get(key(u._id)) || { openCards: 0, overdueCards: 0, activeBoards: 0 }
     };
   });
 

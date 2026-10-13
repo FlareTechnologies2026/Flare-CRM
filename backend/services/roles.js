@@ -14,8 +14,8 @@ const SUPERADMIN = 'superadmin';
 const SYSTEM_ROLES = [
   { key: 'superadmin', name: 'Super Admin', description: 'Full system access with delete privileges and user management', permissions: [] },
   { key: 'admin', name: 'Admin', description: 'Full CRUD on every module except User Management and Settings', permissions: ACCESS_LEVEL_DEFAULTS.admin },
-  { key: 'fte', name: 'Full Time (FTE)', description: 'Leads, clients, projects, expenses, and leave', permissions: ACCESS_LEVEL_DEFAULTS.fte },
-  { key: 'intern', name: 'Intern', description: 'Leads, clients, projects, and leave', permissions: ACCESS_LEVEL_DEFAULTS.intern }
+  { key: 'fte', name: 'Full Time (FTE)', description: 'Leads, clients, boards, expenses, and leave', permissions: ACCESS_LEVEL_DEFAULTS.fte },
+  { key: 'intern', name: 'Intern', description: 'Leads, clients, boards, and leave', permissions: ACCESS_LEVEL_DEFAULTS.intern }
 ];
 const SYSTEM_KEYS = SYSTEM_ROLES.map((r) => r.key);
 

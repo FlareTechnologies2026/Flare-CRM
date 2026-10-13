@@ -2,13 +2,14 @@
 // Add a metric here and it becomes selectable in the Library; nothing else needs to change.
 const CardCompletion = require('../../models/CardCompletion');
 const Card = require('../../models/Card');
-const Project = require('../../models/Project');
+const Board = require('../../models/Board');
 const Lead = require('../../models/Lead');
-const { calculateDeadlineHealth } = require('../../utils/deadlineHealth');
+const { openCardFilter } = require('../boards/queries');
 
 const RECORD_LIMIT = 200;
-const ACTIVE_PROJECT_STATUSES = ['planning', 'in_progress', 'review', 'on_hold'];
 const LEAD_SOURCES = Lead.schema.path('source').enumValues;
+
+const RETIRED_MESSAGE = 'This metric was retired with the move to Boards. Archive this KPI.';
 
 const key = (id) => String(id);
 const forOwners = (owners, from) => new Map(owners.map((o) => [key(o), from(key(o))]));
@@ -32,9 +33,9 @@ async function completionsByOwner(ownerIds, start, end) {
 }
 
 // completions per owner for EVERY assignee of a card completed in the period (no owner list needed)
-async function completionsByOwnerAll({ start, end, projectId = null }) {
+async function completionsByOwnerAll({ start, end, boardId = null }) {
   const match = { doneAt: { $gte: start, $lt: end } };
-  if (projectId) match.project = projectId;
+  if (boardId) match.board = boardId;
   const rows = await CardCompletion.aggregate([
     { $match: match },
     { $unwind: '$assignees' },
@@ -50,16 +51,17 @@ async function completionsByOwnerAll({ start, end, projectId = null }) {
   return new Map(rows.map((r) => [key(r._id), r]));
 }
 
-// completions per project (same onTime semantics). projectIds = null means every project.
-async function completionsByProject({ projectIds = null, ownerId = null, start, end }) {
+// completions per board (same onTime semantics). boardIds = null means every board. Rows with no board (history of
+// deleted projects) group under the key "null".
+async function completionsByBoard({ boardIds = null, ownerId = null, start, end }) {
   const match = { doneAt: { $gte: start, $lt: end } };
-  if (projectIds) match.project = { $in: projectIds };
+  if (boardIds) match.board = { $in: boardIds };
   if (ownerId) match.assignees = ownerId;
   const rows = await CardCompletion.aggregate([
     { $match: match },
     {
       $group: {
-        _id: '$project',
+        _id: '$board',
         total: { $sum: 1 },
         withDeadline: { $sum: { $cond: [{ $ne: ['$onTime', null] }, 1, 0] } },
         onTime: { $sum: { $cond: [{ $eq: ['$onTime', true] }, 1, 0] } }
@@ -71,38 +73,19 @@ async function completionsByProject({ projectIds = null, ownerId = null, start, 
 
 async function completedCardRows(ownerId, start, end) {
   const rows = await CardCompletion.find({ assignees: ownerId, doneAt: { $gte: start, $lt: end } })
-    .populate('project', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
-  return rows.map((r) => ({ title: r.title, project: r.project ? r.project.name : null, deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }));
+    .populate('board', 'name').populate('project', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
+  return rows.map((r) => ({ title: r.title, board: r.board ? r.board.name : (r.project ? r.project.name : null), deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }));
 }
 
-// Open cards past their deadline in active projects (shared by compute and sourceRecords)
+// Open cards past their deadline on boards and lists that are not archived (shared by compute and sourceRecords)
 async function overdueCards(ownerIds, end, asOf) {
   const cutoff = new Date(Math.min(new Date(asOf).getTime(), new Date(end).getTime()));
-  const cards = await Card.find({ assignees: { $in: ownerIds }, status: { $in: ['todo', 'in_progress'] }, deadline: { $lt: cutoff } })
-    .select('title assignees project deadline').lean();
+  const cards = await Card.find(await openCardFilter({ assignees: { $in: ownerIds }, deadline: { $lt: cutoff } }))
+    .select('title assignees board deadline').lean();
   if (!cards.length) return [];
-  const projects = await Project.find({ _id: { $in: [...new Set(cards.map((c) => key(c.project)))] }, isActive: true }).select('name').lean();
-  const names = new Map(projects.map((p) => [key(p._id), p.name]));
-  return cards.filter((c) => names.has(key(c.project))).map((c) => ({ ...c, projectName: names.get(key(c.project)) }));
-}
-
-// Deadline health of each active project managed by any of the owners
-async function healthByProject(ownerIds, asOf) {
-  const projects = await Project.find({ projectManager: { $in: ownerIds }, isActive: true, status: { $in: ACTIVE_PROJECT_STATUSES } })
-    .select('name projectManager').lean();
-  if (!projects.length) return [];
-  const cards = await Card.find({ project: { $in: projects.map((p) => p._id) } }).select('project status deadline').lean();
-  const byProject = new Map();
-  for (const c of cards) {
-    const k = key(c.project);
-    if (!byProject.has(k)) byProject.set(k, []);
-    byProject.get(k).push(c);
-  }
-  return projects.map((p) => ({
-    name: p.name,
-    manager: key(p.projectManager),
-    health: calculateDeadlineHealth(byProject.get(key(p._id)) || [], asOf)
-  }));
+  const boards = await Board.find({ _id: { $in: [...new Set(cards.map((c) => key(c.board)))] } }).select('name').lean();
+  const names = new Map(boards.map((b) => [key(b._id), b.name]));
+  return cards.filter((c) => names.has(key(c.board))).map((c) => ({ ...c, boardName: names.get(key(c.board)) }));
 }
 
 const CATALOGUE = {
@@ -144,7 +127,7 @@ const CATALOGUE = {
   cards_overdue_open: {
     key: 'cards_overdue_open',
     label: 'Overdue open cards',
-    description: 'How many of your cards that are still To do or In progress are past their deadline, in projects that are still active. This is a snapshot of the moment it is read; for a finished period it shows the figure as of when the period was closed.',
+    description: 'How many of your cards that are are not complete and are past their due date, on boards that are not archived. This is a snapshot of the moment it is read; for a finished period it shows the figure as of when the period was closed.',
     unit: 'count', direction: 'lower_is_better', accumulates: false, teamOutcome: false,
     params: {},
     recordsType: 'cards',
@@ -159,54 +142,32 @@ const CATALOGUE = {
     },
     async sourceRecords({ ownerId, end, asOf }) {
       return (await overdueCards([ownerId], end, asOf)).slice(0, RECORD_LIMIT)
-        .map((c) => ({ title: c.title, project: c.projectName, deadline: c.deadline, doneAt: null, onTime: null }));
+        .map((c) => ({ title: c.title, board: c.boardName, deadline: c.deadline, doneAt: null, onTime: null }));
     }
   },
 
   projects_completed_as_pm: {
     key: 'projects_completed_as_pm',
-    label: 'Projects completed as project manager',
-    description: 'Counts projects you manage that were marked Completed in the period, by the date they were completed. Periods run on India time (IST).',
-    unit: 'count', direction: 'higher_is_better', accumulates: true, teamOutcome: false,
+    label: 'Projects completed as project manager (retired)',
+    description: 'Retired with the move to Boards. Past results are kept; no new figures are calculated.',
+    unit: 'count', direction: 'higher_is_better', accumulates: false, teamOutcome: false,
     params: {},
     recordsType: 'projects',
-    async compute({ ownerIds, start, end }) {
-      const rows = await Project.aggregate([
-        { $match: { projectManager: { $in: ownerIds }, status: 'completed', isActive: true, actualEndDate: { $gte: start, $lt: end } } },
-        { $group: { _id: '$projectManager', n: { $sum: 1 } } }
-      ]);
-      const by = new Map(rows.map((r) => [key(r._id), r.n]));
-      return forOwners(ownerIds, (o) => ({ value: by.get(o) || 0, detail: null }));
-    },
-    async sourceRecords({ ownerId, start, end }) {
-      const rows = await Project.find({ projectManager: ownerId, status: 'completed', isActive: true, actualEndDate: { $gte: start, $lt: end } })
-        .select('name actualEndDate').sort({ actualEndDate: -1 }).limit(RECORD_LIMIT).lean();
-      return rows.map((p) => ({ name: p.name, completedAt: p.actualEndDate }));
-    }
+    retired: true,
+    async compute() { throw new Error(RETIRED_MESSAGE); },
+    async sourceRecords() { return []; }
   },
 
   pm_projects_avg_health: {
     key: 'pm_projects_avg_health',
-    label: 'Average deadline health of my projects',
-    description: 'The average deadline health (the same percentage shown on each project page) across the active projects you manage. It is a snapshot of the moment it is read; for a finished period it shows the figure as of when the period was closed.',
+    label: 'Average deadline health of my projects (retired)',
+    description: 'Retired with the move to Boards. Past results are kept; no new figures are calculated.',
     unit: 'percent', direction: 'higher_is_better', accumulates: false, teamOutcome: false,
     params: {},
     recordsType: 'project_health',
-    pointInTime: true,
-    noDataNote: 'You have no active projects to measure.',
-    async compute({ ownerIds, asOf }) {
-      const list = await healthByProject(ownerIds, asOf);
-      return forOwners(ownerIds, (o) => {
-        const mine = list.filter((p) => p.manager === o);
-        return {
-          value: mine.length ? Math.round((mine.reduce((s, p) => s + p.health, 0) / mine.length) * 10) / 10 : null,
-          detail: { projects: mine.length }
-        };
-      });
-    },
-    async sourceRecords({ ownerId, asOf }) {
-      return (await healthByProject([ownerId], asOf)).map((p) => ({ name: p.name, health: p.health }));
-    }
+    retired: true,
+    async compute() { throw new Error(RETIRED_MESSAGE); },
+    async sourceRecords() { return []; }
   },
 
   leads_created: {
@@ -242,6 +203,7 @@ const badRequest = (message) => {
 function validateParams(metricKey, params) {
   const metric = CATALOGUE[metricKey];
   if (!metric) throw badRequest('Choose a metric from the list.');
+  if (metric.retired) throw badRequest('That metric was retired with the move to Boards. Choose another.');
   const input = params && typeof params === 'object' ? params : {};
   const clean = {};
   for (const [name, spec] of Object.entries(metric.params)) {
@@ -261,11 +223,11 @@ function validateParams(metricKey, params) {
 
 // The catalogue as sent to the browser (no functions)
 function publicCatalogue() {
-  return Object.values(CATALOGUE).map((m) => ({
+  return Object.values(CATALOGUE).filter((m) => !m.retired).map((m) => ({
     key: m.key, label: m.label, description: m.description, unit: m.unit, direction: m.direction,
     accumulates: m.accumulates, teamOutcome: m.teamOutcome, pointInTime: Boolean(m.pointInTime), recordsType: m.recordsType,
     params: Object.fromEntries(Object.entries(m.params).map(([k, v]) => [k, { optional: v.optional, values: v.values }]))
   }));
 }
 
-module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES, completionsByOwner, completionsByOwnerAll, completionsByProject, overdueCards };
+module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES, completionsByOwner, completionsByOwnerAll, completionsByBoard, overdueCards };

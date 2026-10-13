@@ -217,14 +217,14 @@ exports.getDelivery = asyncHandler(async (req, res) => {
   const now = new Date();
   const frequency = parseFrequency(req.query.frequency, 'monthly');
   const period = periodsSvc.getPeriod(frequency, parseDate(req.query.date));
-  const projectId = parseObjectId(req.query.project, 'project');
+  const boardId = parseObjectId(req.query.board, 'board');
   const ownerId = parseObjectId(req.query.owner, 'person');
 
   // an owner who isn't an active team member gets an empty report, not their data
   if (ownerId && !(await activePeople({ ownerId })).length) {
-    return res.json({ success: true, data: { period: periodView(period, now), generatedAt: now, byProject: [], byPerson: [], overdueNow: [], overdueTotal: 0, cardHistoryStart: null } });
+    return res.json({ success: true, data: { period: periodView(period, now), generatedAt: now, byBoard: [], byPerson: [], overdueNow: [], overdueTotal: 0, cardHistoryStart: null } });
   }
-  const report = await work.deliveryReport({ period, projectId, ownerId, now });
+  const report = await work.deliveryReport({ period, boardId, ownerId, now });
   res.json({ success: true, data: { period: periodView(period, now), generatedAt: now, ...report } });
 });
 

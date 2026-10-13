@@ -1,6 +1,7 @@
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
-const Project = require('../models/Project');
+const Board = require('../models/Board');
+const Card = require('../models/Card');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
 const User = require('../models/User');
@@ -10,7 +11,6 @@ const { buildScopeFilter } = require('../utils/scope');
 
 const LEAD_FIELDS = ['assignedTo'];
 const CLIENT_FIELDS = ['accountManager'];
-const PROJECT_FIELDS = ['projectManager', 'team.user'];
 const INVOICE_FIELDS = ['createdBy'];
 const { BILLING_ENABLED } = require('../utils/featureFlags');
 
@@ -158,144 +158,6 @@ exports.getRevenueByServiceReport = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Get project profitability report
-// @route   GET /api/reports/project-profitability
-// @access  Private
-exports.getProjectProfitabilityReport = asyncHandler(async (req, res, next) => {
-  const projects = await Project.find({
-    isActive: true,
-    status: { $in: ['completed', 'in_progress', 'review'] },
-    ...buildScopeFilter(req.user, PROJECT_FIELDS)
-  })
-    .populate('client', 'companyName')
-    .select('name code budget status completionPercentage');
-
-  const profitability = projects.map(project => {
-    const actual = project.budget?.actual || 0;
-
-    return {
-      project: {
-        _id: project._id,
-        name: project.name,
-        code: project.code,
-        status: project.status
-      },
-      client: project.client,
-      actual,
-      completionPercentage: project.completionPercentage
-    };
-  });
-
-  // Summary
-  const summary = {
-    totalActual: profitability.reduce((sum, p) => sum + p.actual, 0),
-    projectCount: profitability.length
-  };
-
-  res.status(200).json({
-    success: true,
-    data: {
-      projects: profitability.sort((a, b) => b.actual - a.actual),
-      summary
-    }
-  });
-});
-
-// @desc    Get team performance report
-// @route   GET /api/reports/team-performance
-// @access  Private
-exports.getTeamPerformanceReport = asyncHandler(async (req, res, next) => {
-  const { startDate, endDate } = req.query;
-
-  const dateFilter = {};
-  if (startDate) dateFilter.$gte = new Date(startDate);
-  if (endDate) dateFilter.$lte = new Date(endDate);
-
-  // Get project completion by team member
-  const projectMetrics = await Project.aggregate([
-    { $match: { isActive: true, ...buildScopeFilter(req.user, PROJECT_FIELDS) } },
-    { $unwind: '$team' },
-    {
-      $group: {
-        _id: '$team.user',
-        projectsWorkedOn: { $sum: 1 },
-        completedProjects: {
-          $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] }
-        },
-        totalHoursLogged: { $sum: '$team.hoursLogged' }
-      }
-    },
-    {
-      $lookup: {
-        from: 'users',
-        localField: '_id',
-        foreignField: '_id',
-        as: 'user'
-      }
-    },
-    { $unwind: '$user' },
-    {
-      $project: {
-        user: {
-          _id: '$user._id',
-          fullName: { $concat: ['$user.firstName', ' ', '$user.lastName'] },
-          role: '$user.role',
-          skills: '$user.skills'
-        },
-        projectsWorkedOn: 1,
-        completedProjects: 1,
-        totalHoursLogged: 1
-      }
-    }
-  ]);
-
-  // Get sales performance for sales reps
-  const salesMetrics = await Lead.aggregate([
-    { $match: { isActive: true, assignedTo: { $ne: null }, ...buildScopeFilter(req.user, LEAD_FIELDS) } },
-    {
-      $group: {
-        _id: '$assignedTo',
-        totalLeads: { $sum: 1 },
-        wonLeads: { $sum: { $cond: [{ $eq: ['$stage', 'won'] }, 1, 0] } },
-        lostLeads: { $sum: { $cond: [{ $eq: ['$stage', 'lost'] }, 1, 0] } },
-        totalValue: { $sum: { $ifNull: ['$estimatedBudget.max', 0] } }
-      }
-    },
-    {
-      $lookup: {
-        from: 'users',
-        localField: '_id',
-        foreignField: '_id',
-        as: 'user'
-      }
-    },
-    { $unwind: '$user' },
-    {
-      $project: {
-        user: {
-          _id: '$user._id',
-          fullName: { $concat: ['$user.firstName', ' ', '$user.lastName'] }
-        },
-        totalLeads: 1,
-        wonLeads: 1,
-        lostLeads: 1,
-        totalValue: 1,
-        conversionRate: {
-          $multiply: [{ $divide: ['$wonLeads', '$totalLeads'] }, 100]
-        }
-      }
-    }
-  ]);
-
-  res.status(200).json({
-    success: true,
-    data: {
-      projectMetrics,
-      salesMetrics
-    }
-  });
-});
-
 // @desc    Get client acquisition report
 // @route   GET /api/reports/client-acquisition
 // @access  Private
@@ -427,18 +289,41 @@ exports.exportReport = asyncHandler(async (req, res, next) => {
       ];
       break;
 
-    case 'projects':
-      data = await Project.find({ isActive: true, ...buildScopeFilter(req.user, PROJECT_FIELDS) })
-        .populate('client', 'companyName')
-        .lean();
+    case 'cards':
+      data = (await Card.find({ archivedAt: null })
+        .populate('board', 'name')
+        .populate('list', 'name')
+        .populate('assignees', 'firstName lastName')
+        .lean()).map((c) => ({
+          board: c.board ? c.board.name : '',
+          list: c.list ? c.list.name : '',
+          title: c.title,
+          members: (c.assignees || []).map((a) => a.firstName + ' ' + a.lastName).join('; '),
+          deadline: c.deadline || '',
+          completed: c.doneAt || ''
+        }));
       headers = [
-        { label: 'Name', key: 'name' },
-        { label: 'Code', key: 'code' },
-        { label: 'Client', key: 'client.companyName' },
-        { label: 'Status', key: 'status' },
-        { label: 'Actual Budget', key: 'budget.actual' },
-        { label: 'Start Date', key: 'startDate' },
-        { label: 'Actual End Date', key: 'actualEndDate' }
+        { label: 'Board', key: 'board' },
+        { label: 'List', key: 'list' },
+        { label: 'Card', key: 'title' },
+        { label: 'Members', key: 'members' },
+        { label: 'Due date', key: 'deadline' },
+        { label: 'Completed', key: 'completed' }
+      ];
+      break;
+
+    case 'boards':
+      data = (await Board.find({ archivedAt: null }).populate('client', 'companyName').lean()).map((b) => ({
+        name: b.name,
+        client: b.client ? b.client.companyName : '',
+        members: (b.members || []).length,
+        created: b.createdAt
+      }));
+      headers = [
+        { label: 'Board', key: 'name' },
+        { label: 'Client', key: 'client' },
+        { label: 'Members', key: 'members' },
+        { label: 'Created', key: 'created' }
       ];
       break;
 

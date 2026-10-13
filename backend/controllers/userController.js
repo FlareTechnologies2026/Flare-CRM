@@ -1,6 +1,5 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const Project = require('../models/Project');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const roles = require('../services/roles');
@@ -174,27 +173,6 @@ exports.deleteUser = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Get user's projects
-// @route   GET /api/users/:id/projects
-// @access  Private
-exports.getUserProjects = asyncHandler(async (req, res, next) => {
-  const projects = await Project.find({
-    $or: [
-      { projectManager: req.params.id },
-      { 'team.user': req.params.id }
-    ],
-    isActive: true
-  })
-    .populate('client', 'companyName')
-    .select('name code status startDate actualEndDate health')
-    .sort({ updatedAt: -1 });
-
-  res.status(200).json({
-    success: true,
-    data: projects
-  });
-});
-
 // @desc    Get user availability calendar
 // @route   GET /api/users/:id/availability
 // @access  Private
@@ -205,26 +183,6 @@ exports.getUserAvailability = asyncHandler(async (req, res, next) => {
     return next(new AppError('User not found', 404));
   }
 
-  // Get user's project allocations
-  const projects = await Project.find({
-    'team.user': req.params.id,
-    'team.isActive': true,
-    status: { $in: ['planning', 'in_progress', 'review'] }
-  }).select('name team startDate actualEndDate');
-
-  const allocations = projects.map(project => {
-    const teamMember = project.team.find(m => m.user.toString() === req.params.id);
-    return {
-      projectId: project._id,
-      projectName: project.name,
-      allocation: teamMember?.allocation || 0,
-      startDate: teamMember?.startDate || project.startDate,
-      endDate: teamMember?.endDate || project.actualEndDate || null
-    };
-  });
-
-  const totalAllocation = allocations.reduce((sum, a) => sum + a.allocation, 0);
-
   res.status(200).json({
     success: true,
     data: {
@@ -233,9 +191,6 @@ exports.getUserAvailability = asyncHandler(async (req, res, next) => {
         fullName: user.fullName,
         availability: user.availability
       },
-      allocations,
-      totalAllocation,
-      remainingCapacity: Math.max(0, 100 - totalAllocation)
     }
   });
 });
@@ -304,50 +259,6 @@ exports.getAssignableUsers = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
     data: users
-  });
-});
-
-// @desc    Get available team members
-// @route   GET /api/users/available
-// @access  Private
-exports.getAvailableUsers = asyncHandler(async (req, res, next) => {
-  const users = await User.find({
-    isActive: true,
-    availability: { $ne: 'unavailable' }
-  })
-    .select('firstName lastName email avatar role skills availability');
-
-  // Get current allocations
-  const allocations = await Project.aggregate([
-    { $match: { status: { $in: ['planning', 'in_progress', 'review'] } } },
-    { $unwind: '$team' },
-    { $match: { 'team.isActive': true } },
-    {
-      $group: {
-        _id: '$team.user',
-        totalAllocation: { $sum: '$team.allocation' }
-      }
-    }
-  ]);
-
-  const allocationMap = {};
-  allocations.forEach(a => {
-    allocationMap[a._id.toString()] = a.totalAllocation;
-  });
-
-  const result = users.map(user => ({
-    ...user.toObject(),
-    currentAllocation: allocationMap[user._id.toString()] || 0,
-    remainingCapacity: 100 - (allocationMap[user._id.toString()] || 0)
-  }));
-
-  // Filter by minimum remaining capacity if requested
-  const minCapacity = parseInt(req.query.minCapacity) || 0;
-  const filtered = result.filter(u => u.remainingCapacity >= minCapacity);
-
-  res.status(200).json({
-    success: true,
-    data: filtered
   });
 });
 

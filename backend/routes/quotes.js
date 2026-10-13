@@ -10,7 +10,7 @@ const {
   createVersion,
   sendQuote,
   updateStatus,
-  convertToProject,
+  convertToBoard,
   generatePDF,
   trackView,
   deleteQuote,
@@ -36,7 +36,7 @@ router.route('/:id')
 router.post('/:id/version', checkPermission('quotes.edit'), createVersion);
 router.post('/:id/send', checkPermission('quotes.edit'), sendQuote);
 router.put('/:id/status', checkPermission('quotes.edit'), updateStatus);
-router.post('/:id/convert-to-project', checkPermission('quotes.edit'), checkPermission('projects.create'), convertToProject);
+router.post('/:id/convert-to-board', checkPermission('quotes.edit'), checkPermission('boards.create'), convertToBoard);
 router.get('/:id/pdf', checkPermission('quotes.view'), generatePDF);
 
 module.exports = router;

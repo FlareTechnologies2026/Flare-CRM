@@ -18,9 +18,9 @@ import Clients from './pages/Clients';
 import ClientDetails from './pages/ClientDetails';
 import ClientEdit from './pages/ClientEdit';
 import CredentialFolderDetails from './pages/CredentialFolderDetails';
-import Projects from './pages/Projects';
-import ClientProjects from './pages/ClientProjects';
-import ProjectDetails from './pages/ProjectDetails';
+import Boards from './pages/Boards';
+import BoardView from './pages/BoardView';
+import { LegacyProjectRedirect, LegacyClientProjectsRedirect } from './pages/LegacyProjectRedirect';
 import Quotes from './pages/Quotes';
 import QuoteDetails from './pages/QuoteDetails';
 import Invoices from './pages/Invoices';
@@ -37,7 +37,6 @@ import Kpis from './pages/Kpis';
 import KpiDetail from './pages/KpiDetail';
 import { BILLING_ENABLED } from './config/features';
 import Profile from './pages/Profile';
-import ProjectCreate from './pages/ProjectCreate';
 import InvoiceCreate from './pages/InvoiceCreate';
 import QuoteCreate from './pages/QuoteCreate';
 import UserManagement from './pages/UserManagement';
@@ -46,7 +45,7 @@ import UserManagement from './pages/UserManagement';
 const PAGE_PERMISSION = {
   leads: 'leads.view',
   clients: 'clients.view',
-  projects: 'projects.view',
+  boards: 'boards.view',
   quotes: 'quotes.view',
   invoices: 'invoices.view',
   expenses: 'expenses.view',
@@ -148,17 +147,22 @@ function App() {
             <ProtectedRoute permission="credentials.view"><CredentialFolderDetails /></ProtectedRoute>
           } />
 
-          <Route path="projects" element={
-            <ProtectedRoute page="projects"><Projects /></ProtectedRoute>
+          <Route path="boards" element={
+            <ProtectedRoute page="boards"><Boards /></ProtectedRoute>
           } />
-          <Route path="projects/client/:clientId" element={
-            <ProtectedRoute page="projects"><ClientProjects /></ProtectedRoute>
+          <Route path="boards/:boardId" element={
+            <ProtectedRoute page="boards"><BoardView /></ProtectedRoute>
           } />
-          <Route path="projects/new" element={
-            <ProtectedRoute page="projects"><ProjectCreate /></ProtectedRoute>
+          <Route path="boards/:boardId/cards/:cardId" element={
+            <ProtectedRoute page="boards"><BoardView /></ProtectedRoute>
           } />
+
+          {/* Projects became Boards. Old bookmarks and assignment emails still land in the right place. */}
+          <Route path="projects" element={<Navigate to="/boards" replace />} />
+          <Route path="projects/new" element={<Navigate to="/boards" replace />} />
+          <Route path="projects/client/:clientId" element={<LegacyClientProjectsRedirect />} />
           <Route path="projects/:id" element={
-            <ProtectedRoute page="projects"><ProjectDetails /></ProtectedRoute>
+            <ProtectedRoute page="boards"><LegacyProjectRedirect /></ProtectedRoute>
           } />
 
           {/* Quotes & Invoices are disconnected (pages kept, routes not registered). */}

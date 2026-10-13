@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { projectAPI, reportAPI } from '../../services/api';
+import { boardAPI, reportAPI } from '../../services/api';
 import DataState from '../analytics/DataState';
 import FreshnessNote from '../analytics/FreshnessNote';
 import PeriodModeControl from '../analytics/PeriodModeControl';
@@ -26,22 +26,22 @@ const Table = ({ caption, head, children, empty }) => (
   </div>
 );
 
-// Delivery: which projects and people are completing work on time, and what is overdue right now. Built from the
+// Delivery: which boards and people are completing work on time, and what is overdue right now. Built from the
 // card-completion history, with the same rules as the KPI metrics (a card with several assignees counts fully for each).
 const DeliveryReport = ({ state, setState }) => {
-  const [projects, setProjects] = useState([]);
+  const [boards, setBoards] = useState([]);
   const seenPeople = useRef(new Map());
 
   useEffect(() => {
-    projectAPI.getAll({ limit: 100 }).then((res) => setProjects(res.data.data || [])).catch(() => setProjects([]));
+    boardAPI.getAll({}).then((res) => setBoards(res.data.data || [])).catch(() => setBoards([]));
   }, []);
 
   const params = useMemo(() => ({
     frequency: state.frequency,
     ...(state.date ? { date: state.date } : {}),
-    ...(state.project ? { project: state.project } : {}),
+    ...(state.board ? { board: state.board } : {}),
     ...(state.owner ? { owner: state.owner } : {}),
-  }), [state.frequency, state.date, state.project, state.owner]);
+  }), [state.frequency, state.date, state.board, state.owner]);
   const { data, loading, error, reload } = useReport(reportAPI.getDelivery, params);
 
   if (data && !state.owner) data.byPerson.forEach((p) => seenPeople.current.set(p.userId, p.name));
@@ -51,9 +51,9 @@ const DeliveryReport = ({ state, setState }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <PeriodModeControl allowNow={false} value={{ mode: 'period', frequency: state.frequency }} period={data && data.period} onChange={(p) => setState({ frequency: p.frequency, date: p.date })} />
-        <select value={state.project} onChange={(e) => setState({ project: e.target.value })} aria-label="Project" className="input w-auto">
-          <option value="">All projects</option>
-          {projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+        <select value={state.board} onChange={(e) => setState({ board: e.target.value })} aria-label="Board" className="input w-auto">
+          <option value="">All boards</option>
+          {boards.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
         </select>
         <select value={state.owner} onChange={(e) => setState({ owner: e.target.value })} aria-label="Person" className="input w-auto">
           <option value="">Everyone</option>
@@ -69,10 +69,10 @@ const DeliveryReport = ({ state, setState }) => {
               <FreshnessNote live={data.period.live} generatedAt={data.generatedAt} />
             </div>
 
-            <Table caption="By project" head={['Project', 'Completed', 'On time', 'Overdue now']} empty={data.byProject.length === 0 ? 'No completed or overdue cards in this period.' : null}>
-              {data.byProject.map((r) => (
-                <tr key={r.projectId}>
-                  <th scope="row" className="px-3 py-2 text-left font-normal"><Link to={`/projects/${r.projectId}`} className="text-gray-900 hover:underline dark:text-white">{r.name}</Link></th>
+            <Table caption="By board" head={['Board', 'Completed', 'On time', 'Overdue now']} empty={data.byBoard.length === 0 ? 'No completed or overdue cards in this period.' : null}>
+              {data.byBoard.map((r) => (
+                <tr key={r.boardId || 'unknown'}>
+                  <th scope="row" className="px-3 py-2 text-left font-normal">{r.boardId ? <Link to={`/boards/${r.boardId}`} className="text-gray-900 hover:underline dark:text-white">{r.name}</Link> : <span className="text-gray-600 dark:text-gray-300">{r.name}</span>}</th>
                   <td className={td}>{r.completed}</td><td className={td}>{onTimeText(r)}</td><td className={td}>{r.overdueNow || '—'}</td>
                 </tr>
               ))}
@@ -88,11 +88,11 @@ const DeliveryReport = ({ state, setState }) => {
             </Table>
 
             <Table caption={`Overdue now${data.overdueTotal > data.overdueNow.length ? ` (showing ${data.overdueNow.length} of ${data.overdueTotal})` : ` (${data.overdueTotal})`}`}
-              head={['Card', 'Project', 'Assigned to', 'Deadline', 'Overdue']} empty={data.overdueNow.length === 0 ? 'Nothing is overdue.' : null}>
+              head={['Card', 'Board', 'Assigned to', 'Due date', 'Overdue']} empty={data.overdueNow.length === 0 ? 'Nothing is overdue.' : null}>
               {data.overdueNow.map((c) => (
                 <tr key={c.cardId}>
-                  <th scope="row" className="px-3 py-2 text-left font-normal text-gray-900 dark:text-white">{c.title}</th>
-                  <td className={td}><Link to={`/projects/${c.projectId}`} className="hover:underline">{c.projectName}</Link></td>
+                  <th scope="row" className="px-3 py-2 text-left font-normal text-gray-900 dark:text-white"><Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="hover:underline">{c.title}</Link></th>
+                  <td className={td}><Link to={`/boards/${c.boardId}`} className="hover:underline">{c.boardName}</Link></td>
                   <td className={td}>{c.assignees.join(', ') || '—'}</td>
                   <td className={td}>{formatIst(c.deadline, { time: true })}</td>
                   <td className={td}>{c.daysOverdue} {c.daysOverdue === 1 ? 'day' : 'days'}</td>

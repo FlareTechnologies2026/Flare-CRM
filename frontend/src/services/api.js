@@ -119,25 +119,59 @@ export const credentialFolderAPI = {
   deleteCredential: (clientId, folderId, credentialId) => api.delete(`/clients/${clientId}/credential-folders/${folderId}/credentials/${credentialId}`)
 };
 
-export const projectAPI = {
-  getAll: (params) => api.get('/projects', { params }),
-  getClients: () => api.get('/projects/clients'),
-  getOne: (id) => api.get(`/projects/${id}`),
-  create: (data) => api.post('/projects', data),
-  update: (id, data) => api.put(`/projects/${id}`, data),
-  addTeamMember: (id, data) => api.post(`/projects/${id}/team`, data),
-  updateTeamMember: (id, memberId, data) => api.put(`/projects/${id}/team/${memberId}`, data),
-  removeTeamMember: (id, memberId) => api.delete(`/projects/${id}/team/${memberId}`),
-  addTimeEntry: (id, data) => api.post(`/projects/${id}/time-entries`, data),
-  delete: (id) => api.delete(`/projects/${id}`),
-  getStats: () => api.get('/projects/stats')
+export const boardAPI = {
+  getAll: (params) => api.get('/boards', { params }),
+  getOne: (id) => api.get(`/boards/${id}`),
+  create: (data) => api.post('/boards', data),
+  update: (id, data) => api.put(`/boards/${id}`, data),
+  archive: (id) => api.post(`/boards/${id}/archive`),
+  restore: (id) => api.post(`/boards/${id}/restore`),
+  delete: (id) => api.delete(`/boards/${id}`),
+  byLegacyProject: (projectId) => api.get(`/boards/by-legacy-project/${projectId}`),
+  getArchived: (id, params) => api.get(`/boards/${id}/archived`, { params }),
+  getActivity: (id, params) => api.get(`/boards/${id}/activity`, { params }),
+  addMember: (id, data) => api.post(`/boards/${id}/members`, data),
+  updateMember: (id, userId, data) => api.put(`/boards/${id}/members/${userId}`, data),
+  removeMember: (id, userId) => api.delete(`/boards/${id}/members/${userId}`),
+  createLabel: (id, data) => api.post(`/boards/${id}/labels`, data),
+  updateLabel: (id, labelId, data) => api.put(`/boards/${id}/labels/${labelId}`, data),
+  deleteLabel: (id, labelId) => api.delete(`/boards/${id}/labels/${labelId}`),
+  star: (id) => api.post(`/boards/${id}/star`),
+  unstar: (id) => api.delete(`/boards/${id}/star`),
+  createList: (id, data) => api.post(`/boards/${id}/lists`, data)
+};
+
+export const listAPI = {
+  update: (id, data) => api.put(`/lists/${id}`, data),
+  move: (id, data) => api.post(`/lists/${id}/move`, data),
+  archive: (id) => api.post(`/lists/${id}/archive`),
+  restore: (id) => api.post(`/lists/${id}/restore`),
+  delete: (id) => api.delete(`/lists/${id}`),
+  createCard: (id, data) => api.post(`/lists/${id}/cards`, data)
 };
 
 export const cardAPI = {
-  getAll: (projectId) => api.get(`/projects/${projectId}/cards`),
-  create: (projectId, data) => api.post(`/projects/${projectId}/cards`, data),
-  update: (projectId, cardId, data) => api.put(`/projects/${projectId}/cards/${cardId}`, data),
-  delete: (projectId, cardId) => api.delete(`/projects/${projectId}/cards/${cardId}`)
+  getOne: (id) => api.get(`/cards/${id}`),
+  update: (id, data) => api.put(`/cards/${id}`, data),
+  move: (id, data) => api.post(`/cards/${id}/move`, data),
+  complete: (id) => api.post(`/cards/${id}/complete`),
+  reopen: (id) => api.post(`/cards/${id}/reopen`),
+  archive: (id) => api.post(`/cards/${id}/archive`),
+  restore: (id) => api.post(`/cards/${id}/restore`),
+  delete: (id) => api.delete(`/cards/${id}`),
+  addChecklist: (id, data) => api.post(`/cards/${id}/checklists`, data),
+  updateChecklist: (id, checklistId, data) => api.put(`/cards/${id}/checklists/${checklistId}`, data),
+  deleteChecklist: (id, checklistId) => api.delete(`/cards/${id}/checklists/${checklistId}`),
+  addItem: (id, checklistId, data) => api.post(`/cards/${id}/checklists/${checklistId}/items`, data),
+  updateItem: (id, checklistId, itemId, data) => api.put(`/cards/${id}/checklists/${checklistId}/items/${itemId}`, data),
+  deleteItem: (id, checklistId, itemId) => api.delete(`/cards/${id}/checklists/${checklistId}/items/${itemId}`),
+  addLink: (id, data) => api.post(`/cards/${id}/links`, data),
+  updateLink: (id, linkId, data) => api.put(`/cards/${id}/links/${linkId}`, data),
+  deleteLink: (id, linkId) => api.delete(`/cards/${id}/links/${linkId}`),
+  getFeed: (id, params) => api.get(`/cards/${id}/comments`, { params }),
+  addComment: (id, data) => api.post(`/cards/${id}/comments`, data),
+  updateComment: (id, commentId, data) => api.put(`/cards/${id}/comments/${commentId}`, data),
+  deleteComment: (id, commentId) => api.delete(`/cards/${id}/comments/${commentId}`)
 };
 
 export const quoteAPI = {
@@ -148,7 +182,7 @@ export const quoteAPI = {
   createVersion: (id, data) => api.post(`/quotes/${id}/version`, data),
   send: (id, data) => api.post(`/quotes/${id}/send`, data),
   updateStatus: (id, data) => api.put(`/quotes/${id}/status`, data),
-  convertToProject: (id, data) => api.post(`/quotes/${id}/convert-to-project`, data),
+  convertToBoard: (id, data) => api.post(`/quotes/${id}/convert-to-board`, data),
   getPDF: (id) => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }),
   delete: (id) => api.delete(`/quotes/${id}`),
   getStats: () => api.get('/quotes/stats')
@@ -247,11 +281,9 @@ export const userAPI = {
   create: (data) => api.post('/users', data),
   update: (id, data) => api.put(`/users/${id}`, data),
   delete: (id) => api.delete(`/users/${id}`),
-  getProjects: (id) => api.get(`/users/${id}/projects`),
   getAvailability: (id) => api.get(`/users/${id}/availability`),
   updateAvailability: (id, data) => api.put(`/users/${id}/availability`, data),
   getByRole: (role) => api.get(`/users/by-role/${role}`),
-  getAvailable: (params) => api.get('/users/available', { params }),
   getAssignable: (params) => api.get('/users/assignable', { params }),
   getStats: () => api.get('/users/stats')
 };
@@ -260,17 +292,13 @@ export const dashboardAPI = {
   getOverview: () => api.get('/dashboard'),
   getRevenue: (params) => api.get('/dashboard/revenue', { params }),
   getPipeline: () => api.get('/dashboard/pipeline'),
-  getTeamUtilization: () => api.get('/dashboard/team-utilization'),
   getActivities: (params) => api.get('/dashboard/activities', { params }),
-  getProjectHealth: () => api.get('/dashboard/project-health'),
   getMyWork: () => api.get('/dashboard/my-work')
 };
 
 export const reportAPI = {
   getSalesPipeline: (params) => api.get('/reports/sales-pipeline', { params }),
   getRevenueByService: (params) => api.get('/reports/revenue-by-service', { params }),
-  getProjectProfitability: () => api.get('/reports/project-profitability'),
-  getTeamPerformance: (params) => api.get('/reports/team-performance', { params }),
   getClientAcquisition: (params) => api.get('/reports/client-acquisition', { params }),
   export: (type) => api.get(`/reports/export/${type}`, { responseType: 'blob' }),
   getKpiReview: (params) => api.get('/reports/kpi/review', { params }),
