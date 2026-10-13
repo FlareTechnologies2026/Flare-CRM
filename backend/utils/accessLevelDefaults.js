@@ -8,7 +8,7 @@ const defaults = {
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
     'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
-    'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+    'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
     'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
     'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
     'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -21,14 +21,14 @@ const defaults = {
   fte: [
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
-    'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+    'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
     'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
     'leaves.view', 'leaves.create'
   ],
   intern: [
     'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
     'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
-    'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+    'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
     'leaves.view', 'leaves.create'
   ]
 };

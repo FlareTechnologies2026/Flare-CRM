@@ -58,7 +58,7 @@ function serialize(m, { detailed = false } = {}) {
     })),
     createdBy: m.createdBy && m.createdBy.firstName ? { id: String(m.createdBy._id), name: fullName(m.createdBy) } : (m.createdBy ? { id: String(m.createdBy) } : null),
     invites: m.invites || [],
-    links: { lead: m.lead ? String(m.lead) : null, investor: m.investor ? String(m.investor) : null, client: m.client ? String(m.client) : null, project: m.project ? String(m.project) : null },
+    links: { lead: m.lead ? String(m.lead) : null, investor: m.investor ? String(m.investor) : null, client: m.client ? String(m.client) : null, project: m.project ? String(m.project) : null, board: m.board ? String(m.board) : null },
   };
 }
 
@@ -316,7 +316,7 @@ async function create(actor, input, opts = {}) {
     startTime: start, endTime: end, timezone: input.timezone,
     meetingLink: room.url, meetingRoomName: room.name,
     internalParticipants: internal, externalParticipants: external,
-    lead: input.lead || undefined, investor: input.investor || undefined, client: input.client || undefined, project: input.project || undefined,
+    lead: input.lead || undefined, investor: input.investor || undefined, client: input.client || undefined, project: input.project || undefined, board: input.board || undefined,
     createdBy: actor._id,
   });
 
@@ -392,6 +392,7 @@ async function update(actor, id, input, opts = {}) {
         ...(input.investor !== undefined ? { investor: input.investor || undefined } : {}),
         ...(input.client !== undefined ? { client: input.client || undefined } : {}),
         ...(input.project !== undefined ? { project: input.project || undefined } : {}),
+        ...(input.board !== undefined ? { board: input.board || undefined } : {}),
       },
       $inc: { sequence: 1 },
     },

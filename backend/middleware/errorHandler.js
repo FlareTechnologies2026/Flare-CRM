@@ -36,6 +36,11 @@ const errorHandler = (err, req, res, next) => {
     error = new AppError(message, 404);
   }
 
+  // Two writers changed the same card array at once
+  if (err.name === 'VersionError') {
+    error = new AppError('This card was changed by someone else. Refresh and try again.', 409);
+  }
+
   // Mongoose duplicate key
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue)[0];

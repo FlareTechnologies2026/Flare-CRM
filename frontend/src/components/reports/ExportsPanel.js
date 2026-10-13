@@ -8,7 +8,8 @@ import { downloadBlob } from './reportUtils';
 const EXPORTS = [
   { type: 'leads', label: 'Leads', description: 'Every active lead with stage, source and owner' },
   { type: 'clients', label: 'Clients', description: 'Every active client with contact and status' },
-  { type: 'projects', label: 'Projects', description: 'Every active project with status and dates' },
+  { type: 'boards', label: 'Boards', description: 'Every active board with its client and member count' },
+  { type: 'cards', label: 'Cards', description: 'Every card that is not archived, with board, list, members and dates' },
   ...(BILLING_ENABLED ? [{ type: 'invoices', label: 'Invoices', description: 'Every invoice with totals and status' }] : []),
 ];
 

@@ -7,14 +7,15 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed": "node seeds/index.js",
-    "cleanup:project-fields": "node scripts/cleanup-project-fields.js",
+    "migrate:projects-to-boards": "node scripts/migrate-projects-to-boards.js",
+    "cleanup:legacy-projects": "node scripts/cleanup-legacy-projects.js",
     "migrate:food-to-snacks": "node scripts/migrate-food-to-snacks.js",
     "migrate:lead-categories": "node scripts/migrate-lead-categories.js",
     "backfill:kpi-sources": "node scripts/backfill-kpi-sources.js",
-    "job:expire-done-cards": "node scripts/cron/run-expire-done-cards.js",
+    "job:archive-done-cards": "node scripts/cron/run-archive-done-cards.js",
     "job:expire-leave-applications": "node scripts/cron/run-expire-leave-applications.js",
     "job:process-expense-cycle": "node scripts/cron/run-process-expense-cycle.js",
-    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js tests/calendar.test.js tests/billing-disabled.test.js tests/kpi.periods.test.js tests/kpi.status.test.js tests/kpi.metrics.test.js tests/kpi.service.test.js tests/analytics.kpi.test.js tests/analytics.engine.test.js tests/analytics.work.test.js tests/analytics.routes.test.js tests/roles.test.js tests/jobRoles.test.js"
+    "test": "node --test tests/broadcasts.test.js tests/recipients.test.js tests/activity.test.js tests/calendar.test.js tests/billing-disabled.test.js tests/kpi.periods.test.js tests/kpi.status.test.js tests/kpi.metrics.test.js tests/kpi.service.test.js tests/analytics.kpi.test.js tests/analytics.engine.test.js tests/analytics.work.test.js tests/analytics.routes.test.js tests/roles.test.js tests/jobRoles.test.js tests/boards.positions.test.js tests/boards.access.test.js tests/boards.cards.test.js tests/boards.lists.test.js tests/boards.jobs.test.js tests/boards.migration.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

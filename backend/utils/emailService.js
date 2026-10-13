@@ -176,11 +176,13 @@ const emailTemplates = {
   },
 
   cardAssigned: async (card, assignedUser, assignedByUser) => {
-    const projectName = card.project?.name || '—';
-    const projectId = card.project?._id || card.project;
+    const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const boardName = card.board?.name || '—';
+    const listName = card.list?.name || '—';
+    const boardId = card.board?._id || card.board;
     const deadline = card.deadline
       ? new Date(card.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-      : 'No deadline set';
+      : 'No due date set';
     const assignedByName = assignedByUser
       ? `${assignedByUser.firstName} ${assignedByUser.lastName}`
       : '—';
@@ -191,14 +193,15 @@ const emailTemplates = {
         <h2>New Card Assigned to You</h2>
         <p>A card has been assigned to you:</p>
         <table style="width: 100%; border-collapse: collapse;">
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Card title</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${card.title}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${card.description || '—'}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Project</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${projectName}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Deadline</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${deadline}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Card title</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${esc(card.title)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Description</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${esc(card.description) || '—'}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Board</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${esc(boardName)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>List</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${esc(listName)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Due date</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${deadline}</td></tr>
           <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Assigned By</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${assignedByName}</td></tr>
         </table>
         <p style="margin-top: 20px;">
-          <a href="${process.env.FRONTEND_URL}/projects/${projectId}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Project</a>
+          <a href="${process.env.FRONTEND_URL}/boards/${boardId}/cards/${card._id}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View card</a>
         </p>
       `)
     });

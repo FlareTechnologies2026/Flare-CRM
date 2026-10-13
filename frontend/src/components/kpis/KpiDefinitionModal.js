@@ -159,7 +159,7 @@ const KpiDefinitionModal = ({ isOpen, onClose, definition, defaultJobRole = null
             <label className={radioCard(source === 'auto', locked)}>
               <input type="radio" name="kd-source" className="sr-only" disabled={locked} checked={source === 'auto'} onChange={() => setSource('auto')} />
               <span className="text-sm font-medium text-gray-900 dark:text-white">Automatically from CRM data</span>
-              <span className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Calculated for you from cards, projects or leads. Nobody enters a number.</span>
+              <span className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Calculated for you from cards or leads. Nobody enters a number.</span>
             </label>
             <label className={radioCard(source === 'manual', locked)}>
               <input type="radio" name="kd-source" className="sr-only" disabled={locked} checked={source === 'manual'} onChange={() => setSource('manual')} />

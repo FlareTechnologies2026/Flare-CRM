@@ -115,7 +115,6 @@ const Clients = () => {
               <TableHeader>Status</TableHeader>
               <TableHeader>Tier</TableHeader>
               <TableHeader>Total Revenue</TableHeader>
-              <TableHeader>Projects</TableHeader>
               {isSuperAdmin && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>
@@ -150,7 +149,6 @@ const Clients = () => {
                   <TableCell><StatusBadge status={client.status} /></TableCell>
                   <TableCell className="capitalize">{client.tier}</TableCell>
                   <TableCell>{formatCurrency(client.totalRevenue || 0)}</TableCell>
-                  <TableCell>{client.projectsCount || 0}</TableCell>
                   {isSuperAdmin && (
                     <TableCell>
                       <button

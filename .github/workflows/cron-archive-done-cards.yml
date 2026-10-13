@@ -1,4 +1,4 @@
-name: Cron - Expire Done Cards
+name: Cron - Archive Done Cards
 
 on:
   schedule:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  group: cron-expire-done-cards
+  group: cron-archive-done-cards
   cancel-in-progress: false
 
 jobs:
@@ -25,8 +25,8 @@ jobs:
       - name: Install dependencies
         working-directory: backend
         run: npm ci --omit=dev
-      - name: Run expireDoneCards
+      - name: Run archiveDoneCards
         working-directory: backend
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
-        run: node scripts/cron/run-expire-done-cards.js
+        run: node scripts/cron/run-archive-done-cards.js

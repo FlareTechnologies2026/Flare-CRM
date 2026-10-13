@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  UserGroupIcon, BuildingOfficeIcon, FolderIcon, CurrencyDollarIcon,
+  UserGroupIcon, BuildingOfficeIcon, Squares2X2Icon, DocumentTextIcon, CurrencyDollarIcon,
   ArrowUpIcon, ClockIcon, CheckCircleIcon, ExclamationTriangleIcon,
   ChartBarIcon, ArrowRightIcon, ArrowTrendingUpIcon, BoltIcon,
   MegaphoneIcon, PaintBrushIcon, CodeBracketIcon,
@@ -14,8 +14,7 @@ import { getTheme } from '../theme/roleThemes';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler } from 'chart.js';
 import { Doughnut, Bar, Line } from 'react-chartjs-2';
 import { formatDate } from '../utils/dateUtils';
-import { StatusBadge } from '../components/common/Badge';
-import { HealthCell } from '../components/common/HealthIndicator';
+import { DueBadge } from '../components/boards/ui';
 import { BILLING_ENABLED } from '../config/features';
 import { useJobRoles } from '../context/JobRolesContext';
 import MyKpisWidget from '../components/kpis/MyKpisWidget';
@@ -30,7 +29,7 @@ const Card = ({ children, theme, className = '' }) => (
   </div>
 );
 
-// ── "Your Cards" + "Your Projects" for employee dashboards ───────────────────
+// ── "Your Cards" + "Your Boards" for employee dashboards ─────────────────────
 // Fetched from /dashboard/my-work, which is keyed to the logged-in user on the server.
 const MyWork = ({ theme }) => {
   const [work, setWork] = useState(null);
@@ -56,48 +55,40 @@ const MyWork = ({ theme }) => {
   };
 
   const cards = work?.cards || [];
-  const projects = work?.projects || [];
+  const boards = work?.boards || [];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <Card theme={theme}>
         <p className="font-semibold text-sm mb-3" style={{ color: theme.textPrimary }}>Your Cards</p>
-        {body(cards, 'No cards assigned to you.', (card) => {
-          const overdue = card.deadline && new Date(card.deadline) < now;
-          return (
-            <Link key={card._id} to={`/projects/${card.project._id}`}
-              className="flex items-center justify-between gap-3 p-2.5 rounded-xl transition-opacity hover:opacity-80"
-              style={{ background: theme.rowBg }}>
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{card.title}</p>
-                <p className="text-xs truncate" style={{ color: theme.textMuted }}>
-                  {card.project.name}
-                  {card.deadline && (
-                    <span className={overdue ? 'text-red-500 font-medium' : ''}>
-                      {' · '}{overdue ? 'Overdue' : 'Due'} {formatDate(card.deadline, 'MMM d, h:mm a')}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="flex-shrink-0"><StatusBadge status={card.status} /></div>
-            </Link>
-          );
-        })}
-      </Card>
-
-      <Card theme={theme}>
-        <p className="font-semibold text-sm mb-3" style={{ color: theme.textPrimary }}>Your Projects</p>
-        {body(projects, 'No projects assigned to you.', (project) => (
-          <Link key={project._id} to={`/projects/${project._id}`}
+        {body(cards, 'No cards assigned to you.', (card) => (
+          <Link key={card._id} to={`/boards/${card.board._id}/cards/${card._id}`}
             className="flex items-center justify-between gap-3 p-2.5 rounded-xl transition-opacity hover:opacity-80"
             style={{ background: theme.rowBg }}>
             <div className="min-w-0">
-              <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{project.name}</p>
-              <p className="text-xs truncate" style={{ color: theme.textMuted }}>{project.client?.companyName || project.code}</p>
+              <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{card.title}</p>
+              <p className="text-xs truncate" style={{ color: theme.textMuted }}>
+                {card.board.name}{card.list ? ` · ${card.list.name}` : ''}
+              </p>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <HealthCell percentage={project.deadlineHealth} status={project.healthStatus} />
-              <StatusBadge status={project.status} />
+            <div className="flex-shrink-0"><DueBadge card={card} now={now} /></div>
+          </Link>
+        ))}
+      </Card>
+
+      <Card theme={theme}>
+        <p className="font-semibold text-sm mb-3" style={{ color: theme.textPrimary }}>Your Boards</p>
+        {body(boards, 'You are not on any boards yet.', (board) => (
+          <Link key={board._id} to={`/boards/${board._id}`}
+            className="flex items-center justify-between gap-3 p-2.5 rounded-xl transition-opacity hover:opacity-80"
+            style={{ background: theme.rowBg }}>
+            <div className="min-w-0">
+              <p className="text-sm font-medium truncate" style={{ color: theme.textPrimary }}>{board.name}</p>
+              <p className="text-xs truncate" style={{ color: theme.textMuted }}>{board.client?.companyName || 'No client'}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0 text-xs" style={{ color: theme.textSecondary }}>
+              <span>{board.openCards} open</span>
+              {board.overdueCards > 0 && <span className="font-semibold text-red-500">{board.overdueCards} overdue</span>}
             </div>
           </Link>
         ))}
@@ -131,7 +122,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
   const stats = [
     { title: 'Total Leads', value: data?.leads?.total || 0, sub: `+${data?.leads?.newThisMonth||0} this month`, icon: UserGroupIcon, link: '/leads' },
     { title: 'Active Clients', value: data?.clients?.active || 0, sub: `${data?.clients?.total||0} total`, icon: BuildingOfficeIcon, link: '/clients' },
-    { title: 'Active Projects', value: data?.projects?.active || 0, sub: `${data?.projects?.completedThisMonth||0} completed`, icon: FolderIcon, link: '/projects' },
+    { title: 'My Open Cards', value: data?.cards?.openCards || 0, sub: `${data?.cards?.completedThisMonth||0} completed this month`, icon: Squares2X2Icon, link: '/boards' },
     ...(BILLING_ENABLED ? [{ title: 'Revenue', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' }] : []),
   ];
   const tickOpts = { color: theme.chartTick, font: { size: 10, family: 'Inter' } };
@@ -189,22 +180,22 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
         ) : (
         <Card theme={theme}>
           <div className="flex justify-between mb-4">
-            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Project Health</p>
-              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Current status</p></div>
-            <FolderIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
+            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>My Cards</p>
+              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Across {data?.cards?.boards || 0} boards</p></div>
+            <Squares2X2Icon className="h-5 w-5" style={{ color: theme.textSecondary }} />
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {[{ label:'On Track', val:data?.projects?.healthy||0, color:'#00C851' },
-              { label:'At Risk', val:data?.projects?.atRisk||0, color:'#FF8C00' },
-              { label:'Critical', val:data?.projects?.critical||0, color:'#FF4500' }].map(h => (
+            {[{ label:'Open', val:data?.cards?.openCards||0, color:'#0099FF' },
+              { label:'Overdue', val:data?.cards?.overdueCards||0, color:'#FF4500' },
+              { label:'Done this month', val:data?.cards?.completedThisMonth||0, color:'#00C851' }].map(h => (
               <div key={h.label} className="text-center p-3 rounded-xl" style={{ background:`${h.color}10`, border:`1px solid ${h.color}20` }}>
                 <p className="text-2xl font-bold" style={{ color: h.color }}>{h.val}</p>
                 <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>{h.label}</p>
               </div>
             ))}
           </div>
-          <Link to="/projects" className="mt-4 flex items-center justify-center text-xs font-medium gap-1" style={{ color: theme.accent }}>
-            View all projects <ArrowRightIcon className="h-3.5 w-3.5" />
+          <Link to="/boards" className="mt-4 flex items-center justify-center text-xs font-medium gap-1" style={{ color: theme.accent }}>
+            Open boards <ArrowRightIcon className="h-3.5 w-3.5" />
           </Link>
         </Card>
         )}
@@ -219,26 +210,6 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
             <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Revenue by Service</p>
               <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Performance breakdown</p></div>
             <ChartBarIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
-            <Card theme={theme}>
-          <div className="flex justify-between mb-4">
-            <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Project Health</p>
-              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>Current status</p></div>
-            <FolderIcon className="h-5 w-5" style={{ color: theme.textSecondary }} />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            {[{ label:'On Track', val:data?.projects?.healthy||0, color:'#00C851' },
-              { label:'At Risk', val:data?.projects?.atRisk||0, color:'#FF8C00' },
-              { label:'Critical', val:data?.projects?.critical||0, color:'#FF4500' }].map(h => (
-              <div key={h.label} className="text-center p-3 rounded-xl" style={{ background:`${h.color}10`, border:`1px solid ${h.color}20` }}>
-                <p className="text-2xl font-bold" style={{ color: h.color }}>{h.val}</p>
-                <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>{h.label}</p>
-              </div>
-            ))}
-          </div>
-          <Link to="/projects" className="mt-4 flex items-center justify-center text-xs font-medium gap-1" style={{ color: theme.accent }}>
-            View all projects <ArrowRightIcon className="h-3.5 w-3.5" />
-          </Link>
-        </Card>
       </div>
           <div className="h-48"><Bar key={`rev-${currency}`} data={revenueChartData} options={{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}, ticks:tickOpts}, y:{beginAtZero:true, grid:gridOpts, ticks:{...tickOpts, callback:(v)=>{ const c=convertValue(v); return currency==='INR'?'₹'+Math.round(c).toLocaleString('en-IN'):'$'+Math.round(c).toLocaleString('en-US'); } } } } }} /></div>
         </Card>
@@ -304,7 +275,7 @@ const SalesDashboard = ({ data, pipeline, theme, user }) => {
     { title: 'My Leads', value: data?.leads?.total||0, sub: `+${data?.leads?.newThisMonth||0} this month`, icon: UserGroupIcon, link: '/leads' },
     { title: 'My Clients', value: data?.clients?.active||0, sub: `${data?.clients?.total||0} total`, icon: BuildingOfficeIcon, link: '/clients' },
     ...(BILLING_ENABLED ? [
-      { title: 'Open Quotes', value: data?.quotes?.pending||0, sub: 'awaiting response', icon: FolderIcon, link: '/quotes' },
+      { title: 'Open Quotes', value: data?.quotes?.pending||0, sub: 'awaiting response', icon: DocumentTextIcon, link: '/quotes' },
       { title: 'Invoiced', value: formatCurrency(data?.invoices?.paidThisMonth?.total), sub: `${formatCurrency(data?.invoices?.outstanding?.total||0)} outstanding`, icon: CurrencyDollarIcon, link: '/invoices' },
     ] : []),
   ];
@@ -364,16 +335,16 @@ const SalesDashboard = ({ data, pipeline, theme, user }) => {
 // ── Developer dashboard ──────────────────────────────────────────────────────
 const DevDashboard = ({ data, theme, user }) => {
   const stats = [
-    { title: 'Active Projects', value: data?.projects?.active||0, sub: `${data?.projects?.completedThisMonth||0} completed`, icon: CodeBracketIcon, link: '/projects' },
-    { title: 'On Track', value: data?.projects?.healthy||0, sub: 'healthy projects', icon: CheckCircleIcon, link: '/projects' },
-    { title: 'At Risk', value: data?.projects?.atRisk||0, sub: 'need attention', icon: ExclamationTriangleIcon, link: '/projects' },
-    { title: 'Team Members', value: data?.team?.total||0, sub: 'in your team', icon: UserGroupIcon, link: '/team' },
+    { title: 'Open Cards', value: data?.cards?.openCards||0, sub: 'assigned to you', icon: CodeBracketIcon, link: '/boards' },
+    { title: 'Overdue', value: data?.cards?.overdueCards||0, sub: 'need attention', icon: ExclamationTriangleIcon, link: '/boards' },
+    { title: 'Completed', value: data?.cards?.completedThisMonth||0, sub: 'this month', icon: CheckCircleIcon, link: '/boards' },
+    { title: 'Boards', value: data?.cards?.boards||0, sub: 'you are a member of', icon: Squares2X2Icon, link: '/boards' },
   ];
   return (
     <div className="space-y-6 pb-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: theme.textPrimary }}>Hey, {user?.firstName} 👋</h1>
-        <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>Your assigned projects and tasks.</p>
+        <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>Your assigned boards and cards.</p>
       </div>
       <MyWork theme={theme} />
       <MyKpisWidget theme={theme} />
@@ -417,8 +388,8 @@ const DevDashboard = ({ data, theme, user }) => {
 const InternDashboard = ({ data, theme, user }) => {
   const { jobRoleLabel } = useJobRoles();
   const taskStats = [
-    { title: 'Assigned Tasks', value: data?.projects?.active||0, sub: 'currently active', icon: BoltIcon, link: '/projects' },
-    { title: 'Completed', value: data?.projects?.completedThisMonth||0, sub: 'this month', icon: CheckCircleIcon, link: '/projects' },
+    { title: 'Open Cards', value: data?.cards?.openCards||0, sub: 'assigned to you', icon: BoltIcon, link: '/boards' },
+    { title: 'Completed', value: data?.cards?.completedThisMonth||0, sub: 'this month', icon: CheckCircleIcon, link: '/boards' },
   ];
   return (
     <div className="space-y-6 pb-8 animate-fade-in">

@@ -464,7 +464,8 @@ async function assignmentDetail(viewer, assignmentId, { history = 12, period: pe
       sourceRecords = {
         type: metric.recordsType,
         rows: await metric.sourceRecords({ ownerId: assignment.owner, start: stor.periodStart, end: stor.periodEnd, asOf, params: def.metricParams || {} }),
-        asOf: metric.pointInTime ? asOf : null
+        asOf: metric.pointInTime ? asOf : null,
+        note: metric.retired ? 'Records are not available for retired metrics.' : null
       };
     }
   }

@@ -1,8 +1,9 @@
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
-const Project = require('../models/Project');
+const Board = require('../models/Board');
+const CardCompletion = require('../models/CardCompletion');
 const Card = require('../models/Card');
-const { calculateDeadlineHealth, getHealthStatus } = require('../utils/deadlineHealth');
+const { openCardFilter } = require('../services/boards/queries');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
 const User = require('../models/User');
@@ -14,7 +15,6 @@ const { BILLING_ENABLED } = require('../utils/featureFlags');
 
 const LEAD_FIELDS = ['assignedTo'];
 const CLIENT_FIELDS = ['accountManager'];
-const PROJECT_FIELDS = ['projectManager', 'team.user'];
 const INVOICE_FIELDS = ['createdBy'];
 
 // @desc    Get dashboard overview
@@ -24,13 +24,13 @@ exports.getDashboard = asyncHandler(async (req, res, next) => {
   const [
     leadStats,
     clientStats,
-    projectStats,
+    cardStats,
     invoiceStats,
     recentActivities
   ] = await Promise.all([
     getLeadStats(req.user),
     getClientStats(req.user),
-    getProjectStats(req.user),
+    getCardStats(req.user),
     getInvoiceStats(req.user),
     getRecentActivities(req.user)
   ]);
@@ -40,62 +40,61 @@ exports.getDashboard = asyncHandler(async (req, res, next) => {
     data: {
       leads: leadStats,
       clients: clientStats,
-      projects: projectStats,
+      cards: cardStats,
       invoices: invoiceStats,
       recentActivities
     }
   });
 });
 
-// @desc    Cards and projects assigned to the logged-in user
+// @desc    Cards and boards for the logged-in user
 // @route   GET /api/dashboard/my-work
 // @access  Private
 // Always keyed off req.user: there is deliberately no way to ask for another user's work.
 exports.getMyWork = asyncHandler(async (req, res, next) => {
   const userId = req.user._id;
+  const now = new Date();
 
-  const projects = await Project.find({
-    isActive: true,
-    status: { $in: ['planning', 'in_progress', 'review', 'on_hold'] },
-    $or: [{ projectManager: userId }, { 'team.user': userId }]
-  })
-    .populate('client', 'companyName')
-    .select('name code status client')
-    .sort({ updatedAt: -1 })
-    .limit(50);
-
-  const projectIds = projects.map((p) => p._id);
-  const projectCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
-  const cardsByProject = {};
-  projectCards.forEach((c) => {
-    const pid = c.project.toString();
-    if (!cardsByProject[pid]) cardsByProject[pid] = [];
-    cardsByProject[pid].push(c);
-  });
-
-  const projectsWithHealth = projects.map((p) => {
-    const deadlineHealth = calculateDeadlineHealth(cardsByProject[p._id.toString()] || []);
-    return { ...p.toObject(), deadlineHealth, healthStatus: getHealthStatus(deadlineHealth) };
-  });
-
-  // Open cards only (a finished card is no longer something to act on), nearest deadline first.
-  const cards = await Card.find({ assignees: userId, status: { $in: ['todo', 'in_progress'] } })
-    .populate({ path: 'project', select: 'name code isActive', match: { isActive: true } })
-    .select('title description status deadline project')
-    .limit(100);
+  // Open cards assigned to me (not complete, not archived, on live boards and lists), nearest due date first
+  const cards = await Card.find(await openCardFilter({ assignees: userId }))
+    .populate({ path: 'board', select: 'name archivedAt', match: { archivedAt: null } })
+    .populate('list', 'name')
+    .select('title deadline board list')
+    .limit(200)
+    .lean();
 
   const myCards = cards
-    .filter((c) => c.project)
+    .filter((c) => c.board)
     .sort((a, b) => {
       if (!a.deadline && !b.deadline) return 0;
       if (!a.deadline) return 1;
       if (!b.deadline) return -1;
       return new Date(a.deadline) - new Date(b.deadline);
-    });
+    })
+    .slice(0, 100);
+
+  // Boards I am a member of, with my open / overdue counts on each
+  const boards = await Board.find({ archivedAt: null, 'members.user': userId })
+    .populate('client', 'companyName')
+    .select('name color client')
+    .sort({ updatedAt: -1 })
+    .limit(50)
+    .lean();
+  const perBoard = new Map();
+  for (const c of myCards) {
+    const k = String(c.board._id);
+    const r = perBoard.get(k) || { openCards: 0, overdueCards: 0 };
+    r.openCards += 1;
+    if (c.deadline && new Date(c.deadline) < now) r.overdueCards += 1;
+    perBoard.set(k, r);
+  }
 
   res.status(200).json({
     success: true,
-    data: { cards: myCards, projects: projectsWithHealth }
+    data: {
+      cards: myCards,
+      boards: boards.map((b) => ({ ...b, ...(perBoard.get(String(b._id)) || { openCards: 0, overdueCards: 0 }) }))
+    }
   });
 });
 
@@ -267,82 +266,6 @@ exports.getLeadPipeline = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Get team utilization
-// @route   GET /api/dashboard/team-utilization
-// @access  Private
-exports.getTeamUtilization = asyncHandler(async (req, res, next) => {
-  // Non-admins only see their own utilization
-  const userFilter = isAdmin(req.user)
-    ? { isActive: true, role: 'fte' }
-    : { _id: req.user._id };
-
-  const users = await User.find(userFilter).select('firstName lastName role skills availability');
-
-  const projectScope = buildScopeFilter(req.user, PROJECT_FIELDS);
-
-  const allocations = await Project.aggregate([
-    {
-      $match: {
-        status: { $in: ['planning', 'in_progress', 'review'] },
-        isActive: true,
-        ...projectScope
-      }
-    },
-    { $unwind: '$team' },
-    { $match: { 'team.isActive': true } },
-    {
-      $group: {
-        _id: '$team.user',
-        totalAllocation: { $sum: '$team.allocation' },
-        projectCount: { $sum: 1 }
-      }
-    }
-  ]);
-
-  const allocationMap = {};
-  allocations.forEach(a => {
-    allocationMap[a._id.toString()] = a;
-  });
-
-  const teamUtilization = users.map(user => {
-    const allocation = allocationMap[user._id.toString()];
-    return {
-      user: {
-        _id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        fullName: user.fullName,
-        role: user.role,
-        skills: user.skills,
-        availability: user.availability
-      },
-      allocation: allocation?.totalAllocation || 0,
-      projectCount: allocation?.projectCount || 0,
-      status: getUtilizationStatus(allocation?.totalAllocation || 0)
-    };
-  });
-
-  // Calculate averages
-  const avgUtilization = teamUtilization.length > 0
-    ? teamUtilization.reduce((sum, t) => sum + t.allocation, 0) / teamUtilization.length
-    : 0;
-
-  const utilizationBreakdown = {
-    underutilized: teamUtilization.filter(t => t.status === 'underutilized').length,
-    optimal: teamUtilization.filter(t => t.status === 'optimal').length,
-    overutilized: teamUtilization.filter(t => t.status === 'overutilized').length
-  };
-
-  res.status(200).json({
-    success: true,
-    data: {
-      team: teamUtilization,
-      averageUtilization: Math.round(avgUtilization),
-      breakdown: utilizationBreakdown
-    }
-  });
-});
-
 // @desc    Get recent activities
 // @route   GET /api/dashboard/activities
 // @access  Private
@@ -366,51 +289,6 @@ exports.getActivities = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Get project health summary
-// @route   GET /api/dashboard/project-health
-// @access  Private
-exports.getProjectHealth = asyncHandler(async (req, res, next) => {
-  const projects = await Project.find({
-    isActive: true,
-    status: { $in: ['planning', 'in_progress', 'review'] },
-    ...buildScopeFilter(req.user, PROJECT_FIELDS)
-  })
-    .populate('client', 'companyName')
-    .populate('projectManager', 'firstName lastName')
-    .select('name code status completionPercentage');
-
-  const projectIds = projects.map(p => p._id);
-  const allCards = await Card.find({ project: { $in: projectIds } }).select('project status deadline');
-  const cardsByProject = {};
-  allCards.forEach(c => {
-    const pid = c.project.toString();
-    if (!cardsByProject[pid]) cardsByProject[pid] = [];
-    cardsByProject[pid].push(c);
-  });
-
-  const healthSummary = { perfect: [], good: [], average: [], critical: [] };
-
-  projects.forEach(project => {
-    const deadlineHealth = calculateDeadlineHealth(cardsByProject[project._id.toString()] || []);
-    const key = getHealthStatus(deadlineHealth);
-    healthSummary[key].push({ ...project.toObject(), deadlineHealth });
-  });
-
-  res.status(200).json({
-    success: true,
-    data: {
-      summary: {
-        perfect: healthSummary.perfect.length,
-        good: healthSummary.good.length,
-        average: healthSummary.average.length,
-        critical: healthSummary.critical.length
-      },
-      projects: healthSummary
-    }
-  });
-});
-
-// Helper functions
 async function getLeadStats(user) {
   const scope = buildScopeFilter(user, LEAD_FIELDS);
   const [total, newThisMonth, qualified, pipeline] = await Promise.all([
@@ -455,24 +333,20 @@ async function getClientStats(user) {
   return { total, active, newThisMonth };
 }
 
-async function getProjectStats(user) {
-  const scope = buildScopeFilter(user, PROJECT_FIELDS);
-  const [total, active, completed] = await Promise.all([
-    Project.countDocuments({ isActive: true, ...scope }),
-    Project.countDocuments({
-      isActive: true,
-      status: { $in: ['planning', 'in_progress', 'review'] },
-      ...scope
-    }),
-    Project.countDocuments({
-      isActive: true,
-      status: 'completed',
-      actualEndDate: { $gte: new Date(new Date().setDate(1)) },
-      ...scope
-    })
-  ]);
+// My open and overdue cards, completed this month (IST, like the KPIs) and the number of live boards I am on
+async function getCardStats(user) {
+  const now = new Date();
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const monthStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - IST_OFFSET_MS);
 
-  return { total, active, completedThisMonth: completed };
+  const [openCards, overdueCards, completedThisMonth, boards] = await Promise.all([
+    Card.countDocuments(await openCardFilter({ assignees: user._id })),
+    Card.countDocuments(await openCardFilter({ assignees: user._id, deadline: { $lt: now } })),
+    CardCompletion.countDocuments({ assignees: user._id, doneAt: { $gte: monthStart } }),
+    Board.countDocuments({ archivedAt: null, 'members.user': user._id })
+  ]);
+  return { openCards, overdueCards, completedThisMonth, boards };
 }
 
 async function getInvoiceStats(user) {

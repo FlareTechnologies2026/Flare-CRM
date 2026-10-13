@@ -8,11 +8,9 @@ const {
   createUser,
   updateUser,
   deleteUser,
-  getUserProjects,
   getUserAvailability,
   updateAvailability,
   getUsersByRole,
-  getAvailableUsers,
   getAssignableUsers,
   getUserStats
 } = require('../controllers/userController');
@@ -22,7 +20,6 @@ router.use(protect);
 // Deliberately no checkPermission here — see comment on the controller function
 router.get('/assignable', getAssignableUsers);
 
-router.get('/available', checkPermission('users.view'), getAvailableUsers);
 router.get('/stats', checkPermission('users.view'), getUserStats);
 router.get('/by-role/:role', checkPermission('users.view'), getUsersByRole);
 
@@ -35,7 +32,6 @@ router.route('/:id')
   .put(checkPermission('users.edit'), validate(schemas.updateUser), updateUser)
   .delete(checkPermission('users.delete'), deleteUser);
 
-router.get('/:id/projects', checkPermission('users.view'), getUserProjects);
 router.get('/:id/availability', checkPermission('users.view'), getUserAvailability);
 router.put('/:id/availability', checkPermission('users.edit'), updateAvailability);
 

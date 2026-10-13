@@ -12,8 +12,8 @@ const definitions = require('../services/kpi/definitions');
 const assignmentsSvc = require('../services/kpi/assignments');
 const periods = require('../services/kpi/periods');
 
-const { mongoose, mkUser, mkProject, mkCard, mkCompletion, clearAll, models } = fx;
-const { User, Project, Card, CardCompletion, AuditLog, KpiAssignment, KpiPeriodResult, KpiDefinition } = models;
+const { mongoose, mkUser, mkBoard, mkCard, mkCompletion, clearAll, models } = fx;
+const { User, Card, CardCompletion, AuditLog, KpiAssignment, KpiPeriodResult, KpiDefinition } = models;
 
 let mongod;
 before(async () => {
@@ -426,7 +426,7 @@ test('assignment detail: history of closed periods + live current, entries (newe
   const def = await autoDef(actor, { defaultTarget: 2 });
   await assignmentsSvc.syncUser(d, { now: NOW });
   const a = await assignmentOf(d, def);
-  const p = await mkProject({ name: 'Acme site' });
+  const p = await mkBoard({ name: 'Acme site' });
   const card = await mkCard(p, [d], { status: 'done', doneAt: new Date('2026-10-05T10:00:00Z'), deadline: new Date('2026-10-06T10:00:00Z'), title: 'Banner' });
   await CardCompletion.record(card, card.doneAt);
   await results.closeDuePeriods(NOV);
@@ -438,7 +438,7 @@ test('assignment detail: history of closed periods + live current, entries (newe
   const oct = await results.assignmentDetail(d, a._id, { period: '2026-10' }, NOV);
   assert.equal(oct.selected.period.label, 'October 2026');
   assert.equal(oct.sourceRecords.type, 'cards');
-  assert.deepEqual(oct.sourceRecords.rows.map((r) => [r.title, r.project, r.onTime]), [['Banner', 'Acme site', true]]);
+  assert.deepEqual(oct.sourceRecords.rows.map((r) => [r.title, r.board, r.onTime]), [['Banner', 'Acme site', true]]);
   assert.match(oct.howCalculated, /marked Done/);
   await assert.rejects(results.assignmentDetail(stranger, a._id, {}, NOV), (e) => e.statusCode === 403);
   await assert.rejects(results.assignmentDetail(d, new mongoose.Types.ObjectId(), {}, NOV), (e) => e.statusCode === 404);
@@ -490,78 +490,56 @@ const call = async (handler, req) => {
   return { status, body, err };
 };
 
-test('cards: Done writes the ledger exactly once (create-as-done and transition), and a repeat does not duplicate', async () => {
-  const projects = require('../controllers/projectController');
+test('cards: Done writes the ledger exactly once (create in a completion list, move, complete) and a repeat does not duplicate', async () => {
+  const cardsSvc = require('../services/boards/cards');
   const u = await mkUser('pm@x.com', { role: 'superadmin' });
-  const p = await mkProject({ projectManager: u._id });
+  const board = await mkBoard({ members: [{ user: u, role: 'admin' }] });
+  const todo = await fx.mkList(board, { name: 'To Do' });
+  const doneList = await fx.mkList(board, { name: 'Done', completesCards: true });
 
-  // created straight as Done
-  const created = await call(projects.createCard, { params: { id: String(p._id) }, user: u, body: { title: 'Born done', status: 'done' } });
-  assert.equal(created.status, 201);
-  assert.equal(await CardCompletion.countDocuments({ card: created.body.data._id }), 1);
+  // created straight into a completion list
+  const created = await cardsSvc.createCard({ user: u, board, list: doneList, body: { title: 'Born done' } });
+  assert.ok(created.doneAt);
+  assert.equal(await CardCompletion.countDocuments({ card: created._id }), 1);
+  assert.equal((await CardCompletion.findOne({ card: created._id })).board.toString(), String(board._id));
 
-  // moved to Done later
-  const card = await mkCard(p, [u], { deadline: new Date(Date.now() + 86_400_000) });
-  const done = await call(projects.updateCard, { params: { id: String(p._id), cardId: String(card._id) }, user: u, body: { status: 'done' } });
-  assert.equal(done.status, 200);
+  // moved into it later
+  const card = await mkCard(board, [u], { list: todo, deadline: new Date(Date.now() + 86_400_000) });
+  const moved = await cardsSvc.moveCard({ user: u, card, board, targetList: doneList, targetBoard: board, body: {} });
+  assert.ok(moved.card.doneAt);
   const rows = await CardCompletion.find({ card: card._id });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].onTime, true);
   assert.deepEqual(rows[0].assignees.map(String), [String(u._id)]);
   assert.equal(rows[0].doneAt.getTime(), (await Card.findById(card._id)).doneAt.getTime());
 
-  // a second attempt is refused (Done cards are immutable) and writes nothing more
-  const again = await call(projects.updateCard, { params: { id: String(p._id), cardId: String(card._id) }, user: u, body: { status: 'done' } });
-  assert.equal(again.err.statusCode, 400);
+  // completing again is a no-op and writes nothing more
+  await cardsSvc.completeCard({ user: u, card: await Card.findById(card._id), board, list: doneList });
   assert.equal(await CardCompletion.countDocuments({ card: card._id }), 1);
 
-  // deleting the card (what the 10-day job does) leaves the completion
-  await Card.deleteOne({ _id: card._id });
+  // deleting the card permanently leaves the completion (KPI history)
+  const fresh = await Card.findById(card._id);
+  fresh.archivedAt = new Date();
+  await fresh.save();
+  await cardsSvc.deleteCardPermanently(fresh);
   assert.equal(await CardCompletion.countDocuments({ card: card._id }), 1);
 });
 
-test('projects: completing sets actualEndDate, restarting clears it', async () => {
-  const projects = require('../controllers/projectController');
-  const u = await mkUser('pm@x.com', { role: 'superadmin' });
-  const p = await mkProject({ projectManager: u._id });
-  assert.equal((await Project.findById(p._id)).actualEndDate, undefined);
-
-  const before = Date.now();
-  const done = await call(projects.updateProject, { params: { id: String(p._id) }, user: u, body: { status: 'completed' } });
-  assert.equal(done.status, 200);
-  const completed = await Project.findById(p._id);
-  assert.equal(completed.status, 'completed');
-  assert.ok(completed.actualEndDate.getTime() >= before && completed.actualEndDate.getTime() <= Date.now());
-  assert.equal(completed.activities.at(-1).metadata.newStatus, 'completed'); // the existing activity log still works
-
-  const restarted = await call(projects.updateProject, { params: { id: String(p._id) }, user: u, body: { status: 'in_progress' } });
-  assert.equal(restarted.status, 200);
-  assert.equal((await Project.findById(p._id)).actualEndDate, null);
-});
-
-test('backfill: creates ledger rows for existing Done cards and end dates for completed projects; safe to run twice', async () => {
+test('backfill: creates ledger rows (with the board) for existing completed cards; safe to run twice', async () => {
   const { run } = require('../scripts/backfill-kpi-sources');
   const u = await mkUser('u@x.com');
-  const p = await mkProject({ projectManager: u._id, status: 'completed' });
-  // raw write: Mongoose would stamp its own createdAt on the activity
-  await Project.collection.updateOne({ _id: p._id }, { $push: { activities: { type: 'status_change', description: 'x', metadata: { previousStatus: 'review', newStatus: 'completed' }, createdAt: new Date('2026-09-09T10:00:00Z') } } });
-  const noActivity = await mkProject({ status: 'completed' });
-  const withDate = await mkProject({ status: 'completed', actualEndDate: new Date('2026-08-01') });
-  await mkCard(p, [u], { status: 'done', doneAt: new Date('2026-10-10T10:00:00Z'), deadline: new Date('2026-10-09T10:00:00Z') });
-  await mkCard(p, [u], { status: 'done', doneAt: new Date('2026-10-11T10:00:00Z') });
-  await mkCard(p, [u], { status: 'todo' });
+  const board = await mkBoard({ members: [u] });
+  await mkCard(board, [u], { status: 'done', doneAt: new Date('2026-10-10T10:00:00Z'), deadline: new Date('2026-10-09T10:00:00Z') });
+  await mkCard(board, [u], { status: 'done', doneAt: new Date('2026-10-11T10:00:00Z') });
+  await mkCard(board, [u]);
 
   const first = await run();
   assert.deepEqual(first.cards, { scanned: 2, created: 2 });
-  assert.deepEqual(first.projects, { scanned: 2, updated: 2 });
-  assert.equal((await Project.findById(p._id)).actualEndDate.toISOString(), '2026-09-09T10:00:00.000Z'); // from the status-change activity
-  assert.ok((await Project.findById(noActivity._id)).actualEndDate);                                      // falls back to updatedAt
-  assert.equal((await Project.findById(withDate._id)).actualEndDate.toISOString(), '2026-08-01T00:00:00.000Z'); // never overwritten
   assert.deepEqual((await CardCompletion.find().sort({ doneAt: 1 })).map((c) => c.onTime), [false, null]);
+  assert.ok((await CardCompletion.find()).every((c) => String(c.board) === String(board._id)));
 
   const second = await run();
   assert.deepEqual(second.cards, { scanned: 2, created: 0 });
-  assert.deepEqual(second.projects, { scanned: 0, updated: 0 });
   assert.equal(await CardCompletion.countDocuments(), 2);
 });
 

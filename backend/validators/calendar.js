@@ -25,7 +25,8 @@ const createMeeting = Joi.object({
   lead: objectId.allow(null, ''),
   investor: objectId.allow(null, ''),
   client: objectId.allow(null, ''),
-  project: objectId.allow(null, '')
+  project: objectId.allow(null, ''),
+  board: objectId.allow(null, '')
 });
 
 // Every field optional; only what is sent changes. Participant lists REPLACE the stored list for that group.
@@ -41,7 +42,8 @@ const updateMeeting = Joi.object({
   lead: objectId.allow(null, ''),
   investor: objectId.allow(null, ''),
   client: objectId.allow(null, ''),
-  project: objectId.allow(null, '')
+  project: objectId.allow(null, ''),
+  board: objectId.allow(null, '')
 }).min(1);
 
 module.exports = { createMeeting, updateMeeting };

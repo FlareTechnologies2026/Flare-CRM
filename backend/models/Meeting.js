@@ -39,6 +39,7 @@ const meetingSchema = new Schema({
   investor: { type: Schema.Types.ObjectId, ref: 'Investor' },
   client: { type: Schema.Types.ObjectId, ref: 'Client' },
   project: { type: Schema.Types.ObjectId, ref: 'Project' },
+  board: { type: Schema.Types.ObjectId, ref: 'Board' },
 
   // Did each invite email go out? (A failed invite never fails the meeting itself.)
   invites: {

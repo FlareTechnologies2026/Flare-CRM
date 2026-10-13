@@ -14,7 +14,8 @@ const serviceRoutes = require('./routes/services');
 const leadRoutes = require('./routes/leads');
 const investorRoutes = require('./routes/investors');
 const clientRoutes = require('./routes/clients');
-const projectRoutes = require('./routes/projects');
+const boardRoutes = require('./routes/boards');
+const projectsGoneRoutes = require('./routes/projectsGone');
 const { BILLING_ENABLED } = require('./utils/featureFlags');
 const dashboardRoutes = require('./routes/dashboard');
 const reportRoutes = require('./routes/reports');
@@ -85,7 +86,10 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/investors', investorRoutes);
 app.use('/api/clients', clientRoutes);
-app.use('/api/projects', projectRoutes);
+app.use('/api/boards', boardRoutes.boards);
+app.use('/api/lists', boardRoutes.lists);
+app.use('/api/cards', boardRoutes.cards);
+app.use('/api/projects', projectsGoneRoutes); // 410 Gone: replaced by /api/boards
 // Quotes & Invoices are disconnected (code kept, nothing mounted). Set ENABLE_BILLING=true to bring the APIs back.
 if (BILLING_ENABLED) {
   app.use('/api/quotes', require('./routes/quotes'));

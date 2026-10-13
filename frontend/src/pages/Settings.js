@@ -343,7 +343,7 @@ const EmailTemplatesPanel = () => {
               {(BILLING_ENABLED || formData.type === 'payment_received') && <option value="payment_received">Payment Received</option>}
               {(BILLING_ENABLED || formData.type === 'payment_reminder') && <option value="payment_reminder">Payment Reminder</option>}
               <option value="welcome">Welcome</option>
-              <option value="project_update">Project Update</option>
+              <option value="project_update">Board update</option>
             </select>
           </div>
           <div>

@@ -5,7 +5,6 @@ import { teamAPI } from '../services/api';
 import { useJobRoles } from '../context/JobRolesContext';
 import { isSafeRelativePath } from '../utils/backLink';
 import KpiRow from '../components/kpis/KpiRow';
-import { HealthCell } from '../components/common/HealthIndicator';
 import ComparisonLine from '../components/analytics/ComparisonLine';
 import DataState from '../components/analytics/DataState';
 import PeriodModeControl from '../components/analytics/PeriodModeControl';
@@ -132,8 +131,8 @@ const TeamMember = () => {
                       <ul className="space-y-2">
                         {work.overdueCards.slice(0, 10).map((c) => (
                           <li key={c.cardId} className="text-sm">
-                            <Link to={`/projects/${c.projectId}`} className="font-medium text-gray-900 hover:underline dark:text-white">{c.title}</Link>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{c.projectName} · {c.daysOverdue} {c.daysOverdue === 1 ? 'day' : 'days'} overdue</p>
+                            <Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="font-medium text-gray-900 hover:underline dark:text-white">{c.title}</Link>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">{c.boardName} · {c.daysOverdue} {c.daysOverdue === 1 ? 'day' : 'days'} overdue</p>
                           </li>
                         ))}
                       </ul>
@@ -146,7 +145,7 @@ const TeamMember = () => {
                         {work.completed.rows.slice(0, 10).map((c, i) => (
                           <li key={i} className="text-sm">
                             <p className="font-medium text-gray-900 dark:text-white">{c.title}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{c.project || '—'} · {formatIst(c.doneAt)}{c.onTime === false ? ' · late' : ''}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">{c.board || '—'} · {formatIst(c.doneAt)}{c.onTime === false ? ' · late' : ''}</p>
                           </li>
                         ))}
                         {work.completed.count > 10 && <li className="text-xs text-gray-500">+{work.completed.count - 10} more</li>}
@@ -154,16 +153,16 @@ const TeamMember = () => {
                     )}
                   </div>
                   <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-                    <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Active projects ({work.activeProjects.length})</h3>
-                    {work.activeProjects.length === 0 ? <p className="text-sm text-gray-500">Not on any active project.</p> : (
+                    <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Boards ({work.boards.length})</h3>
+                    {work.boards.length === 0 ? <p className="text-sm text-gray-500">Not on any board.</p> : (
                       <ul className="space-y-2">
-                        {work.activeProjects.map((p) => (
-                          <li key={p._id} className="flex items-center justify-between gap-2 text-sm">
+                        {work.boards.map((b) => (
+                          <li key={b._id} className="flex items-center justify-between gap-2 text-sm">
                             <div className="min-w-0">
-                              <Link to={`/projects/${p._id}`} className="block truncate font-medium text-gray-900 hover:underline dark:text-white">{p.name}</Link>
-                              <span className="text-xs text-gray-500 dark:text-gray-400">{p.role === 'manager' ? 'Project manager' : 'Team member'}</span>
+                              <Link to={`/boards/${b._id}`} className="block truncate font-medium text-gray-900 hover:underline dark:text-white">{b.name}</Link>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">{b.role === 'admin' ? 'Board admin' : 'Member'}</span>
                             </div>
-                            <HealthCell percentage={p.deadlineHealth} status={p.healthStatus} />
+                            <span className="shrink-0 text-xs text-gray-600 dark:text-gray-300">{b.openCards} open{b.overdueCards > 0 ? ` \u00B7 ${b.overdueCards} overdue` : ''}</span>
                           </li>
                         ))}
                       </ul>

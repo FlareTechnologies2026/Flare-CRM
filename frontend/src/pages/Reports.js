@@ -23,13 +23,13 @@ const Reports = () => {
     { key: 'review', label: 'KPI review', show: viewAllKpis, Component: ReviewReport },
     { key: 'trends', label: 'KPI trends', show: viewAllKpis, Component: TrendsReport },
     { key: 'completeness', label: 'Update completeness', show: viewAllKpis, Component: CompletenessReport },
-    { key: 'delivery', label: 'Delivery', show: can('projects.view'), Component: DeliveryReport },
+    { key: 'delivery', label: 'Delivery', show: can('boards.view'), Component: DeliveryReport },
     { key: 'leads', label: 'Lead flow', show: can('leads.view'), Component: LeadFlowReport },
     { key: 'exports', label: 'Data exports', show: can('reports.export'), Component: ExportsPanel },
   ].filter((r) => r.show);
 
   const current = reports.find((r) => r.key === state.report) || reports[0];
-  const choose = (key) => setState({ report: key, status: '', definition: '', project: '', periods: '' }, { replace: false });
+  const choose = (key) => setState({ report: key, status: '', definition: '', board: '', periods: '' }, { replace: false });
 
   if (!current) {
     return (

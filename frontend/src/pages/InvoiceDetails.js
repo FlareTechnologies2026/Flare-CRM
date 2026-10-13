@@ -237,12 +237,6 @@ const InvoiceDetails = () => {
                 <span className="text-gray-500">Due Date</span>
                 <span className="font-medium">{formatDate(invoice.dueDate, 'MMM d, yyyy')}</span>
               </div>
-              {invoice.project && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Project</span>
-                  <span className="font-medium">{invoice.project.name}</span>
-                </div>
-              )}
               <div className="flex justify-between">
                 <span className="text-gray-500">Created By</span>
                 <span className="font-medium">

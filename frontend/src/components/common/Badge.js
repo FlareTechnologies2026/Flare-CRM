@@ -36,14 +36,6 @@ export const statusConfig = {
   won: { label: 'Won', variant: 'success' },
   lost: { label: 'Lost', variant: 'danger' },
 
-  // Project statuses
-  planning: { label: 'Planning', variant: 'info' },
-  in_progress: { label: 'In Progress', variant: 'warning' },
-  on_hold: { label: 'On Hold', variant: 'gray' },
-  review: { label: 'Review', variant: 'primary' },
-  completed: { label: 'Completed', variant: 'success' },
-  cancelled: { label: 'Cancelled', variant: 'danger' },
-
   // Card statuses
   todo: { label: 'To Do', variant: 'gray' },
   done: { label: 'Done', variant: 'success' },
@@ -69,16 +61,9 @@ export const statusConfig = {
   inactive: { label: 'Inactive', variant: 'gray' },
   churned: { label: 'Churned', variant: 'danger' },
 
-  // Health statuses
-  perfect: { label: 'Perfect', variant: 'success' },
-  good: { label: 'Good', variant: 'success' },
-  average: { label: 'Average', variant: 'warning' },
+  // KPI statuses
   on_track: { label: 'On Track', variant: 'success' },
   at_risk: { label: 'At Risk', variant: 'warning' },
-  delayed: { label: 'Delayed', variant: 'danger' },
-  critical: { label: 'Critical', variant: 'danger' },
-
-  // KPI statuses (on_track and at_risk are shared with the health statuses above)
   achieved: { label: 'Achieved', variant: 'success' },
   partial: { label: 'Partially met', variant: 'warning' },
   off_track: { label: 'Off track', variant: 'danger' },

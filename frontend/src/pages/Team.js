@@ -17,7 +17,7 @@ const STATUS_OPTIONS = [['all', 'All'], ['attention', 'Needs attention'], ['awai
 const clock = (iso) => formatIst(iso, { time: true }).split(', ').pop();
 
 // Team › Performance: who needs attention now, and why. Every KPI number comes from the same server read path as the
-// KPI pages; "work now" is context (cards, projects), not a score. People are sorted by what needs attention, never ranked.
+// KPI pages; "work now" is context (cards, boards), not a score. People are sorted by what needs attention, never ranked.
 const Performance = ({ state, setState, can }) => {
   const { jobRoles: JOB_ROLES, jobRoleLabel } = useJobRoles();
   const navigate = useNavigate();
@@ -70,8 +70,8 @@ const Performance = ({ state, setState, can }) => {
     : `${period ? period.label : ''} · ${period && period.live ? `Live · as of ${clock(data.generatedAt)} IST` : 'Final'}`;
 
   const empty = data && people.length === 0;
-  const emptyMessage = data && data.scope.applied === 'my_projects'
-    ? 'No one is on your active projects.'
+  const emptyMessage = data && data.scope.applied === 'my_boards'
+    ? 'No one is on the boards you administer.'
     : state.status !== 'all' ? 'No one matches this filter.' : 'No team members found.';
 
   return (
@@ -79,7 +79,7 @@ const Performance = ({ state, setState, can }) => {
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
         {data && data.scope.available && (
           <select value={data.scope.applied} onChange={(e) => setState({ scope: e.target.value })} aria-label="Who to show" className="input w-auto">
-            <option value="my_projects">People on my projects</option>
+            <option value="my_boards">People on my boards</option>
             <option value="all">Everyone</option>
           </select>
         )}
@@ -134,7 +134,7 @@ const Performance = ({ state, setState, can }) => {
 
       <DataState loading={loading && !data} error={error} onRetry={load} empty={empty}
         emptyMessage={emptyMessage}
-        emptyAction={data && data.scope.applied === 'my_projects' ? <button type="button" onClick={() => setState({ scope: 'all' })} className="btn btn-secondary text-sm">Show everyone</button>
+        emptyAction={data && data.scope.applied === 'my_boards' ? <button type="button" onClick={() => setState({ scope: 'all' })} className="btn btn-secondary text-sm">Show everyone</button>
           : kpiAccess && can('kpis.manage') && state.status === 'all' ? <Link to="/kpis?tab=library" className="btn btn-secondary text-sm">Open the KPI library</Link> : null}>
         {data && (
           <div className={loading ? 'opacity-60 transition-opacity' : ''}>
@@ -209,7 +209,7 @@ const Attention = ({ kpi }) => {
   );
 };
 
-// "9 open · 3 overdue · 2 projects" — overdue is words plus an icon, not colour alone
+// "9 open · 3 overdue · 2 boards" — overdue is words plus an icon, not colour alone
 const WorkNow = ({ work }) => (
   <p className="text-sm text-gray-700 dark:text-gray-200">
     {work.openCards} open
@@ -219,7 +219,7 @@ const WorkNow = ({ work }) => (
       {work.overdueCards} overdue
     </span>
     <span className="text-gray-400"> · </span>
-    {work.activeProjects} {work.activeProjects === 1 ? 'project' : 'projects'}
+    {work.activeBoards} {work.activeBoards === 1 ? 'board' : 'boards'}
   </p>
 );
 

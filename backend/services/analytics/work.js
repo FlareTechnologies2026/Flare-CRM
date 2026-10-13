@@ -1,20 +1,18 @@
-// Work context for the Team and Reports pages: what people are doing (cards, projects, leave), delivery figures and
+// Work context for the Team and Reports pages: what people are doing (cards, boards, leave), delivery figures and
 // lead flow. This is context for a conversation about KPI results; it never produces a score.
 // Card history comes from CardCompletion (the append-only ledger); a card with several assignees counts fully for each.
 const mongoose = require('mongoose');
 const Card = require('../../models/Card');
 const CardCompletion = require('../../models/CardCompletion');
-const Project = require('../../models/Project');
+const Board = require('../../models/Board');
 const Lead = require('../../models/Lead');
 const Leave = require('../../models/Leave');
 const User = require('../../models/User');
-const { calculateDeadlineHealth, getHealthStatus } = require('../../utils/deadlineHealth');
 const { LEAD_CATEGORIES } = require('../../utils/leadCategories');
-const { completionsByProject, completionsByOwnerAll, overdueCards } = require('../kpi/metrics');
+const { completionsByBoard, completionsByOwnerAll, overdueCards } = require('../kpi/metrics');
+const { openCardFilter } = require('../boards/queries');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ACTIVE_PROJECT_STATUSES = ['planning', 'in_progress', 'review', 'on_hold'];
-const OPEN_CARD_STATUSES = ['todo', 'in_progress'];
 const OVERDUE_LIST_LIMIT = 100;
 const COMPLETED_LIST_LIMIT = 20;
 
@@ -24,152 +22,142 @@ const round1 = (n) => Math.round(n * 10) / 10;
 const pct = (num, den) => (den > 0 ? round1((num / den) * 100) : null);
 const daysOverdue = (deadline, now) => Math.max(1, Math.floor((now.getTime() - new Date(deadline).getTime()) / DAY_MS));
 
-// active projects a person manages or is an active team member of
-const involvementFilter = (ownerIds) => ({
-  isActive: true,
-  status: { $in: ACTIVE_PROJECT_STATUSES },
-  $or: [{ projectManager: { $in: ownerIds } }, { team: { $elemMatch: { user: { $in: ownerIds }, isActive: true } } }]
-});
-
 /**
- * Open / overdue cards and active-project count for each owner. Two queries regardless of headcount.
- * Returns Map(ownerId -> { openCards, overdueCards, activeProjects }).
+ * Open / overdue cards and active-board count for each owner.
+ * An "active board" is a non-archived board the person is a member of AND has at least one open assigned card on.
+ * Returns Map(ownerId -> { openCards, overdueCards, activeBoards }).
  */
 async function workContext(ownerIds, now = new Date()) {
   const ids = ownerIds.map(oid);
-  const owners = new Set(ids.map(key));
-  const out = new Map(ids.map((id) => [key(id), { openCards: 0, overdueCards: 0, activeProjects: 0 }]));
+  const out = new Map(ids.map((id) => [key(id), { openCards: 0, overdueCards: 0, activeBoards: 0 }]));
   if (!ids.length) return out;
 
-  const [cardRows, projects] = await Promise.all([
-    Card.aggregate([
-      { $match: { assignees: { $in: ids }, status: { $in: OPEN_CARD_STATUSES } } },
-      { $lookup: { from: Project.collection.name, localField: 'project', foreignField: '_id', as: 'proj' } },
-      { $match: { 'proj.isActive': true } },
-      { $unwind: '$assignees' },
-      { $match: { assignees: { $in: ids } } },
-      {
-        $group: {
-          _id: '$assignees',
-          open: { $sum: 1 },
-          overdue: { $sum: { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$deadline', null] }, null] }, { $lt: ['$deadline', now] }] }, 1, 0] } }
-        }
-      }
-    ]),
-    Project.find(involvementFilter(ids)).select('projectManager team.user team.isActive').lean()
-  ]);
+  const cards = await Card.find(await openCardFilter({ assignees: { $in: ids } })).select('board assignees deadline').lean();
+  const liveBoards = new Map(
+    (await Board.find({ _id: { $in: [...new Set(cards.map((c) => key(c.board)))] }, archivedAt: null }).select('members.user').lean())
+      .map((b) => [key(b._id), new Set(b.members.map((m) => key(m.user)))])
+  );
+  const boardsSeen = new Map(ids.map((id) => [key(id), new Set()]));
 
-  for (const r of cardRows) {
-    const o = out.get(key(r._id));
-    if (o) { o.openCards = r.open; o.overdueCards = r.overdue; }
+  for (const c of cards) {
+    if (!liveBoards.has(key(c.board))) continue;
+    for (const a of c.assignees) {
+      const o = out.get(key(a));
+      if (!o) continue;
+      o.openCards += 1;
+      if (c.deadline && new Date(c.deadline) < now) o.overdueCards += 1;
+      if (liveBoards.get(key(c.board)).has(key(a))) boardsSeen.get(key(a)).add(key(c.board));
+    }
   }
-  for (const p of projects) {
-    const involved = new Set();
-    if (p.projectManager && owners.has(key(p.projectManager))) involved.add(key(p.projectManager));
-    for (const m of p.team || []) if (m.isActive !== false && owners.has(key(m.user))) involved.add(key(m.user));
-    for (const id of involved) out.get(id).activeProjects += 1;
-  }
+  for (const [id, set] of boardsSeen) out.get(id).activeBoards = set.size;
   return out;
 }
 
-/** One person's work in a period: overdue cards, completions, active projects with deadline health, approved leave. */
+/** One person's work in a period: overdue cards, completions, their boards, approved leave. */
 async function personWork(ownerId, period, now = new Date()) {
   const id = oid(ownerId);
 
-  const [overdue, completedCount, completedRows, projects, leaves] = await Promise.all([
+  const [overdue, completedCount, completedRows, memberBoards, leaves] = await Promise.all([
     overdueCards([id], now, now),
     CardCompletion.countDocuments({ assignees: id, doneAt: { $gte: period.start, $lt: period.end } }),
     CardCompletion.find({ assignees: id, doneAt: { $gte: period.start, $lt: period.end } })
-      .populate('project', 'name').sort({ doneAt: -1 }).limit(COMPLETED_LIST_LIMIT).lean(),
-    Project.find(involvementFilter([id])).select('name projectManager status').lean(),
+      .populate('board', 'name').populate('project', 'name').sort({ doneAt: -1 }).limit(COMPLETED_LIST_LIMIT).lean(),
+    Board.find({ archivedAt: null, 'members.user': id }).select('name members').lean(),
     Leave.find({ user: id, status: 'Approved', isActive: true, startDate: { $lt: period.end }, endDate: { $gte: period.start } })
       .select('startDate endDate days').sort({ startDate: 1 }).lean()
   ]);
 
-  const cards = projects.length
-    ? await Card.find({ project: { $in: projects.map((p) => p._id) } }).select('project status deadline').lean()
+  const open = memberBoards.length
+    ? await Card.find(await openCardFilter({ board: { $in: memberBoards.map((b) => b._id) }, assignees: id })).select('board deadline').lean()
     : [];
-  const byProject = new Map();
-  for (const c of cards) {
-    if (!byProject.has(key(c.project))) byProject.set(key(c.project), []);
-    byProject.get(key(c.project)).push(c);
+  const perBoard = new Map();
+  for (const c of open) {
+    const r = perBoard.get(key(c.board)) || { openCards: 0, overdueCards: 0 };
+    r.openCards += 1;
+    if (c.deadline && new Date(c.deadline) < now) r.overdueCards += 1;
+    perBoard.set(key(c.board), r);
   }
 
   return {
     overdueCards: overdue
       .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
       .slice(0, OVERDUE_LIST_LIMIT)
-      .map((c) => ({ cardId: key(c._id), title: c.title, projectId: key(c.project), projectName: c.projectName, deadline: c.deadline, daysOverdue: daysOverdue(c.deadline, now) })),
+      .map((c) => ({ cardId: key(c._id), title: c.title, boardId: key(c.board), boardName: c.boardName, deadline: c.deadline, daysOverdue: daysOverdue(c.deadline, now) })),
     completed: {
       count: completedCount,
-      rows: completedRows.map((r) => ({ title: r.title, project: r.project ? r.project.name : null, projectId: r.project ? key(r.project._id) : null, deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }))
+      rows: completedRows.map((r) => ({
+        title: r.title,
+        board: r.board ? r.board.name : (r.project ? r.project.name : null),
+        boardId: r.board ? key(r.board._id) : null,
+        deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime
+      }))
     },
-    activeProjects: projects.map((p) => {
-      const deadlineHealth = calculateDeadlineHealth(byProject.get(key(p._id)) || [], now);
-      return {
-        _id: key(p._id), name: p.name, status: p.status,
-        role: p.projectManager && key(p.projectManager) === key(id) ? 'manager' : 'member',
-        deadlineHealth, healthStatus: getHealthStatus(deadlineHealth)
-      };
-    }),
+    boards: memberBoards.map((b) => {
+      const mine = b.members.find((m) => key(m.user) === key(id));
+      const c = perBoard.get(key(b._id)) || { openCards: 0, overdueCards: 0 };
+      return { _id: key(b._id), name: b.name, role: mine ? mine.role : 'member', openCards: c.openCards, overdueCards: c.overdueCards };
+    }).sort((a, b) => b.overdueCards - a.overdueCards || b.openCards - a.openCards || a.name.localeCompare(b.name)),
     leave: leaves.map((l) => ({ startDate: l.startDate, endDate: l.endDate, days: l.days }))
   };
 }
 
 /**
- * The people on active projects the viewer manages: the PM, active team members and assignees of open cards on those
- * projects. A convenience filter (there is no reporting line), not an access boundary.
+ * The people on non-archived boards the viewer administers: the board's members plus assignees of its open cards.
+ * A convenience filter (there is no reporting line), not an access boundary.
  */
-async function myProjectPeople(viewerId) {
-  const projects = await Project.find({ projectManager: oid(viewerId), isActive: true, status: { $in: ACTIVE_PROJECT_STATUSES } })
-    .select('projectManager team.user team.isActive').lean();
-  if (!projects.length) return { available: false, ids: new Set() };
+async function myBoardPeople(viewerId) {
+  const boards = await Board.find({ archivedAt: null, members: { $elemMatch: { user: oid(viewerId), role: 'admin' } } })
+    .select('members.user').lean();
+  if (!boards.length) return { available: false, ids: new Set() };
 
   const ids = new Set();
-  for (const p of projects) {
-    ids.add(key(p.projectManager));
-    for (const m of p.team || []) if (m.isActive !== false) ids.add(key(m.user));
-  }
-  const cards = await Card.find({ project: { $in: projects.map((p) => p._id) }, status: { $in: OPEN_CARD_STATUSES } }).select('assignees').lean();
+  for (const b of boards) for (const m of b.members) ids.add(key(m.user));
+  const cards = await Card.find(await openCardFilter({ board: { $in: boards.map((b) => b._id) } })).select('assignees').lean();
   for (const c of cards) for (const a of c.assignees || []) ids.add(key(a));
   return { available: true, ids };
 }
 
-// Open cards past their deadline in active projects, optionally for one project and/or one person
-async function overdueOpenCards({ projectId = null, ownerId = null, now }) {
-  const filter = { status: { $in: OPEN_CARD_STATUSES }, deadline: { $lt: now } };
-  if (projectId) filter.project = oid(projectId);
-  if (ownerId) filter.assignees = oid(ownerId);
-  const cards = await Card.find(filter).select('title assignees project deadline').lean();
+// Open cards past their due date on boards that are not archived, optionally for one board and/or one person
+async function overdueOpenCards({ boardId = null, ownerId = null, now }) {
+  const extra = { deadline: { $lt: now } };
+  if (boardId) extra.board = oid(boardId);
+  if (ownerId) extra.assignees = oid(ownerId);
+  const cards = await Card.find(await openCardFilter(extra)).select('title assignees board deadline').lean();
   if (!cards.length) return [];
-  const projects = await Project.find({ _id: { $in: [...new Set(cards.map((c) => key(c.project)))] }, isActive: true }).select('name').lean();
-  const names = new Map(projects.map((p) => [key(p._id), p.name]));
-  return cards.filter((c) => names.has(key(c.project))).map((c) => ({ ...c, projectName: names.get(key(c.project)) }));
+  const boards = await Board.find({ _id: { $in: [...new Set(cards.map((c) => key(c.board)))] }, archivedAt: null }).select('name').lean();
+  const names = new Map(boards.map((b) => [key(b._id), b.name]));
+  return cards.filter((c) => names.has(key(c.board))).map((c) => ({ ...c, boardName: names.get(key(c.board)) }));
 }
 
-/** Delivery over a period: completions and on-time rate by project and by person, plus what is overdue right now. */
-async function deliveryReport({ period, projectId = null, ownerId = null, now = new Date() }) {
-  const [byProjectMap, byOwnerMap, overdue, firstDone] = await Promise.all([
-    completionsByProject({ projectIds: projectId ? [oid(projectId)] : null, ownerId: ownerId ? oid(ownerId) : null, start: period.start, end: period.end }),
-    completionsByOwnerAll({ start: period.start, end: period.end, projectId: projectId ? oid(projectId) : null }),
-    overdueOpenCards({ projectId, ownerId, now }),
+/** Delivery over a period: completions and on-time rate by board and by person, plus what is overdue right now. */
+async function deliveryReport({ period, boardId = null, ownerId = null, now = new Date() }) {
+  const [byBoardMap, byOwnerMap, overdue, firstDone] = await Promise.all([
+    completionsByBoard({ boardIds: boardId ? [oid(boardId)] : null, ownerId: ownerId ? oid(ownerId) : null, start: period.start, end: period.end }),
+    completionsByOwnerAll({ start: period.start, end: period.end, boardId: boardId ? oid(boardId) : null }),
+    overdueOpenCards({ boardId, ownerId, now }),
     CardCompletion.findOne().sort({ doneAt: 1 }).select('doneAt').lean()
   ]);
 
-  const overdueByProject = new Map();
+  const overdueByBoard = new Map();
   const overdueByOwner = new Map();
   for (const c of overdue) {
-    overdueByProject.set(key(c.project), (overdueByProject.get(key(c.project)) || 0) + 1);
+    overdueByBoard.set(key(c.board), (overdueByBoard.get(key(c.board)) || 0) + 1);
     for (const a of c.assignees || []) overdueByOwner.set(key(a), (overdueByOwner.get(key(a)) || 0) + 1);
   }
 
-  // projects
-  const projectIds = new Set([...byProjectMap.keys(), ...overdueByProject.keys()]);
-  const projectDocs = projectIds.size ? await Project.find({ _id: { $in: [...projectIds].map(oid) } }).select('name').lean() : [];
-  const projectNames = new Map(projectDocs.map((p) => [key(p._id), p.name]));
-  const byProject = [...projectIds].map((id) => {
-    const c = byProjectMap.get(id) || { total: 0, withDeadline: 0, onTime: 0 };
-    return { projectId: id, name: projectNames.get(id) || 'Unknown project', completed: c.total, onTime: c.onTime, withDeadline: c.withDeadline, onTimePct: pct(c.onTime, c.withDeadline), overdueNow: overdueByProject.get(id) || 0 };
+  // boards. The key "null" is completions recorded before Boards whose project no longer exists.
+  const boardKeys = new Set([...byBoardMap.keys(), ...overdueByBoard.keys()]);
+  const isUnknown = (k) => k === 'null' || k === 'undefined';
+  const realIds = [...boardKeys].filter((k) => !isUnknown(k));
+  const boardDocs = realIds.length ? await Board.find({ _id: { $in: realIds.map(oid) } }).select('name').lean() : [];
+  const boardNames = new Map(boardDocs.map((b) => [key(b._id), b.name]));
+  const byBoard = [...boardKeys].map((id) => {
+    const c = byBoardMap.get(id) || { total: 0, withDeadline: 0, onTime: 0 };
+    return {
+      boardId: isUnknown(id) ? null : id,
+      name: isUnknown(id) ? 'Unknown board' : (boardNames.get(id) || 'Unknown board'),
+      completed: c.total, onTime: c.onTime, withDeadline: c.withDeadline, onTimePct: pct(c.onTime, c.withDeadline), overdueNow: overdueByBoard.get(id) || 0
+    };
   }).sort((a, b) => b.overdueNow - a.overdueNow || b.completed - a.completed || a.name.localeCompare(b.name));
 
   // people: active, non-service users only
@@ -194,11 +182,11 @@ async function deliveryReport({ period, projectId = null, ownerId = null, now = 
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
     .slice(0, OVERDUE_LIST_LIMIT)
     .map((c) => ({
-      cardId: key(c._id), title: c.title, projectId: key(c.project), projectName: c.projectName, deadline: c.deadline,
+      cardId: key(c._id), title: c.title, boardId: key(c.board), boardName: c.boardName, deadline: c.deadline,
       daysOverdue: daysOverdue(c.deadline, now), assignees: (c.assignees || []).map((a) => assigneeName.get(key(a)) || 'Deleted user')
     }));
 
-  return { byProject, byPerson, overdueNow, overdueTotal: overdue.length, cardHistoryStart: firstDone ? firstDone.doneAt : null };
+  return { byBoard, byPerson, overdueNow, overdueTotal: overdue.length, cardHistoryStart: firstDone ? firstDone.doneAt : null };
 }
 
 async function leadsIn(period) {
@@ -227,4 +215,4 @@ async function leadFlow({ period, previousPeriod }) {
   return { ...current, previous };
 }
 
-module.exports = { workContext, personWork, myProjectPeople, deliveryReport, leadFlow, involvementFilter };
+module.exports = { workContext, personWork, myBoardPeople, deliveryReport, leadFlow };

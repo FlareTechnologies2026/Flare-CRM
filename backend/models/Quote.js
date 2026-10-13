@@ -238,6 +238,10 @@ const quoteSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Project'
   },
+  convertedToBoard: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Board'
+  },
   convertedAt: {
     type: Date
   },

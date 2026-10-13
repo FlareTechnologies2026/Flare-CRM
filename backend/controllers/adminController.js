@@ -423,7 +423,8 @@ exports.getSystemStats = asyncHandler(async (req, res, next) => {
     userStats,
     leadStats,
     clientStats,
-    projectStats,
+    boardStats,
+    openCards,
     invoiceStats
   ] = await Promise.all([
     User.aggregate([
@@ -454,19 +455,10 @@ exports.getSystemStats = asyncHandler(async (req, res, next) => {
         }
       }
     ]),
-    require('../models/Project').aggregate([
-      {
-        $group: {
-          _id: null,
-          total: { $sum: 1 },
-          active: {
-            $sum: {
-              $cond: [{ $in: ['$status', ['planning', 'in_progress', 'review']] }, 1, 0]
-            }
-          }
-        }
-      }
+    require('../models/Board').aggregate([
+      { $group: { _id: null, total: { $sum: 1 }, active: { $sum: { $cond: [{ $eq: ['$archivedAt', null] }, 1, 0] } } } }
     ]),
+    require('../models/Card').countDocuments({ doneAt: null, archivedAt: null }),
     BILLING_ENABLED
       ? require('../models/Invoice').aggregate([
           {
@@ -487,7 +479,8 @@ exports.getSystemStats = asyncHandler(async (req, res, next) => {
       users: userStats[0] || { total: 0, active: 0, admins: 0 },
       leads: leadStats[0] || { total: 0, active: 0 },
       clients: clientStats[0] || { total: 0, active: 0 },
-      projects: projectStats[0] || { total: 0, active: 0 },
+      boards: boardStats[0] || { total: 0, active: 0 },
+      cards: { open: openCards },
       invoices: invoiceStats[0] || { total: 0, totalAmount: 0, paidAmount: 0 }
     }
   });

@@ -71,6 +71,7 @@ const schemas = {
       'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
       'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
       'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
+      'boards.view', 'boards.create', 'boards.edit', 'boards.delete', // projects.* kept until scripts/cleanup-legacy-projects.js
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -299,85 +300,6 @@ const schemas = {
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string())
   }).min(1),
-
-  // Project schemas
-  createProject: Joi.object({
-    name: Joi.string(),
-    motive: Joi.string(),
-    code: Joi.string().uppercase().allow('', null),
-    description: Joi.string().allow(''),
-    client: Joi.string().required(),
-    quote: Joi.string().allow(null, ''),
-    startDate: Joi.date().required(),
-    priority: Joi.string().valid('low', 'medium', 'high', 'critical'),
-    projectManager: Joi.string().allow(null, ''),
-    budget: Joi.object({
-      currency: Joi.string(),
-      actual: Joi.number().min(0),
-      breakdown: Joi.array()
-    }),
-    tags: Joi.array().items(Joi.string()),
-    notes: Joi.string().allow('')
-  }),
-
-  createCard: Joi.object({
-    title: Joi.string().required(),
-    description: Joi.string().allow('').max(500),
-    fileLink: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').messages({
-      'string.uri': 'File link must be a valid URL'
-    }),
-    status: Joi.string().valid('todo', 'in_progress', 'done'),
-    assignees: Joi.array().items(Joi.string()).min(1).required(),
-    deadline: Joi.date().allow(null),
-    recurrence: Joi.object({
-      type: Joi.string().valid('none', 'daily', 'weekly', 'monthly'),
-      daysOfWeek: Joi.when('type', {
-        is: 'weekly',
-        then: Joi.array().items(Joi.number().integer().min(0).max(6)).min(1).required()
-          .messages({ 'array.min': 'Select at least one weekday for weekly recurrence' }),
-        otherwise: Joi.array().items(Joi.number().integer().min(0).max(6)).optional()
-      }),
-      dayOfMonth: Joi.when('type', {
-        is: 'monthly',
-        then: Joi.number().integer().min(1).max(31).required()
-          .messages({ 'any.required': 'Day of month is required for monthly recurrence' }),
-        otherwise: Joi.number().integer().min(1).max(31).allow(null).optional()
-      })
-    })
-  }),
-
-  updateCard: Joi.object({
-    title: Joi.string(),
-    description: Joi.string().allow('').max(500),
-    fileLink: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').messages({
-      'string.uri': 'File link must be a valid URL'
-    }),
-    status: Joi.string().valid('todo', 'in_progress', 'done'),
-    assignees: Joi.array().items(Joi.string()),
-    deadline: Joi.date().allow(null),
-    recurrence: Joi.object({
-      type: Joi.string().valid('none', 'daily', 'weekly', 'monthly'),
-      daysOfWeek: Joi.when('type', {
-        is: 'weekly',
-        then: Joi.array().items(Joi.number().integer().min(0).max(6)).min(1).required()
-          .messages({ 'array.min': 'Select at least one weekday for weekly recurrence' }),
-        otherwise: Joi.array().items(Joi.number().integer().min(0).max(6)).optional()
-      }),
-      dayOfMonth: Joi.when('type', {
-        is: 'monthly',
-        then: Joi.number().integer().min(1).max(31).required()
-          .messages({ 'any.required': 'Day of month is required for monthly recurrence' }),
-        otherwise: Joi.number().integer().min(1).max(31).allow(null).optional()
-      })
-    })
-  }),
-
-  addTimeEntry: Joi.object({
-    date: Joi.date().required(),
-    hours: Joi.number().min(0.25).max(24).required(),
-    description: Joi.string().allow(''),
-    billable: Joi.boolean()
-  }),
 
   // Quote schemas
   createQuote: Joi.object({

@@ -1,13 +1,12 @@
-// The six automatic KPI metrics against an in-memory MongoDB. Run with: npm test
+// The automatic KPI metrics against an in-memory MongoDB. Run with: npm test
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const fx = require('./kpiFixtures');
 const { CATALOGUE, validateParams, publicCatalogue } = require('../services/kpi/metrics');
-const { calculateDeadlineHealth } = require('../utils/deadlineHealth');
 
-const { mongoose, mkUser, mkProject, mkCard, mkLead, mkInvestor, mkCompletion, clearAll, OCT, models } = fx;
-const { Card, CardCompletion, Project } = models;
+const { mongoose, mkUser, mkBoard, mkCard, mkLead, mkInvestor, mkCompletion, clearAll, OCT, models } = fx;
+const { Card, CardCompletion } = models;
 
 let mongod;
 before(async () => {
@@ -39,11 +38,11 @@ test('cards_completed: counts only each owner\'s completions inside [start, end)
 
 test('cards_completed: completions survive the card being deleted', async () => {
   const a = await mkUser('a@x.com');
-  const p = await mkProject();
+  const p = await mkBoard();
   const card = await mkCard(p, [a], { status: 'done', doneAt: inOct(8) });
   await CardCompletion.record(card, card.doneAt);
   assert.equal((await run('cards_completed', [a])).get(String(a._id)).value, 1);
-  await Card.deleteOne({ _id: card._id }); // what jobs/expireDoneCards does after 10 days
+  await Card.deleteOne({ _id: card._id }); // permanent delete of an archived card
   assert.equal((await run('cards_completed', [a])).get(String(a._id)).value, 1);
 });
 
@@ -74,59 +73,35 @@ test('cards_on_time_rate: excludes cards without a deadline, shows the counts, a
   assert.deepEqual(out.get(String(noDeadlineOnly._id)).detail, { onTime: 0, withDeadline: 0, withoutDeadline: 1 });
 });
 
-test('cards_overdue_open: ignores done cards, future deadlines and inactive projects; counts every assignee', async () => {
+test('cards_overdue_open: ignores done and archived cards, future dates and archived boards or lists; counts every assignee', async () => {
   const a = await mkUser('a@x.com');
   const b = await mkUser('b@x.com');
-  const live = await mkProject();
-  const archived = await mkProject({ isActive: false });
-  const asOf = new Date('2026-10-20T00:00:00Z');
-  await mkCard(live, [a], { status: 'in_progress', deadline: new Date('2026-10-10T00:00:00Z') }); // overdue
-  await mkCard(live, [a, b], { status: 'todo', deadline: new Date('2026-10-19T00:00:00Z') });     // overdue, shared
+  const live = await mkBoard();
+  const archivedBoard = await mkBoard({ archivedAt: new Date() });
+  const archivedList = await fx.mkList(live, { archivedAt: new Date() });
+  await mkCard(live, [a], { deadline: new Date('2026-10-10T00:00:00Z') });                         // overdue
+  await mkCard(live, [a, b], { deadline: new Date('2026-10-19T00:00:00Z') });                      // overdue, shared
   await mkCard(live, [a], { status: 'done', doneAt: new Date('2026-10-15'), deadline: new Date('2026-10-10T00:00:00Z') }); // done: ignored
-  await mkCard(live, [a], { status: 'todo', deadline: new Date('2026-10-25T00:00:00Z') });        // not due yet
-  await mkCard(live, [a], { status: 'todo' });                                                     // no deadline
-  await mkCard(archived, [a], { status: 'todo', deadline: new Date('2026-10-01T00:00:00Z') });    // inactive project
-  const out = await run('cards_overdue_open', [a, b], { asOf });
+  await mkCard(live, [a], { archivedAt: new Date(), deadline: new Date('2026-10-10T00:00:00Z') });  // archived card
+  await mkCard(live, [a], { deadline: new Date('2026-10-25T00:00:00Z') });                        // not due yet
+  await mkCard(live, [a]);                                                                         // no deadline
+  await mkCard(archivedBoard, [a], { deadline: new Date('2026-10-01T00:00:00Z') });                // archived board
+  await mkCard(live, [a], { list: archivedList, deadline: new Date('2026-10-01T00:00:00Z') });     // archived list
+  const out = await run('cards_overdue_open', [a, b]);
   assert.equal(out.get(String(a._id)).value, 2);
   assert.equal(out.get(String(b._id)).value, 1);
-  // a deadline after the period end is never overdue for that period, however late we look
-  const early = await run('cards_overdue_open', [a], { asOf: new Date('2027-01-01'), end: new Date('2026-10-12T00:00:00Z') });
-  assert.equal(early.get(String(a._id)).value, 1); // only the 10 Oct one was overdue by the cut-off
+  assert.equal(CATALOGUE.cards_overdue_open.pointInTime, true);
 });
 
-test('projects_completed_as_pm: uses actualEndDate inside the period, for the project manager only', async () => {
-  const pm = await mkUser('pm@x.com');
-  const other = await mkUser('other@x.com');
-  await mkProject({ projectManager: pm._id, status: 'completed', actualEndDate: inOct(12) });
-  await mkProject({ projectManager: pm._id, status: 'completed', actualEndDate: inOct(30) });
-  await mkProject({ projectManager: pm._id, status: 'completed', actualEndDate: new Date('2026-09-15') });  // another month
-  await mkProject({ projectManager: pm._id, status: 'completed' });                                          // never got an end date
-  await mkProject({ projectManager: pm._id, status: 'in_progress', actualEndDate: inOct(12) });              // not completed
-  await mkProject({ projectManager: pm._id, status: 'completed', actualEndDate: inOct(12), isActive: false });
-  await mkProject({ projectManager: other._id, status: 'completed', actualEndDate: inOct(12) });
-  const out = await run('projects_completed_as_pm', [pm, other]);
-  assert.equal(out.get(String(pm._id)).value, 2);
-  assert.equal(out.get(String(other._id)).value, 1);
-});
-
-test('pm_projects_avg_health: equals calculateDeadlineHealth for the fixture; null with no active projects', async () => {
-  const pm = await mkUser('pm@x.com');
-  const none = await mkUser('none@x.com');
-  const asOf = new Date('2026-10-20T00:00:00Z');
-  const p1 = await mkProject({ projectManager: pm._id });
-  const p2 = await mkProject({ projectManager: pm._id, status: 'review' });
-  await mkProject({ projectManager: pm._id, status: 'completed' });     // not active: ignored
-  await mkProject({ projectManager: pm._id, isActive: false });          // archived: ignored
-  const c1 = await mkCard(p1, [pm], { status: 'todo', deadline: new Date('2026-10-18T00:00:00Z') });    // 2 days late
-  const c2 = await mkCard(p1, [pm], { status: 'in_progress', deadline: new Date('2026-10-19T12:00:00Z') });
-  await mkCard(p1, [pm], { status: 'done', doneAt: new Date('2026-10-01'), deadline: new Date('2026-09-01') }); // done: no penalty
-  const expected1 = calculateDeadlineHealth([c1, c2, { status: 'done', deadline: new Date('2026-09-01') }], asOf);
-  const expected2 = calculateDeadlineHealth([], asOf); // 100
-  const out = await run('pm_projects_avg_health', [pm, none], { asOf });
-  assert.equal(out.get(String(pm._id)).value, Math.round(((expected1 + expected2) / 2) * 10) / 10);
-  assert.equal(out.get(String(pm._id)).detail.projects, 2);
-  assert.equal(out.get(String(none._id)).value, null);
-  void p2;
+test('retired metrics: not in the public catalogue, refused for new KPIs, compute throws, no source records', async () => {
+  const a = await mkUser('a@x.com');
+  for (const key of ['projects_completed_as_pm', 'pm_projects_avg_health']) {
+    assert.ok(CATALOGUE[key].retired);
+    assert.ok(!publicCatalogue().some((m) => m.key === key));
+    assert.throws(() => validateParams(key, {}), (e) => e.statusCode === 400 && /retired/.test(e.message));
+    await assert.rejects(run(key, [a]), /retired with the move to Boards/);
+    assert.deepEqual(await CATALOGUE[key].sourceRecords({ ownerId: a._id }), []);
+  }
 });
 
 test('leads_created: never counts Investors, respects the period, filters by source, and is the same for every owner', async () => {
@@ -146,15 +121,15 @@ test('leads_created: never counts Investors, respects the period, filters by sou
   assert.equal(CATALOGUE.leads_created.teamOutcome, true);
 });
 
-test('source records: the rows behind each metric (capped, cards carry project and on-time)', async () => {
+test('source records: the rows behind each metric (capped, cards carry board and on-time)', async () => {
   const a = await mkUser('a@x.com');
-  const p = await mkProject({ name: 'Acme site' });
+  const p = await mkBoard({ name: 'Acme site' });
   const card = await mkCard(p, [a], { status: 'done', doneAt: inOct(9), deadline: inOct(10), title: 'Homepage banner' });
   await CardCompletion.record(card, card.doneAt);
   const rows = await CATALOGUE.cards_completed.sourceRecords({ ownerId: a._id, start: OCT.start, end: OCT.end });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].title, 'Homepage banner');
-  assert.equal(rows[0].project, 'Acme site');
+  assert.equal(rows[0].board, 'Acme site');
   assert.equal(rows[0].onTime, true);
   await mkLead({ source: 'referral', createdAt: inOct(3) });
   const leads = await CATALOGUE.leads_created.sourceRecords({ start: OCT.start, end: OCT.end, params: {} });
@@ -169,14 +144,14 @@ test('param validation: unknown metric, unknown or bad params are refused with r
   assert.deepEqual(validateParams('leads_created', {}), {});
   assert.deepEqual(validateParams('leads_created', { source: '' }), {});
   const cat = publicCatalogue();
-  assert.equal(cat.length, 6);
+  assert.equal(cat.length, 4);
   assert.ok(cat.every((m) => typeof m.compute === 'undefined' && m.description && m.unit && m.direction));
   assert.ok(JSON.parse(JSON.stringify(cat)).find((m) => m.key === 'leads_created').params.source.values.includes('advertisement'));
 });
 
 test('CardCompletion.record is idempotent and keeps what was first written', async () => {
   const a = await mkUser('a@x.com');
-  const p = await mkProject();
+  const p = await mkBoard();
   const card = await mkCard(p, [a], { status: 'done', doneAt: inOct(9), deadline: inOct(10) });
   await CardCompletion.record(card, inOct(9));
   await CardCompletion.record(card, inOct(20)); // a repeat must not overwrite or duplicate
@@ -189,4 +164,3 @@ test('CardCompletion.record is idempotent and keeps what was first written', asy
   assert.equal((await CardCompletion.findOne({ card: noDeadline._id })).onTime, null);
 });
 
-void Project;

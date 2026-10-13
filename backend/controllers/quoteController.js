@@ -1,7 +1,8 @@
 const Quote = require('../models/Quote');
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
-const Project = require('../models/Project');
+const Board = require('../models/Board');
+const BoardList = require('../models/BoardList');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery, generateCode } = require('../utils/helpers');
 const { generateQuotePDF } = require('../utils/pdfGenerator');
@@ -64,7 +65,7 @@ exports.getQuote = asyncHandler(async (req, res, next) => {
     .populate('lineItems.service', 'name code')
     .populate('createdBy', 'firstName lastName email')
     .populate('assignedTo', 'firstName lastName email')
-    .populate('convertedToProject', 'name code status')
+    .populate('convertedToBoard', 'name')
     .populate('versions.createdBy', 'firstName lastName');
 
   if (!quote) {
@@ -247,12 +248,11 @@ exports.updateStatus = asyncHandler(async (req, res, next) => {
   });
 });
 
-// @desc    Convert quote to project
-// @route   POST /api/quotes/:id/convert-to-project
+// @desc    Convert quote to a board (billing is disconnected; this stays dormant until ENABLE_BILLING)
+// @route   POST /api/quotes/:id/convert-to-board
 // @access  Private
-exports.convertToProject = asyncHandler(async (req, res, next) => {
-  const quote = await Quote.findById(req.params.id)
-    .populate('lineItems.service');
+exports.convertToBoard = asyncHandler(async (req, res, next) => {
+  const quote = await Quote.findById(req.params.id);
 
   if (!quote) {
     return next(new AppError('Quote not found', 404));
@@ -263,33 +263,28 @@ exports.convertToProject = asyncHandler(async (req, res, next) => {
   }
 
   if (quote.status !== 'accepted') {
-    return next(new AppError('Only accepted quotes can be converted to projects', 400));
+    return next(new AppError('Only accepted quotes can be converted to boards', 400));
   }
 
-  if (quote.convertedToProject) {
-    return next(new AppError('Quote is already converted to a project', 400));
+  if (quote.convertedToBoard || quote.convertedToProject) {
+    return next(new AppError('Quote is already converted', 400));
   }
 
-  // Generate project code
-  const projectCode = generateCode('PRJ', 6);
-
-  // Create project
-  const project = await Project.create({
+  const { DEFAULT_LISTS } = require('./boardController');
+  const board = await Board.create({
     name: req.body.name || quote.title,
-    code: projectCode,
     description: quote.description,
     client: quote.client,
-    quote: quote._id,
-    startDate: req.body.startDate || quote.estimatedStartDate || new Date(),
-    budget: {
-      currency: quote.currency || 'USD'
-    },
-    projectManager: req.body.projectManager,
-    status: 'planning'
+    members: [{ user: req.user._id, role: 'admin', addedBy: req.user._id }],
+    createdBy: req.user._id
   });
+  await BoardList.insertMany(DEFAULT_LISTS.map((l, i) => ({
+    board: board._id, name: l.name, position: (i + 1) * 1024,
+    completesCards: !!l.completesCards, requireDueDate: !!l.requireDueDate
+  })));
 
   // Update quote
-  quote.convertedToProject = project._id;
+  quote.convertedToBoard = board._id;
   quote.convertedAt = new Date();
   await quote.save();
 
@@ -322,7 +317,7 @@ exports.convertToProject = asyncHandler(async (req, res, next) => {
     success: true,
     data: {
       quote,
-      project
+      board
     }
   });
 });

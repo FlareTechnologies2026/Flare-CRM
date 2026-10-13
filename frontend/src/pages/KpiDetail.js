@@ -36,6 +36,7 @@ const Panel = ({ title, children, action }) => (
 const SourceRecords = ({ records }) => {
   if (!records) return null;
   const { type, rows } = records;
+  if (records.note) return <p className="py-4 text-center text-sm text-gray-500">{records.note}</p>;
   if (rows.length === 0) return <p className="py-4 text-center text-sm text-gray-500">Nothing counted in this period.</p>;
   const th = 'px-3 py-2 text-left text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400';
   const td = 'px-3 py-2 text-sm text-gray-700 dark:text-gray-200';
@@ -46,10 +47,10 @@ const SourceRecords = ({ records }) => {
   );
   if (type === 'cards') {
     return wrap(
-      ['Card', 'Project', 'Deadline', 'Done', 'On time'].map((h) => <th key={h} className={th}>{h}</th>),
+      ['Card', 'Board', 'Due date', 'Done', 'On time'].map((h) => <th key={h} className={th}>{h}</th>),
       rows.map((r, i) => (
         <tr key={i}>
-          <td className={td}>{r.title}</td><td className={td}>{r.project || '—'}</td>
+          <td className={td}>{r.title}</td><td className={td}>{r.board || '—'}</td>
           <td className={td}>{r.deadline ? formatIst(r.deadline, { time: true }) : '—'}</td>
           <td className={td}>{r.doneAt ? formatIst(r.doneAt, { time: true }) : '—'}</td>
           <td className={td}>{r.onTime === null || r.onTime === undefined ? (r.doneAt ? 'No deadline' : 'Overdue') : r.onTime ? 'Yes' : 'No'}</td>
@@ -58,10 +59,10 @@ const SourceRecords = ({ records }) => {
     );
   }
   if (type === 'projects') {
-    return wrap(['Project', 'Completed'].map((h) => <th key={h} className={th}>{h}</th>), rows.map((r, i) => <tr key={i}><td className={td}>{r.name}</td><td className={td}>{formatIst(r.completedAt, { year: true })}</td></tr>));
+    return wrap(['Project (retired metric)', 'Completed'].map((h) => <th key={h} className={th}>{h}</th>), rows.map((r, i) => <tr key={i}><td className={td}>{r.name}</td><td className={td}>{formatIst(r.completedAt, { year: true })}</td></tr>));
   }
   if (type === 'project_health') {
-    return wrap(['Project', 'Deadline health'].map((h) => <th key={h} className={th}>{h}</th>), rows.map((r, i) => <tr key={i}><td className={td}>{r.name}</td><td className={td}>{formatKpiValue(r.health, 'percent')}</td></tr>));
+    return wrap(['Project (retired metric)', 'Deadline health'].map((h) => <th key={h} className={th}>{h}</th>), rows.map((r, i) => <tr key={i}><td className={td}>{r.name}</td><td className={td}>{formatKpiValue(r.health, 'percent')}</td></tr>));
   }
   if (type === 'leads_by_source') {
     return wrap(['Lead source', 'New leads'].map((h) => <th key={h} className={th}>{h}</th>), rows.map((r, i) => <tr key={i}><td className={`${td} capitalize`}>{String(r.source).replace(/_/g, ' ')}</td><td className={td}>{r.count}</td></tr>));
