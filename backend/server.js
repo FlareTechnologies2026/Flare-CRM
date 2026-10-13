@@ -29,6 +29,9 @@ const webhookRoutes = require('./routes/webhooks');
 const calendarRoutes = require('./routes/calendar');
 const kpiRoutes = require('./routes/kpis');
 
+// Fail at startup (not on the first upload) if FILE_STORAGE_DRIVER names a driver that doesn't exist
+require('./services/fileStorage').assertConfigured();
+
 // Connect to database
 // Make sure the built-in roles exist once the database is up (no-op when they already do)
 connectDB().then(() => Promise.all([require('./services/roles').ensureSystemRoles(), require('./services/jobRoles').ensureSeedJobRoles()])).catch((err) => console.error('Could not set up built-in roles / job roles:', err.message));
@@ -104,6 +107,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/broadcasts', broadcastRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/kpis', kpiRoutes);
+app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
 app.use('/api/cron', cronRoutes);

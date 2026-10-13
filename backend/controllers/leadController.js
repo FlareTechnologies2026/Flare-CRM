@@ -6,6 +6,10 @@ const { emailTemplates } = require('../utils/emailService');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
 const { categoryFilter } = require('../utils/leadCategories');
 const emailActivity = require('../services/emailActivity');
+const documentFiles = require('../services/documentFiles');
+const fileStorage = require('../services/fileStorage');
+const { limits } = require('../utils/documentLimits');
+const AuditLog = require('../models/AuditLog');
 
 const LEAD_OWNERSHIP_FIELDS = ['assignedTo'];
 
@@ -75,7 +79,11 @@ const convertLeadToClientRecord = async (lead, user) => {
       accountManager: lead.assignedTo,
       allocatedBudget: lead.estimatedBudget?.max ?? null,
       notes: notesParts.length ? notesParts.join('\n\n') : undefined,
-      documentation: (lead.documentation || []).map((d) => ({ title: d.title, driveLink: d.driveLink, description: d.description })),
+      // Every field is copied (links and files alike). A file's bytes stay where they are: the entry keeps the same key.
+      documentation: (lead.documentation || []).map((d) => {
+        const { _id, createdAt, updatedAt, ...entry } = d.toObject();
+        return entry;
+      }),
       tags: lead.tags
     });
   } catch (err) {
@@ -203,14 +211,14 @@ exports.getLead = asyncHandler(async (req, res, next) => {
 });
 
 // Documentation entries live on the lead document, so every lookup is scoped to the lead in the URL.
-const loadLeadForDocumentation = async (req, next) => {
+const loadLeadForDocumentation = async (req, next, verb = 'modify') => {
   const lead = await Lead.findById(req.params.id);
   if (!lead) {
     next(new AppError('Lead not found', 404));
     return null;
   }
   if (!canAccessRecord(req.user, lead, LEAD_OWNERSHIP_FIELDS)) {
-    next(new AppError('Not authorized to modify this lead', 403));
+    next(new AppError(`Not authorized to ${verb} this lead`, 403));
     return null;
   }
   return lead;
@@ -231,6 +239,46 @@ exports.addDocumentation = asyncHandler(async (req, res, next) => {
   res.status(201).json({ success: true, data: lead.documentation });
 });
 
+// @desc    Upload a PDF to the lead's documentation
+// @route   POST /api/leads/:id/documentation/file   (multipart: file, title?, description?)
+// @access  Private
+exports.addDocumentationFile = asyncHandler(async (req, res, next) => {
+  const lead = await loadLeadForDocumentation(req, next);
+  if (!lead) return;
+  const file = documentFiles.checkUpload(req.file);
+  const max = limits().maxPerRecord;
+  if (documentFiles.fileCount(lead.documentation) >= max) {
+    return next(new AppError(`A lead can have at most ${max} uploaded files. Remove one first.`, 400));
+  }
+  await documentFiles.assertCapacity(file.buffer.length);
+
+  const title = (req.body.title || file.filename.replace(/\.pdf$/i, '')).trim().slice(0, 100);
+  const { entry, stored } = await documentFiles.storeEntry({ file, title, description: req.body.description || '', user: req.user });
+  try {
+    lead.documentation.push(entry);
+    await lead.save();
+  } catch (err) {
+    // Don't leave the bytes behind when the lead couldn't be saved.
+    await fileStorage.remove(stored).catch(console.error);
+    throw err;
+  }
+  await AuditLog.log({
+    user: req.user._id, action: 'create', entity: 'lead', entityId: lead._id,
+    description: `Uploaded document "${file.filename}" (${stored.size} bytes) to lead`,
+    metadata: { filename: file.filename, size: stored.size }
+  });
+  res.status(201).json({ success: true, data: lead.documentation });
+});
+
+// @desc    Download or view a documentation file
+// @route   GET /api/leads/:id/documentation/:docId/file[?disposition=inline]
+// @access  Private
+exports.downloadDocumentationFile = asyncHandler(async (req, res, next) => {
+  const lead = await loadLeadForDocumentation(req, next, 'view');
+  if (!lead) return;
+  await documentFiles.sendEntryFile(req, res, lead.documentation.id(req.params.docId));
+});
+
 // @desc    Update documentation entry
 // @route   PUT /api/leads/:id/documentation/:docId
 // @access  Private
@@ -239,6 +287,9 @@ exports.updateDocumentation = asyncHandler(async (req, res, next) => {
   if (!lead) return;
   const entry = lead.documentation.id(req.params.docId);
   if (!entry) return next(new AppError('Documentation entry not found', 404));
+  if (documentFiles.isFileEntry(entry) && req.body.driveLink !== undefined) {
+    return next(new AppError('An uploaded file has no link. Only its title and description can be changed.', 400));
+  }
   ['title', 'driveLink', 'description'].forEach((field) => {
     if (req.body[field] !== undefined) entry[field] = req.body[field];
   });
@@ -254,8 +305,20 @@ exports.deleteDocumentation = asyncHandler(async (req, res, next) => {
   if (!lead) return;
   const entry = lead.documentation.id(req.params.docId);
   if (!entry) return next(new AppError('Documentation entry not found', 404));
+  const removedFile = documentFiles.isFileEntry(entry) ? [entry] : [];
+  const filename = entry.file?.filename;
+  const size = entry.file?.size;
   entry.deleteOne();
   await lead.save();
+  if (removedFile.length) {
+    // The bytes are kept for the grace period so a mistaken removal can be recovered.
+    await documentFiles.markEntriesDeleted(removedFile);
+    await AuditLog.log({
+      user: req.user._id, action: 'delete', entity: 'lead', entityId: lead._id,
+      description: `Removed document "${filename}" (${size} bytes) from lead`,
+      metadata: { filename, size }
+    });
+  }
   res.status(200).json({ success: true, data: lead.documentation });
 });
 
@@ -504,6 +567,7 @@ exports.deleteLead = asyncHandler(async (req, res, next) => {
 
   if (req.user.role === 'superadmin') {
     await Lead.findByIdAndDelete(req.params.id);
+    await documentFiles.markEntriesDeleted(lead.documentation || []);
   } else {
     lead.isActive = false;
     await lead.save();

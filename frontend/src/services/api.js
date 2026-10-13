@@ -80,7 +80,14 @@ export const leadAPI = {
   getEmailActivity: (id, params) => api.get(`/leads/${id}/email-activity`, { params }),
   addDocumentation: (id, data) => api.post(`/leads/${id}/documentation`, data),
   updateDocumentation: (id, docId, data) => api.put(`/leads/${id}/documentation/${docId}`, data),
-  deleteDocumentation: (id, docId) => api.delete(`/leads/${id}/documentation/${docId}`)
+  deleteDocumentation: (id, docId) => api.delete(`/leads/${id}/documentation/${docId}`),
+  uploadDocumentationFile: (id, formData, onUploadProgress) => api.post(`/leads/${id}/documentation/file`, formData, { onUploadProgress }),
+  downloadDocumentationFile: (id, docId, { inline = false } = {}) =>
+    api.get(`/leads/${id}/documentation/${docId}/file`, { params: inline ? { disposition: 'inline' } : undefined, responseType: 'blob' })
+};
+
+export const documentsAPI = {
+  getUsage: () => api.get('/documents/usage')
 };
 
 export const investorAPI = {
@@ -105,6 +112,8 @@ export const clientAPI = {
   addDocumentation: (id, data) => api.post(`/clients/${id}/documentation`, data),
   updateDocumentation: (id, docId, data) => api.put(`/clients/${id}/documentation/${docId}`, data),
   deleteDocumentation: (id, docId) => api.delete(`/clients/${id}/documentation/${docId}`),
+  downloadDocumentationFile: (id, docId, { inline = false } = {}) =>
+    api.get(`/clients/${id}/documentation/${docId}/file`, { params: inline ? { disposition: 'inline' } : undefined, responseType: 'blob' }),
   addContract: (id, data) => api.post(`/clients/${id}/contracts`, data),
   delete: (id) => api.delete(`/clients/${id}`),
   getStats: () => api.get('/clients/stats'),

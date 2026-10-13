@@ -9,6 +9,7 @@ const {
   updateClient,
   getBudgetSummary,
   addDocumentation,
+  downloadDocumentationFile,
   updateDocumentation,
   deleteDocumentation,
   addContact,
@@ -62,6 +63,7 @@ router.delete('/:id/contacts/:contactId', checkPermission('clients.edit'), delet
 
 // Documentation (reference links)
 router.post('/:id/documentation', checkPermission('clients.edit'), validate(schemas.createClientDocumentation), addDocumentation);
+router.get('/:id/documentation/:docId/file', checkPermission('clients.view'), downloadDocumentationFile);
 router.put('/:id/documentation/:docId', checkPermission('clients.edit'), validate(schemas.updateClientDocumentation), updateDocumentation);
 router.delete('/:id/documentation/:docId', checkPermission('clients.edit'), deleteDocumentation);
 

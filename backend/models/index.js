@@ -28,6 +28,7 @@ const KpiDefinition = require('./KpiDefinition');
 const KpiAssignment = require('./KpiAssignment');
 const KpiPeriodResult = require('./KpiPeriodResult');
 const CardCompletion = require('./CardCompletion');
+const StoredFile = require('./StoredFile');
 
 module.exports = {
   User,
@@ -59,5 +60,6 @@ module.exports = {
   KpiDefinition,
   KpiAssignment,
   KpiPeriodResult,
-  CardCompletion
+  CardCompletion,
+  StoredFile
 };

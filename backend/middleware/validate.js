@@ -461,6 +461,12 @@ const schemas = {
     description: Joi.string().trim().allow('').max(50)
   }),
 
+  // Text fields of the multipart PDF upload (validated after multer has parsed the body)
+  uploadDocumentationFile: Joi.object({
+    title: Joi.string().trim().allow('').max(100),
+    description: Joi.string().trim().allow('').max(50)
+  }),
+
   createCredentialFolder: Joi.object({
     name: Joi.string().required(),
     credentials: Joi.array().items(Joi.object({

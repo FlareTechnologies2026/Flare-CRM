@@ -7,6 +7,8 @@ const Credential = require('../models/Credential');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const { buildScopeFilter, canAccessRecord, isAdmin } = require('../utils/scope');
+const documentFiles = require('../services/documentFiles');
+const AuditLog = require('../models/AuditLog');
 
 const CLIENT_OWNERSHIP_FIELDS = ['accountManager'];
 
@@ -158,14 +160,14 @@ exports.updateClient = asyncHandler(async (req, res, next) => {
 
 // Documentation entries live on the client document, so every lookup is scoped to
 // the client in the URL: an entry id from another client can never match.
-const loadClientForDocumentation = async (req, next) => {
+const loadClientForDocumentation = async (req, next, verb = 'modify') => {
   const client = await Client.findById(req.params.id);
   if (!client) {
     next(new AppError('Client not found', 404));
     return null;
   }
   if (!canAccessRecord(req.user, client, CLIENT_OWNERSHIP_FIELDS)) {
-    next(new AppError('Not authorized to modify this client', 403));
+    next(new AppError(`Not authorized to ${verb} this client`, 403));
     return null;
   }
   return client;
@@ -188,6 +190,15 @@ exports.addDocumentation = asyncHandler(async (req, res, next) => {
   res.status(201).json({ success: true, data: client.documentation });
 });
 
+// @desc    Download or view a documentation file
+// @route   GET /api/clients/:id/documentation/:docId/file[?disposition=inline]
+// @access  Private
+exports.downloadDocumentationFile = asyncHandler(async (req, res, next) => {
+  const client = await loadClientForDocumentation(req, next, 'view');
+  if (!client) return;
+  await documentFiles.sendEntryFile(req, res, client.documentation.id(req.params.docId));
+});
+
 // @desc    Update documentation entry
 // @route   PUT /api/clients/:id/documentation/:docId
 // @access  Private
@@ -198,6 +209,10 @@ exports.updateDocumentation = asyncHandler(async (req, res, next) => {
   const entry = client.documentation.id(req.params.docId);
   if (!entry) {
     return next(new AppError('Documentation entry not found', 404));
+  }
+
+  if (documentFiles.isFileEntry(entry) && req.body.driveLink !== undefined) {
+    return next(new AppError('An uploaded file has no link. Only its title and description can be changed.', 400));
   }
 
   ['title', 'driveLink', 'description'].forEach((field) => {
@@ -220,8 +235,20 @@ exports.deleteDocumentation = asyncHandler(async (req, res, next) => {
     return next(new AppError('Documentation entry not found', 404));
   }
 
+  const removedFile = documentFiles.isFileEntry(entry) ? [entry] : [];
+  const filename = entry.file?.filename;
+  const size = entry.file?.size;
   entry.deleteOne();
   await client.save();
+  if (removedFile.length) {
+    // The bytes are kept for the grace period so a mistaken removal can be recovered.
+    await documentFiles.markEntriesDeleted(removedFile);
+    await AuditLog.log({
+      user: req.user._id, action: 'delete', entity: 'client', entityId: client._id,
+      description: `Removed document "${filename}" (${size} bytes) from client`,
+      metadata: { filename, size }
+    });
+  }
 
   res.status(200).json({ success: true, data: client.documentation });
 });
@@ -431,6 +458,7 @@ exports.deleteClient = asyncHandler(async (req, res, next) => {
 
   if (req.user.role === 'superadmin') {
     await Client.findByIdAndDelete(req.params.id);
+    await documentFiles.markEntriesDeleted(client.documentation || []);
   } else {
     client.isActive = false;
     client.status = 'churned';

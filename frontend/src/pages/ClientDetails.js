@@ -4,6 +4,7 @@ import { ArrowLeftIcon, PlusIcon, TrashIcon, PencilIcon } from '@heroicons/react
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
+import DocumentFileActions from '../components/common/DocumentFileActions';
 import { clientAPI, boardAPI, credentialFolderAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -122,16 +123,17 @@ const ClientDetails = () => {
 
   const handleSaveDoc = async (e) => {
     e.preventDefault();
+    const isFile = editingDoc?.kind === 'file';
     const payload = {
       title: docForm.title.trim(),
-      driveLink: docForm.driveLink.trim(),
       description: docForm.description.trim()
     };
+    if (!isFile) payload.driveLink = docForm.driveLink.trim();
     if (!payload.title) {
       toast.error('File title is required');
       return;
     }
-    if (!payload.driveLink || !isValidHttpUrl(payload.driveLink)) {
+    if (!isFile && (!payload.driveLink || !isValidHttpUrl(payload.driveLink))) {
       toast.error('Please enter a valid link starting with http:// or https://');
       return;
     }
@@ -155,7 +157,8 @@ const ClientDetails = () => {
   };
 
   const handleDeleteDoc = async (doc) => {
-    if (!window.confirm(`Remove "${doc.title}" from Documentation?`)) return;
+    const note = doc.kind === 'file' ? ' It can be recovered by an admin for 30 days.' : '';
+    if (!window.confirm(`Remove "${doc.title}" from Documentation?${note}`)) return;
     try {
       const response = await clientAPI.deleteDocumentation(id, doc._id);
       setClient((prev) => ({ ...prev, documentation: response.data.data }));
@@ -398,14 +401,18 @@ const ClientDetails = () => {
                         {doc.title}
                       </p>
                       <div className="flex items-center gap-4 sm:flex-1 min-w-0">
-                        <a
-                          href={doc.driveLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
-                        >
-                          FILE LINK
-                        </a>
+                        {doc.kind === 'file' ? (
+                          <DocumentFileActions doc={doc} fetchFile={(docId, inline) => clientAPI.downloadDocumentationFile(id, docId, { inline })} />
+                        ) : (
+                          <a
+                            href={doc.driveLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
+                          >
+                            FILE LINK
+                          </a>
+                        )}
                         <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0" title={doc.description || undefined}>
                           {doc.description || '—'}
                         </p>
@@ -618,19 +625,21 @@ const ClientDetails = () => {
               required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Drive Link <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="url"
-              value={docForm.driveLink}
-              onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
-              placeholder="https://drive.google.com/..."
-              className="input"
-              required
-            />
-          </div>
+          {editingDoc?.kind !== 'file' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Drive Link <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="url"
+                value={docForm.driveLink}
+                onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
+                placeholder="https://drive.google.com/..."
+                className="input"
+                required
+              />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Description / Use

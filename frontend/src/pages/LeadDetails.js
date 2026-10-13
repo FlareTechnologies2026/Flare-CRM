@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import DocumentFileActions from '../components/common/DocumentFileActions';
+import { DEFAULT_MAX_PDF_BYTES, formatFileSize, pdfProblem } from '../utils/documentFiles';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import EmailActivity from '../components/common/EmailActivity';
@@ -8,7 +10,7 @@ import { CategoryBadge } from '../components/leads/CategoryBadge';
 import { LEAD_CATEGORIES } from '../utils/leadCategories';
 import Modal from '../components/common/Modal';
 import ElementBackground from '../components/ElementBackground';
-import { leadAPI, userAPI, serviceAPI } from '../services/api';
+import { leadAPI, userAPI, serviceAPI, documentsAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -36,6 +38,10 @@ const LeadDetails = () => {
   const [editingDoc, setEditingDoc] = useState(null);
   const [docForm, setDocForm] = useState(emptyDocForm);
   const [savingDoc, setSavingDoc] = useState(false);
+  const [docMode, setDocMode] = useState('link'); // 'link' | 'file' (adding only)
+  const [docFile, setDocFile] = useState(null);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [docUsage, setDocUsage] = useState(null);
   const [lead, setLead] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showStageModal, setShowStageModal] = useState(false);
@@ -105,28 +111,60 @@ const LeadDetails = () => {
 
   const openDocModal = (doc = null) => {
     setEditingDoc(doc);
-    setDocForm(doc ? { title: doc.title, driveLink: doc.driveLink, description: doc.description || '' } : emptyDocForm);
+    setDocForm(doc ? { title: doc.title, driveLink: doc.driveLink || '', description: doc.description || '' } : emptyDocForm);
+    setDocMode('link');
+    setDocFile(null);
+    setUploadPct(0);
     setShowDocModal(true);
   };
 
   const closeDocModal = () => {
+    if (savingDoc) return;
     setShowDocModal(false);
     setEditingDoc(null);
     setDocForm(emptyDocForm);
+    setDocFile(null);
+  };
+
+  const chooseDocMode = (mode) => {
+    setDocMode(mode);
+    if (mode === 'file' && !docUsage) {
+      documentsAPI.getUsage().then((r) => setDocUsage(r.data.data)).catch(() => {});
+    }
+  };
+
+  const handlePickFile = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setDocFile(null);
+      return;
+    }
+    const problem = pdfProblem(file, docUsage?.maxFileBytes);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = '';
+      setDocFile(null);
+      return;
+    }
+    setDocFile(file);
+    setDocForm((p) => ({ ...p, title: p.title || file.name.replace(/\.pdf$/i, '').slice(0, 100) }));
   };
 
   const handleSaveDoc = async (e) => {
     e.preventDefault();
+    const editingFile = editingDoc?.kind === 'file';
+    const uploading = !editingDoc && docMode === 'file';
+    const noun = editingFile || uploading ? 'file' : 'link';
     const payload = {
       title: docForm.title.trim(),
-      driveLink: docForm.driveLink.trim(),
       description: docForm.description.trim()
     };
+    if (!editingFile && !uploading) payload.driveLink = docForm.driveLink.trim();
     if (!payload.title) {
       toast.error('Title is required');
       return;
     }
-    if (!payload.driveLink || !isValidHttpUrl(payload.driveLink)) {
+    if (!editingFile && !uploading && (!payload.driveLink || !isValidHttpUrl(payload.driveLink))) {
       toast.error('Please enter a valid link starting with http:// or https://');
       return;
     }
@@ -134,29 +172,53 @@ const LeadDetails = () => {
       toast.error(`Description can be at most ${DOC_DESCRIPTION_MAX} characters`);
       return;
     }
+    if (uploading) {
+      const problem = pdfProblem(docFile, docUsage?.maxFileBytes);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+    }
     setSavingDoc(true);
     try {
-      const response = editingDoc
-        ? await leadAPI.updateDocumentation(id, editingDoc._id, payload)
-        : await leadAPI.addDocumentation(id, payload);
+      let response;
+      if (uploading) {
+        const formData = new FormData();
+        formData.append('file', docFile);
+        formData.append('title', payload.title);
+        formData.append('description', payload.description);
+        setUploadPct(0);
+        response = await leadAPI.uploadDocumentationFile(id, formData, (ev) => {
+          if (ev.total) setUploadPct(Math.round((ev.loaded / ev.total) * 100));
+        });
+      } else {
+        response = editingDoc
+          ? await leadAPI.updateDocumentation(id, editingDoc._id, payload)
+          : await leadAPI.addDocumentation(id, payload);
+      }
       setLead((prev) => ({ ...prev, documentation: response.data.data }));
-      toast.success(editingDoc ? 'Link updated' : 'Link added');
-      closeDocModal();
+      toast.success(uploading ? 'PDF uploaded' : editingDoc ? (noun === 'file' ? 'File updated' : 'Link updated') : 'Link added');
+      setSavingDoc(false);
+      setShowDocModal(false);
+      setEditingDoc(null);
+      setDocForm(emptyDocForm);
+      setDocFile(null);
+      if (uploading) documentsAPI.getUsage().then((r) => setDocUsage(r.data.data)).catch(() => {});
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to save link');
-    } finally {
+      toast.error(error.response?.data?.message || `Failed to save ${noun}`);
       setSavingDoc(false);
     }
   };
 
   const handleDeleteDoc = async (doc) => {
-    if (!window.confirm(`Remove "${doc.title}" from Documentation and Links?`)) return;
+    const note = doc.kind === 'file' ? ' It can be recovered by an admin for 30 days.' : '';
+    if (!window.confirm(`Remove "${doc.title}"?${note}`)) return;
     try {
       const response = await leadAPI.deleteDocumentation(id, doc._id);
       setLead((prev) => ({ ...prev, documentation: response.data.data }));
-      toast.success('Link removed');
+      toast.success(doc.kind === 'file' ? 'File removed' : 'Link removed');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to remove link');
+      toast.error(error.response?.data?.message || 'Failed to remove');
     }
   };
 
@@ -777,7 +839,7 @@ const LeadDetails = () => {
               action={
                 canEditLead ? (
                   <button type="button" onClick={() => openDocModal()} className="btn btn-secondary text-sm">
-                    <PlusIcon className="h-4 w-4 mr-1" /> Add Link
+                    <PlusIcon className="h-4 w-4 mr-1" /> Add
                   </button>
                 ) : null
               }
@@ -793,14 +855,18 @@ const LeadDetails = () => {
                         {doc.title}
                       </p>
                       <div className="flex items-center gap-4 sm:flex-1 min-w-0">
-                        <a
-                          href={doc.driveLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
-                        >
-                          FILE LINK
-                        </a>
+                        {doc.kind === 'file' ? (
+                          <DocumentFileActions doc={doc} fetchFile={(docId, inline) => leadAPI.downloadDocumentationFile(id, docId, { inline })} />
+                        ) : (
+                          <a
+                            href={doc.driveLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
+                          >
+                            FILE LINK
+                          </a>
+                        )}
                         <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0" title={doc.description || undefined}>
                           {doc.description || '—'}
                         </p>
@@ -819,7 +885,7 @@ const LeadDetails = () => {
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-gray-500 text-center py-3">No links added yet</p>
+                <p className="text-sm text-gray-500 text-center py-3">No links or files added yet</p>
               )}
             </CardBody>
           </Card>
@@ -955,8 +1021,51 @@ const LeadDetails = () => {
       </div>
 
       {/* Stage Update Modal */}
-      <Modal isOpen={showDocModal} onClose={closeDocModal} title={editingDoc ? 'Edit Link' : 'Add Link'} size="md">
+      <Modal isOpen={showDocModal} onClose={closeDocModal} title={editingDoc ? (editingDoc.kind === 'file' ? 'Edit File' : 'Edit Link') : 'Add to Documentation'} size="md">
         <form onSubmit={handleSaveDoc} className="space-y-4">
+          {!editingDoc && (
+            <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 p-0.5" role="tablist" aria-label="Add a link or upload a PDF">
+              {[['link', 'Link'], ['file', 'Upload PDF']].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={docMode === mode}
+                  disabled={savingDoc}
+                  onClick={() => chooseDocMode(mode)}
+                  className={`px-3 py-1.5 text-sm rounded-md ${docMode === mode ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!editingDoc && docMode === 'file' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                PDF file <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={handlePickFile}
+                disabled={savingDoc}
+                className="input"
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {docFile ? `${docFile.name} (${formatFileSize(docFile.size)})` : `PDF only, up to ${formatFileSize(docUsage?.maxFileBytes || DEFAULT_MAX_PDF_BYTES)}.`}
+                {docUsage && ` Storage: ${formatFileSize(docUsage.usedBytes)} of ${formatFileSize(docUsage.quotaBytes)} used.`}
+              </p>
+              {savingDoc && (
+                <div className="mt-2" role="progressbar" aria-valuenow={uploadPct} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-2 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    <div className="h-2 bg-blue-600 transition-all" style={{ width: `${uploadPct}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Uploading… {uploadPct}%</p>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Title <span className="text-red-500">*</span>
@@ -971,19 +1080,21 @@ const LeadDetails = () => {
               required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Link <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="url"
-              value={docForm.driveLink}
-              onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
-              placeholder="https://drive.google.com/..."
-              className="input"
-              required
-            />
-          </div>
+          {(editingDoc ? editingDoc.kind !== 'file' : docMode === 'link') && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Link <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="url"
+                value={docForm.driveLink}
+                onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
+                placeholder="https://drive.google.com/..."
+                className="input"
+                required
+              />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Description / Use
@@ -1003,7 +1114,7 @@ const LeadDetails = () => {
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
             <button type="button" onClick={closeDocModal} className="btn btn-secondary">Cancel</button>
             <button type="submit" disabled={savingDoc} className="btn btn-primary">
-              {savingDoc ? 'Saving...' : 'Save'}
+              {savingDoc ? (!editingDoc && docMode === 'file' ? 'Uploading...' : 'Saving...') : (!editingDoc && docMode === 'file' ? 'Upload' : 'Save')}
             </button>
           </div>
         </form>

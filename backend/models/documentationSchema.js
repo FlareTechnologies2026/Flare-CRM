@@ -1,7 +1,28 @@
 const mongoose = require('mongoose');
 
-// A reference link ("Documentation and Links"): shared by Client and Lead.
+// Where an uploaded file lives. Only metadata: the bytes are owned by services/fileStorage.
+const documentFileSchema = new mongoose.Schema({
+  driver: { type: String, required: true },          // 'mongo' now; later e.g. 'r2'
+  key: { type: String, required: true },
+  filename: { type: String, required: true },
+  contentType: { type: String, required: true },
+  size: { type: Number, required: true },
+  sha256: { type: String, required: true },
+  uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  uploadedByName: { type: String },
+  uploadedAt: { type: Date }
+}, { _id: false });
+
+const isLink = function () { return this.kind !== 'file'; };
+
+// An entry in "Documentation and Links": shared by Client and Lead. Either a link (Drive etc.) or an uploaded
+// file. Entries created before files existed have no `kind` and are links.
 const documentationSchema = new mongoose.Schema({
+  kind: {
+    type: String,
+    enum: ['link', 'file'],
+    default: 'link'
+  },
   title: {
     type: String,
     required: [true, 'File title is required'],
@@ -10,7 +31,7 @@ const documentationSchema = new mongoose.Schema({
   },
   driveLink: {
     type: String,
-    required: [true, 'Drive link is required'],
+    required: [isLink, 'Drive link is required'],
     trim: true,
     maxlength: [2000, 'Drive link is too long'],
     validate: {
@@ -23,6 +44,11 @@ const documentationSchema = new mongoose.Schema({
     trim: true,
     default: '',
     maxlength: [50, 'Description cannot exceed 50 characters']
+  },
+  file: {
+    type: documentFileSchema,
+    default: undefined,
+    required: [function () { return this.kind === 'file'; }, 'File details are required']
   }
 }, { timestamps: true });
 
