@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const documentationSchema = require('./documentationSchema');
 
 const activitySchema = new mongoose.Schema({
   type: {
@@ -181,6 +182,9 @@ const leadSchema = new mongoose.Schema({
 
   // Activity Log
   activities: [activitySchema],
+
+  // Documentation and Links (reference links, same as on a client)
+  documentation: [documentationSchema],
 
   // Converted Client Reference
   convertedToClient: {

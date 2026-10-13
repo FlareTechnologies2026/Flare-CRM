@@ -9,6 +9,9 @@ const {
   updateLead,
   updateLeadStage,
   addActivity,
+  addDocumentation,
+  updateDocumentation,
+  deleteDocumentation,
   convertToClient,
   deleteLead,
   getLeadStats,
@@ -33,6 +36,11 @@ router.route('/:id')
 router.put('/:id/stage', checkPermission('leads.edit'), validate(schemas.updateLeadStage), updateLeadStage);
 router.get('/:id/email-activity', checkPermission('leads.view'), getEmailActivity);
 router.post('/:id/activities', checkPermission('leads.edit'), addActivity);
+
+// Documentation and Links (reference links)
+router.post('/:id/documentation', checkPermission('leads.edit'), validate(schemas.createLeadDocumentation), addDocumentation);
+router.put('/:id/documentation/:docId', checkPermission('leads.edit'), validate(schemas.updateLeadDocumentation), updateDocumentation);
+router.delete('/:id/documentation/:docId', checkPermission('leads.edit'), deleteDocumentation);
 router.post('/:id/convert', checkPermission('leads.edit'), checkPermission('clients.create'), convertToClient);
 
 module.exports = router;

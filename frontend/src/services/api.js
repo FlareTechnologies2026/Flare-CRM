@@ -77,7 +77,10 @@ export const leadAPI = {
   delete: (id) => api.delete(`/leads/${id}`),
   getStats: () => api.get('/leads/stats'),
   bulkCategory: (data) => api.patch('/leads/bulk-category', data),
-  getEmailActivity: (id, params) => api.get(`/leads/${id}/email-activity`, { params })
+  getEmailActivity: (id, params) => api.get(`/leads/${id}/email-activity`, { params }),
+  addDocumentation: (id, data) => api.post(`/leads/${id}/documentation`, data),
+  updateDocumentation: (id, docId, data) => api.put(`/leads/${id}/documentation/${docId}`, data),
+  deleteDocumentation: (id, docId) => api.delete(`/leads/${id}/documentation/${docId}`)
 };
 
 export const investorAPI = {

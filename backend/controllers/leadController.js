@@ -75,6 +75,7 @@ const convertLeadToClientRecord = async (lead, user) => {
       accountManager: lead.assignedTo,
       allocatedBudget: lead.estimatedBudget?.max ?? null,
       notes: notesParts.length ? notesParts.join('\n\n') : undefined,
+      documentation: (lead.documentation || []).map((d) => ({ title: d.title, driveLink: d.driveLink, description: d.description })),
       tags: lead.tags
     });
   } catch (err) {
@@ -199,6 +200,63 @@ exports.getLead = asyncHandler(async (req, res, next) => {
     success: true,
     data: lead
   });
+});
+
+// Documentation entries live on the lead document, so every lookup is scoped to the lead in the URL.
+const loadLeadForDocumentation = async (req, next) => {
+  const lead = await Lead.findById(req.params.id);
+  if (!lead) {
+    next(new AppError('Lead not found', 404));
+    return null;
+  }
+  if (!canAccessRecord(req.user, lead, LEAD_OWNERSHIP_FIELDS)) {
+    next(new AppError('Not authorized to modify this lead', 403));
+    return null;
+  }
+  return lead;
+};
+
+// @desc    Add documentation entry to lead
+// @route   POST /api/leads/:id/documentation
+// @access  Private
+exports.addDocumentation = asyncHandler(async (req, res, next) => {
+  const lead = await loadLeadForDocumentation(req, next);
+  if (!lead) return;
+  lead.documentation.push({
+    title: req.body.title,
+    driveLink: req.body.driveLink,
+    description: req.body.description || ''
+  });
+  await lead.save();
+  res.status(201).json({ success: true, data: lead.documentation });
+});
+
+// @desc    Update documentation entry
+// @route   PUT /api/leads/:id/documentation/:docId
+// @access  Private
+exports.updateDocumentation = asyncHandler(async (req, res, next) => {
+  const lead = await loadLeadForDocumentation(req, next);
+  if (!lead) return;
+  const entry = lead.documentation.id(req.params.docId);
+  if (!entry) return next(new AppError('Documentation entry not found', 404));
+  ['title', 'driveLink', 'description'].forEach((field) => {
+    if (req.body[field] !== undefined) entry[field] = req.body[field];
+  });
+  await lead.save();
+  res.status(200).json({ success: true, data: lead.documentation });
+});
+
+// @desc    Delete documentation entry
+// @route   DELETE /api/leads/:id/documentation/:docId
+// @access  Private
+exports.deleteDocumentation = asyncHandler(async (req, res, next) => {
+  const lead = await loadLeadForDocumentation(req, next);
+  if (!lead) return;
+  const entry = lead.documentation.id(req.params.docId);
+  if (!entry) return next(new AppError('Documentation entry not found', 404));
+  entry.deleteOne();
+  await lead.save();
+  res.status(200).json({ success: true, data: lead.documentation });
 });
 
 // @desc    Create lead

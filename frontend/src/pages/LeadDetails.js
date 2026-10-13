@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
 import { StatusBadge } from '../components/common/Badge';
 import EmailActivity from '../components/common/EmailActivity';
@@ -10,13 +10,32 @@ import Modal from '../components/common/Modal';
 import ElementBackground from '../components/ElementBackground';
 import { leadAPI, userAPI, serviceAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
+import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { formatDate } from '../utils/dateUtils';
+
+// Documentation and Links: same fields and limits as on a client
+const DOC_DESCRIPTION_MAX = 50;
+const emptyDocForm = { title: '', driveLink: '', description: '' };
+const isValidHttpUrl = (value) => {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch (_) {
+    return false;
+  }
+};
 
 const LeadDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { formatCurrency } = useCurrency();
+  const { user, isSuperAdmin } = useAuth();
+  const canEditLead = isSuperAdmin || user?.permissions?.includes('leads.edit');
+  const [showDocModal, setShowDocModal] = useState(false);
+  const [editingDoc, setEditingDoc] = useState(null);
+  const [docForm, setDocForm] = useState(emptyDocForm);
+  const [savingDoc, setSavingDoc] = useState(false);
   const [lead, setLead] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showStageModal, setShowStageModal] = useState(false);
@@ -81,6 +100,63 @@ const LeadDetails = () => {
       navigate('/leads');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openDocModal = (doc = null) => {
+    setEditingDoc(doc);
+    setDocForm(doc ? { title: doc.title, driveLink: doc.driveLink, description: doc.description || '' } : emptyDocForm);
+    setShowDocModal(true);
+  };
+
+  const closeDocModal = () => {
+    setShowDocModal(false);
+    setEditingDoc(null);
+    setDocForm(emptyDocForm);
+  };
+
+  const handleSaveDoc = async (e) => {
+    e.preventDefault();
+    const payload = {
+      title: docForm.title.trim(),
+      driveLink: docForm.driveLink.trim(),
+      description: docForm.description.trim()
+    };
+    if (!payload.title) {
+      toast.error('Title is required');
+      return;
+    }
+    if (!payload.driveLink || !isValidHttpUrl(payload.driveLink)) {
+      toast.error('Please enter a valid link starting with http:// or https://');
+      return;
+    }
+    if (payload.description.length > DOC_DESCRIPTION_MAX) {
+      toast.error(`Description can be at most ${DOC_DESCRIPTION_MAX} characters`);
+      return;
+    }
+    setSavingDoc(true);
+    try {
+      const response = editingDoc
+        ? await leadAPI.updateDocumentation(id, editingDoc._id, payload)
+        : await leadAPI.addDocumentation(id, payload);
+      setLead((prev) => ({ ...prev, documentation: response.data.data }));
+      toast.success(editingDoc ? 'Link updated' : 'Link added');
+      closeDocModal();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to save link');
+    } finally {
+      setSavingDoc(false);
+    }
+  };
+
+  const handleDeleteDoc = async (doc) => {
+    if (!window.confirm(`Remove "${doc.title}" from Documentation and Links?`)) return;
+    try {
+      const response = await leadAPI.deleteDocumentation(id, doc._id);
+      setLead((prev) => ({ ...prev, documentation: response.data.data }));
+      toast.success('Link removed');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to remove link');
     }
   };
 
@@ -695,6 +771,59 @@ const LeadDetails = () => {
             </CardBody>
           </Card>
 
+          {/* Documentation and Links: reference links (Drive, contracts, briefs...) */}
+          <Card>
+            <CardHeader
+              action={
+                canEditLead ? (
+                  <button type="button" onClick={() => openDocModal()} className="btn btn-secondary text-sm">
+                    <PlusIcon className="h-4 w-4 mr-1" /> Add Link
+                  </button>
+                ) : null
+              }
+            >
+              <h3 className="text-lg font-semibold">Documentation and Links</h3>
+            </CardHeader>
+            <CardBody className="py-2">
+              {lead.documentation?.length > 0 ? (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                  {lead.documentation.map((doc) => (
+                    <li key={doc._id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+                      <p className="font-medium text-sm text-gray-900 dark:text-white truncate sm:w-1/3" title={doc.title}>
+                        {doc.title}
+                      </p>
+                      <div className="flex items-center gap-4 sm:flex-1 min-w-0">
+                        <a
+                          href={doc.driveLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 flex-shrink-0"
+                        >
+                          FILE LINK
+                        </a>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex-1 min-w-0" title={doc.description || undefined}>
+                          {doc.description || '—'}
+                        </p>
+                        {canEditLead && (
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <button type="button" onClick={() => openDocModal(doc)} className="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400" title="Edit" aria-label={`Edit ${doc.title}`}>
+                              <PencilIcon className="h-4 w-4" />
+                            </button>
+                            <button type="button" onClick={() => handleDeleteDoc(doc)} className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400" title="Delete" aria-label={`Delete ${doc.title}`}>
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500 text-center py-3">No links added yet</p>
+              )}
+            </CardBody>
+          </Card>
+
           {/* Email activity: every email sent to this lead through the CRM */}
           <Card>
             <CardHeader>
@@ -826,6 +955,60 @@ const LeadDetails = () => {
       </div>
 
       {/* Stage Update Modal */}
+      <Modal isOpen={showDocModal} onClose={closeDocModal} title={editingDoc ? 'Edit Link' : 'Add Link'} size="md">
+        <form onSubmit={handleSaveDoc} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Title <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={docForm.title}
+              onChange={(e) => setDocForm((p) => ({ ...p, title: e.target.value }))}
+              maxLength={100}
+              placeholder="e.g., Project brief"
+              className="input"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Link <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="url"
+              value={docForm.driveLink}
+              onChange={(e) => setDocForm((p) => ({ ...p, driveLink: e.target.value }))}
+              placeholder="https://drive.google.com/..."
+              className="input"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Description / Use
+            </label>
+            <input
+              type="text"
+              value={docForm.description}
+              onChange={(e) => setDocForm((p) => ({ ...p, description: e.target.value }))}
+              maxLength={DOC_DESCRIPTION_MAX}
+              placeholder="e.g., Signed NDA"
+              className="input"
+            />
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Maximum {DOC_DESCRIPTION_MAX} characters ({docForm.description.length}/{DOC_DESCRIPTION_MAX})
+            </p>
+          </div>
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <button type="button" onClick={closeDocModal} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingDoc} className="btn btn-primary">
+              {savingDoc ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal isOpen={showStageModal} onClose={() => setShowStageModal(false)} title="Update Stage">
         <div className="space-y-4">
           <div>
