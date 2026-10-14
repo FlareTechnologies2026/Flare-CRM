@@ -1,25 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlusIcon, MagnifyingGlassIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, MagnifyingGlassIcon, TrashIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import { Card, CardBody } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
+import ImportClientsModal from '../components/clients/ImportClientsModal';
 import { clientAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 
+const hasPerm = (user, p) => user?.role === 'superadmin' || (user?.permissions || []).includes(p);
+
 const Clients = () => {
   const navigate = useNavigate();
   const { formatCurrency } = useCurrency();
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, user } = useAuth();
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [formData, setFormData] = useState({
     companyName: '', industry: '', website: '', allocatedBudget: '',
     contacts: [{ firstName: '', lastName: '', email: '', phone: '', isPrimary: true }]
@@ -84,10 +88,21 @@ const Clients = () => {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Clients</h1>
           <p className="text-gray-500 dark:text-gray-400">Manage your client relationships</p>
         </div>
-        <button onClick={() => setShowModal(true)} className="btn btn-primary mt-4 sm:mt-0">
-          <PlusIcon className="h-5 w-5 mr-2" />
-          Add Client
-        </button>
+        <div className="flex items-center gap-3 mt-4 sm:mt-0">
+          {hasPerm(user, 'clients.create') && (
+            <button
+              onClick={() => setShowImport(true)}
+              className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+            >
+              <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
+              Import CSV
+            </button>
+          )}
+          <button onClick={() => setShowModal(true)} className="btn btn-primary">
+            <PlusIcon className="h-5 w-5 mr-2" />
+            Add Client
+          </button>
+        </div>
       </div>
 
       <Card>
@@ -281,6 +296,8 @@ const Clients = () => {
           </div>
         </form>
       </Modal>
+
+      <ImportClientsModal isOpen={showImport} onClose={() => setShowImport(false)} onComplete={fetchClients} />
     </div>
   );
 };
