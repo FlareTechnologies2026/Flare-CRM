@@ -1,6 +1,11 @@
+// LOCAL DEVELOPMENT ONLY. Wipes 14 collections and fills them with demo data.
+// It refuses to run unless the database is on localhost; see utils/safeScript.js. Never run it against shared or real data.
+//   $env:MONGODB_URI='mongodb://localhost:27017/flare-crm-dev'; $env:ALLOW_DESTRUCTIVE_SCRIPTS='true'
+//   npm run seed:local -- --confirm-destructive            dry run: prints the target, connects to nothing
+//   npm run seed:local -- --confirm-destructive --apply    wipes and seeds
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-require('dotenv').config();
+const crypto = require('crypto');
+const { assertSafeToRun } = require('../utils/safeScript');
 
 const User = require('../models/User');
 const Service = require('../models/Service');
@@ -19,7 +24,7 @@ const EmailTemplate = require('../models/EmailTemplate');
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/flare-crm');
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log('MongoDB Connected');
   } catch (error) {
     console.error('Database connection failed:', error.message);
@@ -27,13 +32,17 @@ const connectDB = async () => {
   }
 };
 
+// Random demo passwords, generated per run and printed once at the end
+const passwords = {};
+const pass = (key) => { passwords[key] = crypto.randomBytes(9).toString('base64url'); return passwords[key]; };
+
 // Seed Data
 const users = [
   {
     firstName: 'Super',
     lastName: 'Admin',
-    email: 'admin@flaretechnologies.in',
-    password: 'admin123',
+    email: 'admin@example.test',
+    password: pass('admin'),
     role: 'superadmin',
     phone: '+1-555-0100',
     skills: ['Leadership', 'Strategy', 'Business Development'],
@@ -44,8 +53,8 @@ const users = [
   {
     firstName: 'Sarah',
     lastName: 'Johnson',
-    email: 'sarah.johnson@flaretechnologies.in',
-    password: 'password123',
+    email: 'sarah.johnson@example.test',
+    password: pass('sales'),
     role: 'fte',
     phone: '+1-555-0101',
     skills: ['Negotiation', 'CRM', 'Lead Generation', 'Presentations'],
@@ -56,8 +65,8 @@ const users = [
   {
     firstName: 'Michael',
     lastName: 'Chen',
-    email: 'michael.chen@flaretechnologies.in',
-    password: 'password123',
+    email: 'michael.chen@example.test',
+    password: pass('pm'),
     role: 'fte',
     phone: '+1-555-0102',
     skills: ['Agile', 'Scrum', 'Project Planning', 'Risk Management'],
@@ -68,8 +77,8 @@ const users = [
   {
     firstName: 'Emily',
     lastName: 'Rodriguez',
-    email: 'emily.rodriguez@flaretechnologies.in',
-    password: 'password123',
+    email: 'emily.rodriguez@example.test',
+    password: pass('dev'),
     role: 'fte',
     phone: '+1-555-0103',
     skills: ['React', 'Node.js', 'TypeScript', 'MongoDB', 'AWS'],
@@ -80,8 +89,8 @@ const users = [
   {
     firstName: 'David',
     lastName: 'Kim',
-    email: 'david.kim@flaretechnologies.in',
-    password: 'password123',
+    email: 'david.kim@example.test',
+    password: pass('david'),
     role: 'fte',
     phone: '+1-555-0104',
     skills: ['Java', 'Spring Boot', 'Microservices', 'Docker', 'Kubernetes'],
@@ -92,8 +101,8 @@ const users = [
   {
     firstName: 'Lisa',
     lastName: 'Wang',
-    email: 'lisa.wang@flaretechnologies.in',
-    password: 'password123',
+    email: 'lisa.wang@example.test',
+    password: pass('lisa'),
     role: 'fte',
     phone: '+1-555-0105',
     skills: ['Selenium', 'Jest', 'Cypress', 'API Testing', 'Performance Testing'],
@@ -605,10 +614,11 @@ const seedDatabase = async () => {
     console.log('========================================\n');
     console.log('Test Accounts:');
     console.log('----------------------------------------');
-    console.log('Admin:   admin@flaretechnologies.in / admin123');
-    console.log('Sales:   sarah.johnson@flaretechnologies.in / password123');
-    console.log('PM:      michael.chen@flaretechnologies.in / password123');
-    console.log('Dev:     emily.rodriguez@flaretechnologies.in / password123');
+    console.log('Admin:   admin@example.test / ' + passwords.admin);
+    console.log('Sales:   sarah.johnson@example.test / ' + passwords.sales);
+    console.log('PM:      michael.chen@example.test / ' + passwords.pm);
+    console.log('Dev:     emily.rodriguez@example.test / ' + passwords.dev);
+    console.log('(random passwords, shown once; they are not stored anywhere)');
     console.log('----------------------------------------\n');
 
     process.exit(0);
@@ -618,4 +628,19 @@ const seedDatabase = async () => {
   }
 };
 
-seedDatabase();
+if (require.main === module) {
+  let target;
+  try {
+    target = assertSafeToRun({ scriptName: 'seed-local', destructive: true });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  if (target.dryRun) {
+    console.log('Dry run: would delete and re-seed 14 collections. Nothing was connected. Add --apply to do it.');
+    process.exit(0);
+  }
+  seedDatabase();
+}
+
+module.exports = { seedDatabase };

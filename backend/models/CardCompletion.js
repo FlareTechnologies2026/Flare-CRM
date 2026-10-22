@@ -7,7 +7,6 @@ const { Schema } = mongoose;
 const cardCompletionSchema = new Schema({
   card: { type: Schema.Types.ObjectId, required: true, unique: true },
   board: { type: Schema.Types.ObjectId, ref: 'Board', default: null },
-  project: { type: Schema.Types.ObjectId, ref: 'Project' }, // historical rows only
   title: { type: String },
   assignees: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   doneAt: { type: Date, required: true },

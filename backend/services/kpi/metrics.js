@@ -73,8 +73,8 @@ async function completionsByBoard({ boardIds = null, ownerId = null, start, end 
 
 async function completedCardRows(ownerId, start, end) {
   const rows = await CardCompletion.find({ assignees: ownerId, doneAt: { $gte: start, $lt: end } })
-    .populate('board', 'name').populate('project', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
-  return rows.map((r) => ({ title: r.title, board: r.board ? r.board.name : (r.project ? r.project.name : null), deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }));
+    .populate('board', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
+  return rows.map((r) => ({ title: r.title, board: r.board ? r.board.name : null, deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }));
 }
 
 // Open cards past their deadline on boards and lists that are not archived (shared by compute and sourceRecords)

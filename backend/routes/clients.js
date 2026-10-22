@@ -57,8 +57,8 @@ router.route('/:id')
   .delete(checkPermission('clients.delete'), deleteClient);
 
 // Contacts
-router.post('/:id/contacts', checkPermission('clients.edit'), addContact);
-router.put('/:id/contacts/:contactId', checkPermission('clients.edit'), updateContact);
+router.post('/:id/contacts', checkPermission('clients.edit'), validate(schemas.clientContact), addContact);
+router.put('/:id/contacts/:contactId', checkPermission('clients.edit'), validate(schemas.clientContactUpdate), updateContact);
 router.delete('/:id/contacts/:contactId', checkPermission('clients.edit'), deleteContact);
 
 // Documentation (reference links)
@@ -68,13 +68,13 @@ router.put('/:id/documentation/:docId', checkPermission('clients.edit'), validat
 router.delete('/:id/documentation/:docId', checkPermission('clients.edit'), deleteDocumentation);
 
 // Communications
-router.post('/:id/communications', checkPermission('clients.edit'), addCommunication);
+router.post('/:id/communications', checkPermission('clients.edit'), validate(schemas.clientCommunication), addCommunication);
 
 // Contracts
-router.post('/:id/contracts', checkPermission('clients.edit'), addContract);
-router.put('/:id/contracts/:contractId', checkPermission('clients.edit'), updateContract);
+router.post('/:id/contracts', checkPermission('clients.edit'), validate(schemas.clientContract), addContract);
+router.put('/:id/contracts/:contractId', checkPermission('clients.edit'), validate(schemas.clientContractUpdate), updateContract);
 
 // Subscriptions
-router.post('/:id/subscriptions', checkPermission('clients.edit'), addSubscription);
+router.post('/:id/subscriptions', checkPermission('clients.edit'), validate(schemas.clientSubscription), addSubscription);
 
 module.exports = router;

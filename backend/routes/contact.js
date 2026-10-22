@@ -3,8 +3,7 @@ const router = express.Router();
 const { sendEmail } = require('../utils/emailService');
 const Lead = require('../models/Lead');
 
-const CONTACT_RECIPIENT =
-  process.env.CONTACT_RECIPIENT_EMAIL || 'raghavendrakrishnaprasad09@gmail.com';
+const CONTACT_RECIPIENT = 'marketing@flaretechnologies.in';
 
 const escapeHtml = (str = '') =>
   String(str)

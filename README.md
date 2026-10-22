@@ -4,6 +4,14 @@ This repository contains:
 - frontend/: React CRM frontend
 - backend/: Node.js API and database models
 
+## Safety
+An agent once ran a seed script against the production database. These rules keep that from happening again (the full list for AI agents is in `AGENTS.md` and `CLAUDE.md`).
+- **Run the tests:** `cd backend && npm test`. They use an in-memory MongoDB and never touch a real database. Run `unset MONGODB_URI` (or `Remove-Item Env:MONGODB_URI` in PowerShell) first.
+- **Run the local seed safely:** only against a database on your own machine; see `backend/dangerous-scripts/README.md`. The scripts there refuse any non-local host, refuse `NODE_ENV=production`, default to a dry run and need `--apply` and `--confirm-destructive`.
+- **Forbidden:** running anything in `backend/seeds/`, `backend/scripts/`, `backend/dangerous-scripts/` or `backend/jobs/` without the owner's explicit instruction; connecting tools such as `mongosh` or `mongodump` to a remote database; reading or sharing `.env` files; committing backups, exports, uploads or secrets.
+- **Production data** changes only through the app (UI, API, CSV import screens).
+- **Review:** every change is reviewed by the senior engineer before it is merged. CI (tests, frontend build, dependency audit, secret scan) runs on every pull request.
+
 ## Setup
 1. Frontend
    - cd frontend
@@ -26,18 +34,7 @@ Sidebar → **Boards**. Work is organised as **Boards → Lists → Cards**, lik
 - **Recurring cards** work as before: completing one adds the next occurrence (same labels, members and checklist items reset) to the first non-completion list. Reopening and completing it again does not add a second one.
 - **Emails:** only the existing "card assigned" email (now showing Board and List, linking to `/boards/:id/cards/:cardId`).
 - **Limits and not included:** card links only (no file uploads yet); no @mentions or comment notifications; no due-date reminders; no cross-board card search; no real-time sync (the board refreshes when the tab regains focus); description is plain text. Board visibility is the same for everyone with `boards.view` (private boards are possible later).
-- **Old links:** `/projects/...` URLs redirect to the matching board, and `/api/projects*` answers **410 Gone** with a pointer to `/api/boards`. The external MCP servers must be updated: see `docs/boards-api-migration-for-mcp.md`.
-
-### Migrating existing projects to boards (do this once)
-Script: `backend/scripts/migrate-projects-to-boards.js` (`npm run migrate:projects-to-boards` in `backend/`). It is **dry run by default**, idempotent, and never modifies or deletes anything in the `projects` collection.
-1. **Before the maintenance window:** archive any active KPI that uses *projects completed as project manager* or *average deadline health* (the script refuses to apply while one exists; `--allow-retired-kpis` overrides).
-2. Take a `mongodump` backup. Run the dry run (`npm run migrate:projects-to-boards`) and read the report (projects by status, orphan cards, KPIs to archive, permissions that will be copied).
-3. Deploy the new build and **immediately** run `npm run migrate:projects-to-boards -- --apply`. (Until it runs, people who only hold `projects.*` get 403 on Boards: the script copies each `projects.X` permission to `boards.X` on users and roles.)
-4. Restart the backend once so the new indexes build. Verify: boards exist, card counts match the report, `/projects/<old id>` redirects, a KPI and Team page load.
-- Each project becomes a board (client kept; members = project manager as admin + active team); closed, cancelled or inactive projects become **archived** boards; cards keep their ids, assignees, deadlines and completion, and land in To Do / In Progress / Done lists (In Progress requires a due date, Done is a completion list); the file link becomes a card link; cards whose project no longer exists go to a "Migrated – unassigned cards" board; `CardCompletion` rows get their board.
-- Not migrated (stays in the untouched `projects` collection): time entries, budget breakdowns, documents, allocations, priority, status history.
-- **Rollback** (only before anyone has created board data): `-- --rollback`. It refuses once new boards, cards, comments or activity exist, unless `--force-rollback-discarding-new-data`. After go-live, fix forward.
-- **Cleanup, later and only after sign-off:** `backend/scripts/cleanup-legacy-projects.js` (dry run by default, `--apply`) removes the legacy `project`, `status` and `fileLink` fields from cards and the `projects.*` permissions from users and roles. It never drops the `projects` collection; that is a manual decision after a backup. Then delete the `projects.*` entries from the permission lists in code (`utils/permissions.js`, `models/User.js`, `middleware/validate.js`).
+- **Old links:** the old Projects feature is gone (`/projects/...` pages and `/api/projects*` no longer exist). The external MCP servers must be updated: see `docs/boards-api-migration-for-mcp.md`.
 
 ## Documentation files (PDF uploads)
 On a **Lead's** "Documentation and Links", users with `leads.edit` can **Add → Upload PDF** (besides Drive links). Anyone who can view the lead (or the client it converts into) can **View** (opens in a new tab) or **Download** it. Editing a file changes only its title and description; to replace a file, upload a new one and remove the old. Clients show, view, download and remove the files carried over on conversion, but upload is leads-only for now.
@@ -45,7 +42,7 @@ On a **Lead's** "Documentation and Links", users with `leads.edit` can **Add →
 - **Why there are limits:** the database is the Atlas free tier (M0, 512 MB shared by all CRM data). If it fills up, writes stop for the whole CRM, so uploads are capped and guarded. Defaults (env vars override): `DOCUMENT_MAX_MB` 1 per file, `DOCUMENT_MAX_PER_RECORD` 10 files per lead or client, `DOCUMENT_STORAGE_QUOTA_MB` 150 in total, `DOCUMENT_DB_CEILING_MB` 430 (uploads refused once `db.stats()` reports this much; skipped, with one log line, if the cluster does not allow `db.stats()`). Over a limit, the API answers 413 (or 400 for the per-record cap) with a plain message. `GET /api/documents/usage` returns `{ usedBytes, quotaBytes, files }`. PDF only: the mimetype **and** the `%PDF-` header are checked.
 - **Removal is recoverable for 30 days.** Removing an entry (or hard-deleting a lead or client as Super Admin) only flags its file (`deletedAt`). The daily job `jobs/purgeDeletedFiles.js` (`npm run job:purge-deleted-files`, workflow `cron-purge-deleted-files.yml`) deletes flagged files older than `DOCUMENT_PURGE_DAYS` (30), **never** one that a lead or client entry still references. Soft-deleted leads and clients keep their files. Converting a lead moves the entry to the client with the same `key`; nothing is flagged. **Workflow setup:** it needs the same `MONGODB_URI` secret as the other cron workflows; run it once manually from the Actions tab to confirm.
 - **Recovering a removed file (within 30 days):** an engineer finds the flagged row (`db.storedfiles.find({ deletedAt: { $ne: null } }, { data: 0 })`), clears `deletedAt`, and adds a `documentation` entry back on the lead or client with `kind: 'file'` and a `file` object holding that row's `key`, `size`, `sha256`, `contentType`, `driver: 'mongo'` and a `filename`.
-- **Orphan report** (read-only): `node scripts/report-orphan-files.js` lists stored files nothing references and entries whose file is missing. Run it before any storage migration.
+- **Orphan report** (read-only): `npm run report:orphan-files` (set `MONGODB_URI` in the shell first; see `backend/dangerous-scripts/README.md`) lists stored files nothing references and entries whose file is missing. Run it before any storage migration.
 - **Atlas M0 has no automated backups** (check your Atlas dashboard). Uploaded files are now part of the data you would lose, so decide on a backup approach (for example a scheduled `mongodump`).
 
 ### Moving files to R2 later
@@ -88,7 +85,7 @@ Leads and Investors → **Investors** tab → **Import CSV** (needs `leads.creat
 ### Calendar (meetings with video links)
 Sidebar → **Calendar**. A month grid with each day's meetings below it; **Add event** creates a meeting, can generate a Jitsi Meet video link before saving (a link is also added automatically on save), and emails every participant a calendar invite (`.ics`) so it lands in their own calendar app (no Google/Outlook connection needed). **Cancel meeting** removes it from the calendar and sends a cancellation that calendar apps apply automatically. A meeting is also logged on the timeline of any Lead / Investor / Client it involves.
 - **Permissions:** `calendar.view` (see the calendar; everyone with it sees every meeting), `calendar.create` (add events), `calendar.delete` (cancel). `calendar.edit` exists for the later rescheduling feature. Grant them in User Management.
-- **Setup:** nothing to configure for video: links are `https://meet.jit.si/<random-room>` (no account, API key or billing; the room exists while people are in it). If you have meetings saved before the Daily.co → Jitsi switch, run `node scripts/migrate-daily-to-meeting-link.js` once. Invites are sent from the same Resend sender as other CRM emails.
+- **Setup:** nothing to configure for video: links are `https://meet.jit.si/<random-room>` (no account, API key or billing; the room exists while people are in it). Invites are sent from the same Resend sender as other CRM emails.
 - Participants: team members, Leads, Investors, Client contacts (archived records are never offered) and manual guests; CRM participants' emails are always read from the database. **Edit** (calendar.edit) changes the title, time, participants or link of a meeting that hasn't ended: everyone invited gets an updated invitation for the same calendar event (same UID, higher sequence number, so it moves instead of duplicating), people removed get a cancellation, people added get an invitation. A change that only adds or removes participants doesn't re-email everyone else.
 
 ### KPIs

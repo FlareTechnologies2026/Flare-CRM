@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.production)",
+      "Read(./**/.env.development)",
+      "Read(./**/.env.test)",
+      "Read(./**/.env.*.local)",
+      "Bash(cat *.env)",
+      "Bash(type *.env)",
+      "Bash(npm run seed*)",
+      "Bash(npm run migrate*)",
+      "Bash(npm run cleanup*)",
+      "Bash(npm run reset*)",
+      "Bash(npm run backfill*)",
+      "Bash(npm run report*)",
+      "Bash(npm run job*)",
+      "Bash(node seeds/*)",
+      "Bash(node scripts/*)",
+      "Bash(node dangerous-scripts/*)",
+      "Bash(node jobs/*)",
+      "Bash(node backend/seeds/*)",
+      "Bash(node backend/scripts/*)",
+      "Bash(node backend/dangerous-scripts/*)",
+      "Bash(node backend/jobs/*)",
+      "Bash(node -e *)",
+      "Bash(node -p *)",
+      "Bash(node --eval*)",
+      "Bash(mongosh*)",
+      "Bash(mongodump*)",
+      "Bash(mongorestore*)"
+    ]
+  }
+}

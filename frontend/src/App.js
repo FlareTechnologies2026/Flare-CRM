@@ -20,7 +20,6 @@ import ClientEdit from './pages/ClientEdit';
 import CredentialFolderDetails from './pages/CredentialFolderDetails';
 import Boards from './pages/Boards';
 import BoardView from './pages/BoardView';
-import { LegacyProjectRedirect, LegacyClientProjectsRedirect } from './pages/LegacyProjectRedirect';
 import Quotes from './pages/Quotes';
 import QuoteDetails from './pages/QuoteDetails';
 import Invoices from './pages/Invoices';
@@ -155,14 +154,6 @@ function App() {
           } />
           <Route path="boards/:boardId/cards/:cardId" element={
             <ProtectedRoute page="boards"><BoardView /></ProtectedRoute>
-          } />
-
-          {/* Projects became Boards. Old bookmarks and assignment emails still land in the right place. */}
-          <Route path="projects" element={<Navigate to="/boards" replace />} />
-          <Route path="projects/new" element={<Navigate to="/boards" replace />} />
-          <Route path="projects/client/:clientId" element={<LegacyClientProjectsRedirect />} />
-          <Route path="projects/:id" element={
-            <ProtectedRoute page="boards"><LegacyProjectRedirect /></ProtectedRoute>
           } />
 
           {/* Quotes & Invoices are disconnected (pages kept, routes not registered). */}

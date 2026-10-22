@@ -38,7 +38,7 @@ router.route('/:id')
 
 router.put('/:id/stage', checkPermission('leads.edit'), validate(schemas.updateLeadStage), updateLeadStage);
 router.get('/:id/email-activity', checkPermission('leads.view'), getEmailActivity);
-router.post('/:id/activities', checkPermission('leads.edit'), addActivity);
+router.post('/:id/activities', checkPermission('leads.edit'), validate(schemas.leadActivity), addActivity);
 
 // Documentation and Links (reference links and uploaded PDFs)
 router.post('/:id/documentation', checkPermission('leads.edit'), validate(schemas.createLeadDocumentation), addDocumentation);

@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { PERMISSIONS } = require('../utils/permissions');
+const { PERMISSIONS, withoutRetired } = require('../utils/permissions');
 
 // A role (the "Access Level" in the UI). It is a named set of default permissions that is applied to a user when they
 // are given the role (or when their permissions are reset). Users keep storing the role's `key` in User.role, so
@@ -35,6 +35,7 @@ const roleSchema = new mongoose.Schema({
 
 roleSchema.pre('validate', function () {
   if (this.name) this.nameLower = this.name.trim().toLowerCase();
+  if (this.isModified('permissions')) this.permissions = withoutRetired(this.permissions);
 });
 
 module.exports = mongoose.model('Role', roleSchema);

@@ -35,15 +35,11 @@ const boardSchema = new Schema({
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   archivedAt: { type: Date, default: null },
   archivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
-  // Set only by scripts/migrate-projects-to-boards.js
-  legacyProject: { type: Schema.Types.ObjectId },
-  legacy: { type: Schema.Types.Mixed }
 }, { timestamps: true });
 
 boardSchema.index({ archivedAt: 1, name: 1 });
 boardSchema.index({ 'members.user': 1 });
 boardSchema.index({ client: 1 });
-boardSchema.index({ legacyProject: 1 }, { unique: true, sparse: true });
 
 boardSchema.methods.memberRole = function memberRole(userId) {
   const id = String(userId);

@@ -1,5 +1,6 @@
 const Joi = require('joi');
 const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+const { RETIRED_PERMISSIONS } = require('../utils/permissions');
 
 // Generic validation middleware factory
 const validate = (schema, property = 'body') => {
@@ -66,12 +67,11 @@ const schemas = {
   }),
 
   updateUserPermissions: Joi.object({
-    permissions: Joi.array().items(Joi.string().valid(
+    permissions: Joi.array().items(Joi.string().valid(...RETIRED_PERMISSIONS).strip(), Joi.string().valid(
       'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
       'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
       'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
-      'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
-      'boards.view', 'boards.create', 'boards.edit', 'boards.delete', // projects.* kept until scripts/cleanup-legacy-projects.js
+      'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -338,10 +338,86 @@ const schemas = {
     tags: Joi.array().items(Joi.string())
   }),
 
+  // Client sub-resources and lead activities (unknown fields are stripped, so a request cannot set _id, user, timestamps...)
+  clientContact: Joi.object({
+    firstName: Joi.string().trim().max(100).required(),
+    lastName: Joi.string().trim().max(100).required(),
+    email: Joi.string().email().required(),
+    phone: Joi.string().max(50).allow(''),
+    jobTitle: Joi.string().max(100).allow(''),
+    isPrimary: Joi.boolean(),
+    department: Joi.string().max(100).allow(''),
+    notes: Joi.string().max(5000).allow('')
+  }),
+  clientContactUpdate: Joi.object({
+    firstName: Joi.string().trim().max(100),
+    lastName: Joi.string().trim().max(100),
+    email: Joi.string().email(),
+    phone: Joi.string().max(50).allow(''),
+    jobTitle: Joi.string().max(100).allow(''),
+    isPrimary: Joi.boolean(),
+    department: Joi.string().max(100).allow(''),
+    notes: Joi.string().max(5000).allow('')
+  }),
+  clientCommunication: Joi.object({
+    type: Joi.string().valid('email', 'call', 'meeting', 'video_call', 'message', 'other').required(),
+    subject: Joi.string().trim().max(300).required(),
+    description: Joi.string().max(10000).allow(''),
+    contact: Joi.string().hex().length(24).allow(null, ''),
+    outcome: Joi.string().max(2000).allow(''),
+    followUpDate: Joi.date().allow(null, ''),
+    attachments: Joi.array().items(Joi.object({ name: Joi.string().max(300), path: Joi.string().max(1000), type: Joi.string().max(100) })).max(20)
+  }),
+  clientContract: Joi.object({
+    name: Joi.string().trim().max(300).required(),
+    type: Joi.string().valid('project', 'retainer', 'outsourcing', 'support', 'other').required(),
+    startDate: Joi.date().required(),
+    endDate: Joi.date().allow(null, ''),
+    value: Joi.number().min(0).required(),
+    currency: Joi.string().max(10),
+    status: Joi.string().valid('draft', 'active', 'completed', 'terminated', 'expired'),
+    services: Joi.array().items(Joi.string().hex().length(24)),
+    renewalDate: Joi.date().allow(null, ''),
+    autoRenewal: Joi.boolean(),
+    terms: Joi.string().max(20000).allow(''),
+    document: Joi.string().hex().length(24).allow(null, '')
+  }),
+  clientContractUpdate: Joi.object({
+    name: Joi.string().trim().max(300),
+    type: Joi.string().valid('project', 'retainer', 'outsourcing', 'support', 'other'),
+    startDate: Joi.date(),
+    endDate: Joi.date().allow(null, ''),
+    value: Joi.number().min(0),
+    currency: Joi.string().max(10),
+    status: Joi.string().valid('draft', 'active', 'completed', 'terminated', 'expired'),
+    services: Joi.array().items(Joi.string().hex().length(24)),
+    renewalDate: Joi.date().allow(null, ''),
+    autoRenewal: Joi.boolean(),
+    terms: Joi.string().max(20000).allow(''),
+    document: Joi.string().hex().length(24).allow(null, '')
+  }),
+  clientSubscription: Joi.object({
+    service: Joi.string().hex().length(24).required(),
+    startDate: Joi.date().required(),
+    endDate: Joi.date().allow(null, ''),
+    status: Joi.string().valid('active', 'paused', 'cancelled', 'expired'),
+    billingCycle: Joi.string().valid('monthly', 'quarterly', 'annually', 'one_time'),
+    price: Joi.number().min(0).required(),
+    currency: Joi.string().max(10)
+  }),
+  leadActivity: Joi.object({
+    type: Joi.string().valid('note', 'call', 'email', 'meeting', 'status_change', 'assignment').required(),
+    description: Joi.string().trim().max(10000).required(),
+    metadata: Joi.object().unknown(true)
+  }),
+  userAvailability: Joi.object({
+    availability: Joi.string().valid('available', 'partially_available', 'unavailable').required()
+  }),
+
   // Invoice schemas
   createInvoice: Joi.object({
     client: Joi.string().required(),
-    project: Joi.string().allow(null, ''),
+    project: Joi.any().strip(), // the Projects feature is gone; old clients may still send it
     quote: Joi.string().allow(null, ''),
     title: Joi.string().allow(''),
     description: Joi.string().allow(''),

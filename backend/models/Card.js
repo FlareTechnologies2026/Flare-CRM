@@ -74,13 +74,7 @@ const cardSchema = new Schema({
   commentCount: { type: Number, default: 0 },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   archivedAt: { type: Date, default: null },
-  archivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
-
-  // Legacy (pre-Boards) fields: optional now, removed by scripts/cleanup-legacy-projects.js
-  project: { type: Schema.Types.ObjectId, ref: 'Project' },
-  status: { type: String, enum: ['todo', 'in_progress', 'done'] },
-  fileLink: { type: String, trim: true },
-  legacy: { type: Schema.Types.Mixed } // { project, status } set by the migration
+  archivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null }
 }, {
   timestamps: true
 });
@@ -89,6 +83,5 @@ cardSchema.index({ board: 1, list: 1, archivedAt: 1, position: 1 });
 cardSchema.index({ assignees: 1, doneAt: 1, archivedAt: 1 });
 cardSchema.index({ board: 1, deadline: 1 });
 cardSchema.index({ recurrenceSeriesId: 1 });
-cardSchema.index({ project: 1, status: 1 }); // legacy, used by the migration
 
 module.exports = mongoose.model('Card', cardSchema);

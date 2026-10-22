@@ -5,8 +5,7 @@ const PERMISSIONS = [
   'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
   'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
   'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
-  'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
-  'boards.view', 'boards.create', 'boards.edit', 'boards.delete', // projects.* kept until scripts/cleanup-legacy-projects.js
+  'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
   'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
   'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
   'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -20,4 +19,11 @@ const PERMISSIONS = [
   'kpis.view_all', 'kpis.manage'
 ];
 
-module.exports = { PERMISSIONS };
+// Permissions of the removed Projects feature. They are no longer grantable, but some users and roles in the database
+// may still hold them, so they are silently dropped whenever such a record is validated or saved (see cleanPermissions
+// below, the User and Role models and the permission Joi schemas) instead of blocking the save.
+const RETIRED_PERMISSIONS = ['projects.view', 'projects.create', 'projects.edit', 'projects.delete'];
+
+const withoutRetired = (list) => (Array.isArray(list) ? list.filter((p) => !RETIRED_PERMISSIONS.includes(p)) : list);
+
+module.exports = { PERMISSIONS, RETIRED_PERMISSIONS, withoutRetired };

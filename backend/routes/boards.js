@@ -15,7 +15,6 @@ const del = checkPermission('boards.delete');
 const boards = express.Router();
 boards.use(protect);
 boards.route('/').get(view, board.listBoards).post(checkPermission('boards.create'), validate(v.createBoard), board.createBoard);
-boards.get('/by-legacy-project/:projectId', view, board.byLegacyProject);
 boards.route('/:boardId').get(view, board.getBoard).put(edit, validate(v.updateBoard), board.updateBoard).delete(del, board.deleteBoard);
 boards.post('/:boardId/archive', edit, board.archiveBoard);
 boards.post('/:boardId/restore', edit, board.restoreBoard);

@@ -366,7 +366,7 @@ const EmailTemplatesPanel = () => {
               required
             />
             <p className="text-xs text-gray-500 mt-1">
-              Available variables: {'{{clientName}}'}, {'{{companyName}}'}, {'{{amount}}'}, {'{{dueDate}}'}, {'{{projectName}}'}
+              Available variables: {'{{clientName}}'}, {'{{companyName}}'}, {'{{amount}}'}, {'{{dueDate}}'}
             </p>
           </div>
           <div className="flex justify-end gap-3 pt-4">

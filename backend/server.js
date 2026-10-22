@@ -3,9 +3,12 @@ const cors = require('cors');
 const helmet = require('helmet');
 const path = require('path');
 require('dotenv').config();
+require('./config/env').assertEnv(); // stops a production server that has a missing, short or placeholder secret
 
 const connectDB = require('./config/db');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
+const { apiLimiter } = require('./middleware/rateLimiter');
+const sanitizeRequest = require('./middleware/sanitizeRequest');
 
 // Route files
 const authRoutes = require('./routes/auth');
@@ -15,7 +18,6 @@ const leadRoutes = require('./routes/leads');
 const investorRoutes = require('./routes/investors');
 const clientRoutes = require('./routes/clients');
 const boardRoutes = require('./routes/boards');
-const projectsGoneRoutes = require('./routes/projectsGone');
 const { BILLING_ENABLED } = require('./utils/featureFlags');
 const dashboardRoutes = require('./routes/dashboard');
 const reportRoutes = require('./routes/reports');
@@ -75,12 +77,17 @@ app.use('/api', cors(corsOptions));
 // Provider webhooks need the RAW body to verify their signature, so they are mounted before the JSON parser.
 app.use('/api/webhooks', webhookRoutes);
 
-// Body parser
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Rate limit every API call except the secret-protected scheduler endpoints (GitHub Actions calls those). Webhooks are
+// mounted above and are not limited.
+app.use('/api', (req, res, next) => (req.originalUrl.startsWith('/api/cron') ? next() : apiLimiter(req, res, next)));
 
-// Static files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Body parser: 1 MB everywhere. Broadcasts carry attachments as base64 (up to 5 x 400 KB), so only they get more.
+app.use('/api/broadcasts', express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Reject Mongo operator keys ($ne, a.b) in body, query and params
+app.use('/api', sanitizeRequest);
 
 // Mount routers
 app.use('/api/auth', authRoutes);
@@ -92,7 +99,6 @@ app.use('/api/clients', clientRoutes);
 app.use('/api/boards', boardRoutes.boards);
 app.use('/api/lists', boardRoutes.lists);
 app.use('/api/cards', boardRoutes.cards);
-app.use('/api/projects', projectsGoneRoutes); // 410 Gone: replaced by /api/boards
 // Quotes & Invoices are disconnected (code kept, nothing mounted). Set ENABLE_BILLING=true to bring the APIs back.
 if (BILLING_ENABLED) {
   app.use('/api/quotes', require('./routes/quotes'));
@@ -111,17 +117,6 @@ app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
 app.use('/api/cron', cronRoutes);
-
-// TEMP DEBUG — remove once resolved, see buildspec-05
-app.get('/api/debug-cors', (req, res) => {
-  res.status(200).json({
-    FRONTEND_URL_raw: process.env.FRONTEND_URL,
-    FRONTEND_URL_length: (process.env.FRONTEND_URL || '').length,
-    allowedOrigins,
-    NODE_ENV: process.env.NODE_ENV,
-    requestOrigin: req.headers.origin || null
-  });
-});
 
 // Health check
 app.get('/api/health', (req, res) => {

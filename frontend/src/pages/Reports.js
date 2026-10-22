@@ -10,7 +10,7 @@ import ExportsPanel from '../components/reports/ExportsPanel';
 
 // Filter state lives in the URL, so a copied link opens the same report. Switching report keeps the period
 // (frequency and date) and clears the filters that only mean something inside the previous report.
-const DEFAULTS = { report: 'review', frequency: 'monthly', date: '', jobRole: '', owner: '', definition: '', status: 'all', periods: '', project: '' };
+const DEFAULTS = { report: 'review', frequency: 'monthly', date: '', jobRole: '', owner: '', definition: '', status: 'all', periods: '' };
 
 const Reports = () => {
   const { user } = useAuth();

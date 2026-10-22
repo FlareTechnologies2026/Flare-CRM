@@ -20,7 +20,6 @@ exports.getInvoices = asyncHandler(async (req, res, next) => {
 
   if (req.query.status) filter.status = req.query.status;
   if (req.query.client) filter.client = req.query.client;
-  if (req.query.project) filter.project = req.query.project;
   if (req.query.type) filter.type = req.query.type;
 
   if (req.query.search) {
@@ -46,7 +45,6 @@ exports.getInvoices = asyncHandler(async (req, res, next) => {
   const [invoices, total] = await Promise.all([
     Invoice.find(filter)
       .populate('client', 'companyName')
-      .populate('project', 'name code')
       .populate('createdBy', 'firstName lastName')
       .sort(sort)
       .skip(skip)
@@ -66,7 +64,6 @@ exports.getInvoices = asyncHandler(async (req, res, next) => {
 exports.getInvoice = asyncHandler(async (req, res, next) => {
   const invoice = await Invoice.findById(req.params.id)
     .populate('client', 'companyName contacts address billingAddress')
-    .populate('project', 'name code')
     .populate('quote', 'quoteNumber title')
     .populate('lineItems.service', 'name code')
     .populate('createdBy', 'firstName lastName email')
@@ -338,7 +335,6 @@ exports.createRecurring = asyncHandler(async (req, res, next) => {
   const newInvoice = await Invoice.create({
     invoiceNumber,
     client: parentInvoice.client,
-    project: parentInvoice.project,
     title: parentInvoice.title,
     description: parentInvoice.description,
     type: 'recurring',

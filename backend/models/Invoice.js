@@ -86,10 +86,6 @@ const invoiceSchema = new mongoose.Schema({
     ref: 'Client',
     required: [true, 'Client is required']
   },
-  project: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project'
-  },
   quote: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Quote'

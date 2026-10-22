@@ -25,7 +25,7 @@ const createMeeting = Joi.object({
   lead: objectId.allow(null, ''),
   investor: objectId.allow(null, ''),
   client: objectId.allow(null, ''),
-  project: objectId.allow(null, ''),
+  project: Joi.any().strip(), // the Projects feature is gone; old clients may still send it
   board: objectId.allow(null, '')
 });
 
@@ -42,7 +42,7 @@ const updateMeeting = Joi.object({
   lead: objectId.allow(null, ''),
   investor: objectId.allow(null, ''),
   client: objectId.allow(null, ''),
-  project: objectId.allow(null, ''),
+  project: Joi.any().strip(), // the Projects feature is gone; old clients may still send it
   board: objectId.allow(null, '')
 }).min(1);
 

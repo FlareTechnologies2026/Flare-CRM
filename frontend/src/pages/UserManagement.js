@@ -478,13 +478,15 @@ const UserManagement = () => {
                     >
                       {u.isActive ? <XCircleIcon className="h-4 w-4" /> : <CheckCircleIcon className="h-4 w-4" />}
                     </button>
-                    <button
-                      onClick={() => handleDeleteUser(u._id, `${u.firstName} ${u.lastName}`)}
-                      className="flex items-center justify-center p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 dark:text-red-400 rounded-lg transition-colors"
-                      title="Delete"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                    </button>
+                    {u.role !== 'superadmin' && (
+                      <button
+                        onClick={() => handleDeleteUser(u._id, `${u.firstName} ${u.lastName}`)}
+                        className="flex items-center justify-center p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 dark:text-red-400 rounded-lg transition-colors"
+                        title="Delete"
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
