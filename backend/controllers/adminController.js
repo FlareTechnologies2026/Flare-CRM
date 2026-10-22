@@ -325,7 +325,27 @@ exports.getSettings = asyncHandler(async (req, res, next) => {
 exports.updateSettings = asyncHandler(async (req, res, next) => {
   const updates = req.body;
 
+  // Who receives the CEO's daily lead summary: superadmin only, and it must be a real email address
+  if ('ceo_summary_recipient' in updates) {
+    if (req.user.role !== 'superadmin') {
+      return next(new AppError('Only a superadmin can change who receives the daily lead summary', 403));
+    }
+    const value = String(updates.ceo_summary_recipient || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+      return next(new AppError('Enter a valid email address for the daily lead summary', 400));
+    }
+    updates.ceo_summary_recipient = value;
+  }
+
   for (const key of Object.keys(updates)) {
+    if (key === 'ceo_summary_recipient') {
+      await Settings.findOneAndUpdate(
+        { key },
+        { value: updates[key], category: 'notifications', description: 'Email address that receives the daily lead summary at about 9:00 AM IST', updatedBy: req.user._id },
+        { upsert: true, new: true }
+      );
+      continue;
+    }
     await Settings.setValue(key, updates[key], req.user._id);
   }
 
@@ -505,6 +525,7 @@ exports.initializeSettings = asyncHandler(async (req, res, next) => {
       { key: 'tax_rate', value: 0, category: 'invoice', isPublic: true },
     ] : []),
     { key: 'enable_notifications', value: true, category: 'notifications' },
+    { key: 'ceo_summary_recipient', value: 'ceo@flaretechnologies.in', category: 'notifications', description: 'Email address that receives the daily lead summary at about 9:00 AM IST' },
     { key: 'expense_notification_recipient', value: 'ceo@flaretechnologies.in', category: 'notifications', description: 'Email address that receives new-expense notifications' }
   ];
 
