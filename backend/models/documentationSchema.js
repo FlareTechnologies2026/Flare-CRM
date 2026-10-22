@@ -45,6 +45,8 @@ const documentationSchema = new mongoose.Schema({
     default: '',
     maxlength: [50, 'Description cannot exceed 50 characters']
   },
+  // On a lead: the (single) proposal PDF. Set by the server only.
+  isProposal: { type: Boolean, default: undefined },
   file: {
     type: documentFileSchema,
     default: undefined,

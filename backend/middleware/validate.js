@@ -1,5 +1,41 @@
 const Joi = require('joi');
-const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+const { LEAD_CATEGORIES, categoryListText } = require('../utils/leadCategories');
+const { STAGE_VALUES } = require('../utils/leadStages');
+const { isDateKey } = require('../utils/istDate');
+
+const LEAD_SOURCES = ['website', 'referral', 'linkedin', 'cold_call', 'cold_email', 'whatsapp', 'conference', 'advertisement', 'partner', 'other'];
+const LOST_REASON_CODES = ['price_too_high', 'chose_competitor', 'no_response', 'not_a_fit', 'budget_or_timing', 'in_house', 'other'];
+const CATEGORY_MESSAGE = `Lead category must be ${categoryListText()}`;
+
+// Date-only fields are 'YYYY-MM-DD' strings (the calendar date in IST). Whether a date may be in the past
+// depends on the lead's current value, so the controllers check that.
+const dateKey = (label) => Joi.string().custom((v, helpers) => (isDateKey(v) ? v : helpers.error('any.invalid'))).messages({
+  'any.invalid': `${label} must be a valid date (YYYY-MM-DD)`,
+  'string.empty': `${label} is required`
+});
+
+// Phone: optional +, then digits, spaces, hyphens and brackets; 7 to 15 digits in all.
+const phoneField = Joi.string().trim().custom((v, helpers) => {
+  const digits = v.replace(/\D/g, '').length;
+  return /^\+?[\d\s\-()]+$/.test(v) && digits >= 7 && digits <= 15 ? v : helpers.error('any.invalid');
+}).messages({ 'any.invalid': 'Phone must have 7 to 15 digits (spaces, hyphens, brackets and a leading + are allowed)' });
+
+// LinkedIn: a linkedin.com URL; https:// is added when missing.
+const linkedinField = Joi.string().trim().max(300).custom((v, helpers) => {
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    const host = new URL(withScheme).hostname.toLowerCase();
+    return host === 'linkedin.com' || host.endsWith('.linkedin.com') ? withScheme : helpers.error('any.invalid');
+  } catch (e) {
+    return helpers.error('any.invalid');
+  }
+}).messages({ 'any.invalid': 'LinkedIn must be a linkedin.com link' });
+
+const proposalFields = {
+  amount: Joi.number().greater(0),
+  currency: Joi.string().valid('INR', 'USD'),
+  date: dateKey('Proposal date')
+};
 const { RETIRED_PERMISSIONS } = require('../utils/permissions');
 
 // Generic validation middleware factory
@@ -106,54 +142,50 @@ const schemas = {
     category: Joi.string().valid(...LEAD_CATEGORIES).required().messages({
       'any.required': 'Lead category is required',
       'string.empty': 'Lead category is required',
-      'any.only': 'Lead category must be Custom Development or General Marketing'
+      'any.only': CATEGORY_MESSAGE
     }),
     firstName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
     lastName: Joi.string().when('entityType', { is: 'company', then: Joi.string().allow('').optional(), otherwise: Joi.string().required() }),
     email: Joi.string().email().required(),
-    phone: Joi.string().allow(''),
+    phone: phoneField.allow(''),
+    linkedinUrl: linkedinField.allow(''),
     jobTitle: Joi.string().allow(''),
     company: Joi.string().required(),
     companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+').empty(''),
     industry: Joi.string().allow(''),
     website: Joi.string().allow(''),
-    source: Joi.string().valid('website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other').empty(''),
+    source: Joi.string().valid(...LEAD_SOURCES).required().messages({ 'any.required': 'Lead source is required', 'any.only': 'Choose a valid lead source' }),
     sourceDetails: Joi.string().allow(''),
-    servicesInterested: Joi.array().items(Joi.string()),
-    estimatedBudget: Joi.object({
-      min: Joi.number().min(0),
-      max: Joi.number().min(0),
-      currency: Joi.string()
-    }),
-    expectedTimeline: Joi.string().valid('immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure').empty(''),
+    servicesInterested: Joi.array().items(Joi.string()).min(1).required().messages({ 'any.required': 'Choose at least one service', 'array.min': 'Choose at least one service' }),
+    expectedCloseDate: dateKey('Expected close date').required().messages({ 'any.required': 'Expected close date is required' }),
+    nextFollowUpDate: dateKey('Next follow-up date').required().messages({ 'any.required': 'Next follow-up date is required' }),
     requirements: Joi.string().allow(''),
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string()),
     priority: Joi.string().valid('low', 'medium', 'high', 'urgent').empty(''),
-    assignedTo: Joi.string().allow(null, '')
-  }),
+    assignedTo: Joi.string().hex().length(24).required().messages({ 'any.required': 'Choose an owner', 'string.empty': 'Choose an owner', 'string.length': 'Choose an owner', 'string.hex': 'Choose an owner' })
+  }).custom((v, helpers) => (v.phone || v.linkedinUrl ? v : helpers.message('Add a phone number or a LinkedIn link'))),
 
   updateLead: Joi.object({
     // Can be changed, never cleared: a lead can't go back to "no category"
-    category: Joi.string().valid(...LEAD_CATEGORIES).messages({ 'any.only': 'Lead category must be Custom Development or General Marketing' }),
+    category: Joi.string().valid(...LEAD_CATEGORIES).messages({ 'any.only': CATEGORY_MESSAGE }),
     firstName: Joi.string(),
     lastName: Joi.string(),
     email: Joi.string().email(),
-    phone: Joi.string().allow(''),
+    phone: phoneField.allow(''),
+    linkedinUrl: linkedinField.allow(''),
     jobTitle: Joi.string().allow(''),
     company: Joi.string(),
     companySize: Joi.string().valid('1-10', '11-50', '51-200', '201-500', '501-1000', '1000+').empty(''),
     industry: Joi.string().allow(''),
     website: Joi.string().allow(''),
-    source: Joi.string().valid('website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other').empty(''),
+    source: Joi.string().valid(...LEAD_SOURCES).messages({ 'any.only': 'Choose a valid lead source' }),
     sourceDetails: Joi.string().allow(''),
-    servicesInterested: Joi.array().items(Joi.string()),
-    estimatedBudget: Joi.object({
-      min: Joi.number().min(0),
-      max: Joi.number().min(0),
-      currency: Joi.string()
-    }),
-    expectedTimeline: Joi.string().valid('immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure').empty(''),
+    servicesInterested: Joi.array().items(Joi.string()).min(1).messages({ 'array.min': 'Choose at least one service' }),
+    expectedCloseDate: dateKey('Expected close date'),
+    nextFollowUpDate: dateKey('Next follow-up date'),
+    // The current proposal; send the fields that change (amount, currency, date)
+    proposal: Joi.object(proposalFields).min(1),
     requirements: Joi.string().allow(''),
     notes: Joi.string().allow(''),
     tags: Joi.array().items(Joi.string()),
@@ -203,16 +235,24 @@ const schemas = {
   // Assign a category to several (legacy) leads at once
   bulkLeadCategory: Joi.object({
     ids: Joi.array().items(Joi.string().hex().length(24)).min(1).max(1000).required(),
-    category: Joi.string().valid(...LEAD_CATEGORIES).required().messages({ 'any.only': 'Lead category must be Custom Development or General Marketing' })
+    category: Joi.string().valid(...LEAD_CATEGORIES).required().messages({ 'any.only': CATEGORY_MESSAGE })
   }),
 
   updateLeadStage: Joi.object({
-    stage: Joi.string().valid('new', 'qualified', 'proposal', 'negotiation', 'won', 'lost').required(),
-    lostReason: Joi.string().when('stage', {
-      is: 'lost',
-      then: Joi.string().required(),
-      otherwise: Joi.string().allow('')
-    })
+    stage: Joi.string().valid(...STAGE_VALUES).required(),
+    // Lost: a reason code is required; the note is required for 'other'
+    lostReasonCode: Joi.string().valid(...LOST_REASON_CODES).messages({ 'any.only': 'Choose a valid reason for losing the lead' }),
+    lostNote: Joi.string().trim().max(100).allow('').messages({ 'string.max': 'The note can be at most 100 characters' }),
+    // Entering Proposal Sent: the amount and date may come in the same request
+    proposal: Joi.object(proposalFields),
+    // Reopening a Lost lead needs the next follow-up date
+    nextFollowUpDate: dateKey('Next follow-up date')
+  }).custom((v, helpers) => {
+    if (v.stage === 'lost') {
+      if (!v.lostReasonCode) return helpers.message('Choose a reason for losing the lead');
+      if (v.lostReasonCode === 'other' && !v.lostNote) return helpers.message('Add a short note (up to 100 characters) when the reason is Other');
+    }
+    return v;
   }),
 
   // Client schemas
@@ -406,9 +446,41 @@ const schemas = {
     currency: Joi.string().max(10)
   }),
   leadActivity: Joi.object({
-    type: Joi.string().valid('note', 'call', 'email', 'meeting', 'status_change', 'assignment').required(),
+    // Only these five can be logged by a person; system entries (stage, assignment...) are written by the server
+    type: Joi.string().valid('note', 'call', 'email', 'whatsapp', 'meeting').required(),
     description: Joi.string().trim().max(10000).required(),
-    metadata: Joi.object().unknown(true)
+    metadata: Joi.object().unknown(true),
+    occurredAt: Joi.date().iso().max('now').messages({ 'date.max': 'The date and time cannot be in the future' }),
+    subject: Joi.string().trim().max(200).allow(''),
+    link: Joi.string().trim().max(2000).uri({ scheme: ['http', 'https'] }).allow('').messages({ 'string.uri': 'Link must be a valid http(s) URL' }),
+    // Required for a call, email, WhatsApp or meeting on an open lead (checked against the lead's stage by the controller)
+    nextFollowUpDate: dateKey('Next follow-up date')
+  }),
+  // Editing a manual activity: the type, text and when it happened. System entries cannot be edited.
+  updateLeadActivity: Joi.object({
+    type: Joi.string().valid('note', 'call', 'email', 'whatsapp', 'meeting'),
+    description: Joi.string().trim().max(10000),
+    occurredAt: Joi.date().iso().max('now').messages({ 'date.max': 'The date and time cannot be in the future' }),
+    subject: Joi.string().trim().max(200).allow(''),
+    link: Joi.string().trim().max(2000).uri({ scheme: ['http', 'https'] }).allow('').messages({ 'string.uri': 'Link must be a valid http(s) URL' })
+  }).min(1),
+  // CSV import: file-level defaults plus up to 200 rows per request. Each row is validated like a new lead.
+  importLeads: Joi.object({
+    defaults: Joi.object({
+      assignedTo: Joi.string().hex().length(24),
+      category: Joi.string().valid(...LEAD_CATEGORIES).messages({ 'any.only': CATEGORY_MESSAGE }),
+      source: Joi.string().valid(...LEAD_SOURCES),
+      servicesInterested: Joi.array().items(Joi.string()),
+      expectedCloseDate: dateKey('Expected close date'),
+      nextFollowUpDate: dateKey('Next follow-up date')
+    }).default({}),
+    rows: Joi.array().items(Joi.object().unknown(true)).min(1).max(200).required()
+  }),
+  dismissDuplicate: Joi.object({
+    otherLeadId: Joi.string().hex().length(24).required()
+  }),
+  leadFollowUp: Joi.object({
+    nextFollowUpDate: dateKey('Next follow-up date').required().messages({ 'any.required': 'Next follow-up date is required' })
   }),
   userAvailability: Joi.object({
     availability: Joi.string().valid('available', 'partially_available', 'unavailable').required()
@@ -538,6 +610,8 @@ const schemas = {
   }),
 
   // Text fields of the multipart PDF upload (validated after multer has parsed the body)
+  // The proposal PDF has no fields: the file is the whole request
+  uploadProposalFile: Joi.object({}),
   uploadDocumentationFile: Joi.object({
     title: Joi.string().trim().allow('').max(100),
     description: Joi.string().trim().allow('').max(50)
