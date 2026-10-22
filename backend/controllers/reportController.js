@@ -13,6 +13,9 @@ const LEAD_FIELDS = ['assignedTo'];
 const CLIENT_FIELDS = ['accountManager'];
 const INVOICE_FIELDS = ['createdBy'];
 const { BILLING_ENABLED } = require('../utils/featureFlags');
+const { stageExpr } = require('../utils/leadStages');
+const { proposalInr, closedFigures } = require('../services/leadMetrics');
+const { getUsdToInr } = require('../utils/exchangeRate');
 
 
 // @desc    Get sales pipeline report
@@ -28,13 +31,14 @@ exports.getSalesPipelineReport = asyncHandler(async (req, res, next) => {
   const matchStage = { isActive: true, ...buildScopeFilter(req.user, LEAD_FIELDS) };
   if (Object.keys(dateFilter).length) matchStage.createdAt = dateFilter;
 
+  const rate = await getUsdToInr();
   const pipeline = await Lead.aggregate([
     { $match: matchStage },
     {
       $group: {
-        _id: '$stage',
+        _id: stageExpr('$stage'),
         count: { $sum: 1 },
-        totalValue: { $sum: { $ifNull: ['$estimatedBudget.max', 0] } },
+        totalValue: { $sum: proposalInr(rate) },
         avgScore: { $avg: '$score' }
       }
     }
@@ -58,7 +62,7 @@ exports.getSalesPipelineReport = asyncHandler(async (req, res, next) => {
         _id: '$assignedTo',
         count: { $sum: 1 },
         won: { $sum: { $cond: [{ $eq: ['$stage', 'won'] }, 1, 0] } },
-        totalValue: { $sum: { $ifNull: ['$estimatedBudget.max', 0] } }
+        totalValue: { $sum: proposalInr(rate) }
       }
     },
     {
@@ -198,55 +202,16 @@ exports.getClientAcquisitionReport = asyncHandler(async (req, res, next) => {
     { $sort: { '_id.year': 1, '_id.month': 1 } }
   ]);
 
-  // Lead to client conversion
-  const conversionStats = await Lead.aggregate([
-    { $match: { isActive: true, ...buildScopeFilter(req.user, LEAD_FIELDS) } },
-    {
-      $group: {
-        _id: null,
-        totalLeads: { $sum: 1 },
-        convertedLeads: {
-          $sum: { $cond: [{ $ne: ['$convertedToClient', null] }, 1, 0] }
-        }
-      }
-    },
-    {
-      $project: {
-        conversionRate: {
-          $multiply: [{ $divide: ['$convertedLeads', '$totalLeads'] }, 100]
-        }
-      }
-    }
-  ]);
-
-  // Average time to convert
-  const avgConversionTime = await Lead.aggregate([
-    { $match: { convertedToClient: { $ne: null }, ...buildScopeFilter(req.user, LEAD_FIELDS) } },
-    {
-      $project: {
-        conversionDays: {
-          $divide: [
-            { $subtract: ['$wonDate', '$createdAt'] },
-            1000 * 60 * 60 * 24
-          ]
-        }
-      }
-    },
-    {
-      $group: {
-        _id: null,
-        avgDays: { $avg: '$conversionDays' }
-      }
-    }
-  ]);
+  // Conversion and average days to close: Won / (Won + Lost), and Won by wonDate. Same definition as the lead pipeline report.
+  const closed = await closedFigures({ isActive: true, ...buildScopeFilter(req.user, LEAD_FIELDS) }, null);
 
   res.status(200).json({
     success: true,
     data: {
       bySource,
       byMonth,
-      conversionRate: conversionStats[0]?.conversionRate || 0,
-      avgConversionDays: Math.round(avgConversionTime[0]?.avgDays || 0)
+      conversionRate: closed.conversion.rate || 0,
+      avgConversionDays: Math.round(closed.avgDaysToClose.days || 0)
     }
   });
 });

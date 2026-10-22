@@ -9,6 +9,10 @@ const Invoice = require('../models/Invoice');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { asyncHandler } = require('../middleware/errorHandler');
+const { STAGE_VALUES, stageExpr, stageQuery } = require('../utils/leadStages');
+const { proposalInr, pipelineValue } = require('../services/leadMetrics');
+const { getUsdToInr } = require('../utils/exchangeRate');
+const { followUpFilter } = require('../utils/followUp');
 const { buildScopeFilter, isAdmin } = require('../utils/scope');
 const { BILLING_ENABLED } = require('../utils/featureFlags');
 
@@ -225,23 +229,21 @@ exports.getRevenueAnalytics = asyncHandler(async (req, res, next) => {
 // @route   GET /api/dashboard/pipeline
 // @access  Private
 exports.getLeadPipeline = asyncHandler(async (req, res, next) => {
+  const rate = await getUsdToInr();
   const pipeline = await Lead.aggregate([
     { $match: { isActive: true, ...buildScopeFilter(req.user, LEAD_FIELDS) } },
     {
       $group: {
-        _id: '$stage',
+        _id: stageExpr('$stage'),
         count: { $sum: 1 },
-        totalBudget: {
-          $sum: {
-            $ifNull: ['$estimatedBudget.max', 0]
-          }
-        }
+        // Rupee value of the proposals in the stage (a dollar proposal is converted at the current rate)
+        totalBudget: { $sum: proposalInr(rate) }
       }
     }
   ]);
 
   // Order stages properly
-  const stageOrder = ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
+  const stageOrder = STAGE_VALUES;
   const orderedPipeline = stageOrder.map(stage => {
     const found = pipeline.find(p => p._id === stage);
     return {
@@ -254,7 +256,9 @@ exports.getLeadPipeline = asyncHandler(async (req, res, next) => {
   // Calculate conversion rates
   const totalLeads = orderedPipeline.reduce((sum, p) => sum + p.count, 0);
   const wonLeads = orderedPipeline.find(p => p.stage === 'won')?.count || 0;
-  const conversionRate = totalLeads > 0 ? (wonLeads / totalLeads) * 100 : 0;
+  const lostLeads = orderedPipeline.find(p => p.stage === 'lost')?.count || 0;
+  // Won / (Won + Lost): the same definition as the lead pipeline report
+  const conversionRate = wonLeads + lostLeads > 0 ? (wonLeads / (wonLeads + lostLeads)) * 100 : 0;
 
   res.status(200).json({
     success: true,
@@ -291,30 +295,27 @@ exports.getActivities = asyncHandler(async (req, res, next) => {
 
 async function getLeadStats(user) {
   const scope = buildScopeFilter(user, LEAD_FIELDS);
-  const [total, newThisMonth, qualified, pipeline] = await Promise.all([
+  const rate = await getUsdToInr();
+  const [total, newThisMonth, qualified, pipeline, overdueFollowUps] = await Promise.all([
     Lead.countDocuments({ isActive: true, ...scope }),
     Lead.countDocuments({
       isActive: true,
       createdAt: { $gte: new Date(new Date().setDate(1)) },
       ...scope
     }),
-    Lead.countDocuments({ isActive: true, stage: 'qualified', ...scope }),
-    Lead.aggregate([
-      { $match: { isActive: true, stage: { $nin: ['won', 'lost'] }, ...scope } },
-      {
-        $group: {
-          _id: null,
-          totalValue: { $sum: '$estimatedBudget.max' }
-        }
-      }
-    ])
+    Lead.countDocuments({ isActive: true, stage: stageQuery('contacted'), ...scope }),
+    pipelineValue({ isActive: true, ...scope }, rate),
+    Lead.countDocuments({ ...followUpFilter('overdue'), ...scope })
   ]);
 
   return {
     total,
     newThisMonth,
     qualified,
-    pipelineValue: pipeline[0]?.totalValue || 0
+    // Proposal value (rupees) of leads in Proposal Sent and Negotiation, and how many leads that is
+    pipelineValue: pipeline.totalInr,
+    proposalsPending: pipeline.count,
+    overdueFollowUps
   };
 }
 

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
-process.env.FROM_EMAIL = 'news@example.com';
+process.env.FROM_EMAIL = 'news@acme.in';
 process.env.FROM_NAME = 'Flare Test';
 
 const Broadcast = require('../models/Broadcast');
@@ -38,7 +38,7 @@ beforeEach(async () => {
 
 const addLeads = (n, extra = {}) =>
   Lead.insertMany(
-    Array.from({ length: n }, (_, i) => ({ firstName: `F${i}`, lastName: 'L', email: `lead${i}@example.com`, company: 'Co', ...extra })),
+    Array.from({ length: n }, (_, i) => ({ firstName: `F${i}`, lastName: 'L', email: `lead${i}@acme.in`, company: 'Co', ...extra })),
     { ordered: true }
   );
 
@@ -96,14 +96,14 @@ test('error classification', () => {
 // ---- audience --------------------------------------------------------------------------------
 test('audience: active only, invalid skipped, duplicates collapsed case-insensitively', async () => {
   await Lead.insertMany([
-    { firstName: 'A', lastName: 'x', email: 'a@example.com', company: 'c' },
-    { firstName: 'B', lastName: 'x', email: 'A@Example.com', company: 'c' },
-    { firstName: 'C', lastName: 'x', email: 'c@example.com', company: 'c', isActive: false },
+    { firstName: 'A', lastName: 'x', email: 'a@acme.in', company: 'c' },
+    { firstName: 'B', lastName: 'x', email: 'A@Acme.in', company: 'c' },
+    { firstName: 'C', lastName: 'x', email: 'c@acme.in', company: 'c', isActive: false },
     { firstName: 'D', lastName: 'x', email: 'not-an-email', company: 'c' }
   ], { ordered: false }).catch(() => {}); // the schema's own email regex may reject some rows
   await Lead.collection.insertOne({ firstName: 'D', lastName: 'x', email: 'broken', company: 'c', isActive: true });
   const { recipients, skippedInvalid, duplicates } = await svc.resolveAudience();
-  assert.deepEqual(recipients.map((r) => r.email), ['a@example.com']);
+  assert.deepEqual(recipients.map((r) => r.email), ['a@acme.in']);
   assert.equal(duplicates, 1);
   assert.equal(skippedInvalid, 1);
 });
@@ -171,7 +171,7 @@ test('immutability: sent/sending cannot be edited, deleted or sent again; leads 
   const b = await draft();
   const sender = fakeSender();
   await svc.sendNow(admin, b.id, { sender, ...FAST });
-  await addLeads(1, { email: 'late@example.com' }).catch(() => {});
+  await addLeads(1, { email: 'late@acme.in' }).catch(() => {});
   await assert.rejects(svc.update(admin, b.id, { subject: 'x' }), (e) => e.statusCode === 409);
   await assert.rejects(svc.remove(admin, b.id), (e) => e.statusCode === 409);
   await assert.rejects(svc.sendNow(admin, b.id, { sender, ...FAST }), (e) => e.statusCode === 409);
@@ -195,7 +195,7 @@ test('legacy all-leads broadcast still sends to every active lead using the conf
   const sender = fakeSender();
   const done = await svc.sendNow(admin, String(legacy._id), { sender, ...FAST });
   assert.equal(done.sentCount, 3);
-  assert.equal(sender.calls[0].emails[0].from, 'Flare Test <news@example.com>');
+  assert.equal(sender.calls[0].emails[0].from, 'Flare Test <news@acme.in>');
 });
 
 // ---- failure handling ------------------------------------------------------------------------
@@ -247,7 +247,7 @@ test('per-address rejections are counted; Retry re-sends only those', async () =
 
   const second = fakeSender();
   const retried = await svc.retry(admin, b.id, { sender: second, ...FAST });
-  assert.deepEqual(second.calls[0].emails.map((e) => e.to[0]), ['lead1@example.com']);
+  assert.deepEqual(second.calls[0].emails.map((e) => e.to[0]), ['lead1@acme.in']);
   assert.equal(retried.sentCount, 3);
   assert.equal(retried.failedCount, 0);
 });

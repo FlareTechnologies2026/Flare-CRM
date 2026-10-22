@@ -4,6 +4,17 @@ const Investor = require('../models/Investor');
 const { isValidEmail } = require('../utils/broadcastEmail');
 const { escapeRegex } = require('../utils/helpers');
 const { LEAD_CATEGORIES, categoryFilter } = require('../utils/leadCategories');
+const { stageQuery, normalizeStage } = require('../utils/leadStages');
+const { isPlaceholderEmail, realEmailFilter } = require('../utils/placeholderEmail');
+
+// Who a lead broadcast may never reach: Won leads (they are clients now) and leads with a placeholder email.
+// Lost leads stay eligible. One definition for every audience path below.
+const eligibleLeadFilter = () => ({ $and: [{ stage: { $nin: stageQuery('won').$in } }, realEmailFilter()] });
+const leadExclusionReason = (r) => {
+  if (normalizeStage(r.stage) === 'won') return 'Won lead (already a client)';
+  if (isPlaceholderEmail(r.email, r.tags)) return 'placeholder email';
+  return null;
+};
 
 // Who a broadcast goes to = manual addresses + selected Leads + selected Investors, resolved into ONE list
 // of unique, validated addresses. This module is the single place that does the resolving; the preview shown
@@ -64,7 +75,7 @@ async function resolveSelection({ manualEmails = [], leadIds = [], investorIds =
   const iIds = uniqueIds(investorIds);
 
   const [leads, investors] = await Promise.all([
-    lIds.length ? Lead.find({ _id: { $in: lIds }, isActive: true }).select('email firstName lastName company entityType').sort({ _id: 1 }).lean() : [],
+    lIds.length ? Lead.find({ _id: { $in: lIds }, isActive: true }).select('email firstName lastName company entityType stage tags').sort({ _id: 1 }).lean() : [],
     iIds.length ? Investor.find({ _id: { $in: iIds }, isActive: true }).select('email firstName lastName company entityType').sort({ _id: 1 }).lean() : [],
   ]);
 
@@ -74,6 +85,11 @@ async function resolveSelection({ manualEmails = [], leadIds = [], investorIds =
   let investorCount = 0;
 
   const addRecord = (kind, r) => {
+    const why = kind === 'lead' ? leadExclusionReason(r) : null;
+    if (why) {
+      excluded.push({ id: String(r._id), kind, name: displayName(r), reason: why });
+      return;
+    }
     const email = normalizeEmail(r.email);
     if (!isValidEmail(email)) {
       excluded.push({ id: String(r._id), kind, name: displayName(r), reason: 'no valid email address' });
@@ -133,7 +149,7 @@ async function findExisting(emails) {
   const map = new Map();
   if (!emails.length) return map;
   const [leads, investors] = await Promise.all([
-    Lead.find({ email: { $in: emails }, isActive: true }).select('email firstName entityType').lean(),
+    Lead.find({ email: { $in: emails }, isActive: true, ...eligibleLeadFilter() }).select('email firstName entityType').lean(),
     Investor.find({ email: { $in: emails }, isActive: true }).select('email firstName entityType').lean(),
   ]);
   for (const r of [...leads, ...investors]) {
@@ -179,19 +195,30 @@ async function searchRecipients({ kind, search, category, page = 1, limit = 50 }
   const pg = Math.max(parseInt(page) || 1, 1);
   const base = searchFilter(search);
   // Category only applies to Leads. Investors never have one. 'all'/missing shows every lead (including unclassified ones).
-  const filter = kind === 'lead' ? { ...base, ...(categoryFilter(category) || {}) } : base;
-  const [rows, total, categoryCounts] = await Promise.all([
+  const eligible = kind === 'lead' ? eligibleLeadFilter() : null;
+  const filter = kind === 'lead' ? { ...base, ...(categoryFilter(category) || {}), ...eligible } : base;
+  const [rows, total, categoryCounts, skipped] = await Promise.all([
     Model.find(filter).select('firstName lastName company email entityType category').sort({ createdAt: -1, _id: 1 }).skip((pg - 1) * lim).limit(lim).lean(),
     Model.countDocuments(filter),
-    kind === 'lead' ? leadCategoryCounts(base) : null,
+    kind === 'lead' ? leadCategoryCounts({ ...base, ...eligible }) : null,
+    kind === 'lead' ? skippedLeadCounts({ ...base, ...(categoryFilter(category) || {}) }) : null,
   ]);
-  return { items: rows.map((r) => toItem(kind, r)), total, page: pg, limit: lim, hasMore: pg * lim < total, ...(categoryCounts ? { categoryCounts } : {}) };
+  return { items: rows.map((r) => toItem(kind, r)), total, page: pg, limit: lim, hasMore: pg * lim < total, ...(categoryCounts ? { categoryCounts } : {}), ...(skipped ? { skipped } : {}) };
+}
+
+// Leads the picker leaves out for the current search and tab, so the person can see why ("37 skipped: placeholder email").
+async function skippedLeadCounts(filter) {
+  const [won, placeholder] = await Promise.all([
+    Lead.countDocuments({ ...filter, stage: stageQuery('won') }),
+    Lead.countDocuments({ ...filter, stage: { $nin: stageQuery('won').$in }, ...{ $or: realEmailFilter().$nor } }),
+  ]);
+  return { won, placeholderEmail: placeholder };
 }
 
 // How many leads fall in each category for the current search (the category tabs show these).
 async function leadCategoryCounts(baseFilter) {
   const groups = await Lead.aggregate([{ $match: baseFilter }, { $group: { _id: '$category', n: { $sum: 1 } } }]);
-  const counts = { all: 0, custom_development: 0, general_marketing: 0, uncategorized: 0 };
+  const counts = { all: 0, ...Object.fromEntries(LEAD_CATEGORIES.map((c) => [c, 0])), uncategorized: 0 };
   for (const g of groups) {
     counts.all += g.n;
     if (LEAD_CATEGORIES.includes(g._id)) counts[g._id] += g.n; else counts.uncategorized += g.n;
@@ -206,7 +233,7 @@ async function matchingRecipients({ kind, search, category }) {
   // "Select all" on the All view only covers leads that HAVE a category: unclassified (legacy) leads are never
   // swept in by a bulk action; they have to be chosen on purpose (their own filter, or one by one).
   const wanted = kind === 'lead' ? categoryFilter(category) || categoryFilter('categorized') : null;
-  const filter = { ...searchFilter(search), ...(wanted || {}) };
+  const filter = { ...searchFilter(search), ...(wanted || {}), ...(kind === 'lead' ? eligibleLeadFilter() : {}) };
   const [rows, total] = await Promise.all([
     Model.find(filter).select('firstName lastName company email entityType category').sort({ createdAt: -1, _id: 1 }).limit(MAX_SELECT_ALL + 1).lean(),
     Model.countDocuments(filter),
@@ -226,4 +253,5 @@ module.exports = {
   findExisting,
   searchRecipients,
   matchingRecipients,
+  eligibleLeadFilter,
 };

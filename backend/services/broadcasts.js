@@ -9,6 +9,7 @@ const { resendBatchSender, isConfigured } = require('../utils/resendBatch');
 const { decodeUpload } = require('../utils/broadcastAttachments');
 const { BROADCAST_SENDERS, isAllowedSender } = require('../utils/broadcastSenders');
 const recipients = require('./broadcastRecipients');
+const { eligibleLeadFilter } = recipients;
 
 // ---------------------------------------------------------------------------------------------
 // Tunables. Resend: 100 emails per batch call, 10 requests/second per team (default).
@@ -60,17 +61,18 @@ function fromFor(email) {
 }
 
 // Cheap estimate for the "Broadcast now" confirmation (the exact audience is frozen at send time).
-const audienceEstimate = () => Lead.countDocuments({ isActive: true });
+const audienceEstimate = () => Lead.countDocuments({ isActive: true, ...eligibleLeadFilter() });
 
 // ---------------------------------------------------------------------------------------------
 // Audience. The ONE place that decides who receives a broadcast — segmentation can change this
 // function later without touching sending, scheduling or the UI.
 //
-// Rule: every *active* lead (isActive: true; archived leads are excluded) in any stage, using
+// Rule: every *active* lead (isActive: true; archived leads are excluded) except Won leads and leads with a
+// placeholder email (Lost leads stay eligible), using
 // Lead.email. Invalid addresses are skipped; duplicates (case-insensitive) collapse to one recipient.
 // ---------------------------------------------------------------------------------------------
 async function resolveAudience() {
-  const leads = await Lead.find({ isActive: true }).select('email firstName').sort({ _id: 1 }).lean();
+  const leads = await Lead.find({ isActive: true, ...eligibleLeadFilter() }).select('email firstName').sort({ _id: 1 }).lean();
   const seen = new Set();
   const recipients = [];
   let skippedInvalid = 0;
