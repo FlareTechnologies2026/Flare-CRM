@@ -1,80 +1,123 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  PlusIcon,
-  ArrowUpTrayIcon,
-  MagnifyingGlassIcon,
-  FunnelIcon,
-  UserGroupIcon,
-  StarIcon,
-  TrophyIcon,
-  ArrowTrendingUpIcon,
-  ChevronDownIcon,
-  XMarkIcon,
-  TrashIcon,
-  BanknotesIcon,
-  BuildingOffice2Icon
+  PlusIcon, ArrowUpTrayIcon, MagnifyingGlassIcon, FunnelIcon, UserGroupIcon, BanknotesIcon, BuildingOffice2Icon,
+  ExclamationTriangleIcon, ClockIcon, TrophyIcon, XMarkIcon
 } from '@heroicons/react/24/outline';
 import { Card, CardBody } from '../components/common/Card';
-import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
 import ImportInvestorsModal from '../components/leads/ImportInvestorsModal';
-import EntityTypeSwitch, { EntityBadge } from '../components/leads/EntityTypeSwitch';
+import EntityTypeSwitch from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
-import { CategoryBadge, CategoryRadio } from '../components/leads/CategoryBadge';
+import { CategoryBadge } from '../components/leads/CategoryBadge';
+import LeadForm, { emptyLead } from '../components/leads/LeadForm';
+import { StageBadge, FollowUpChip, FlagChip, OwnerCell } from '../components/leads/LeadUi';
 import { LEAD_CATEGORIES } from '../utils/leadCategories';
+import { LEAD_STAGES, OPEN_STAGES } from '../utils/leadStages';
+import { LEAD_SOURCES, formatMoney, shortDate, hasPerm, personName } from '../utils/leadFormat';
 import { leadAPI, investorAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const hasPerm = (user, p) => user?.role === 'superadmin' || (user?.permissions || []).includes(p);
 import toast from 'react-hot-toast';
-import { formatDate } from '../utils/dateUtils';
+
+const VIEWS = [
+  { key: 'open', label: 'Open' },
+  { key: 'won', label: 'Won' },
+  { key: 'lost', label: 'Lost' },
+  { key: 'all', label: 'All' },
+];
+const FLAG_ORDER = ['needs_owner', 'needs_category', 'needs_real_email', 'needs_follow_up_date', 'possible_duplicate'];
+const FOLLOW_UPS = [
+  { value: '', label: 'Any follow-up' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'due_today', label: 'Due today' },
+  { value: 'this_week', label: 'This week' },
+  { value: 'missing', label: 'Missing date' },
+];
+const FILTER_KEYS = ['category', 'stage', 'source', 'priority', 'entityType', 'assignedTo', 'followUp', 'flag'];
+const LIMIT = 10;
+
+const th = 'px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap';
 
 const Leads = () => {
   const navigate = useNavigate();
-  const { user, isSuperAdmin } = useAuth();
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'investors' ? 'investors' : 'leads';
+  const view = VIEWS.some((v) => v.key === searchParams.get('view')) ? searchParams.get('view') : 'open';
+  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
+  const sort = searchParams.get('sort') || (view === 'open' ? 'followUp' : 'createdAt');
+  const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, searchParams.get(k) || '']));
+  const urlSearch = searchParams.get('search') || '';
+
   const [counts, setCounts] = useState({ leads: null, investors: null });
-  const [uncategorized, setUncategorized] = useState(0);
+  const [cards, setCards] = useState({ open: null, overdue: null, dueToday: null, won: null });
+  const [flagCounts, setFlagCounts] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
-  const [formErrors, setFormErrors] = useState({});
   const [investorCreateRequest, setInvestorCreateRequest] = useState(0);
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ stage: '', source: '', priority: '', entityType: '', category: '' });
+  const [error, setError] = useState('');
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
+  const [searchText, setSearchText] = useState(urlSearch);
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showInvestorImport, setShowInvestorImport] = useState(false);
   const [investorReloadKey, setInvestorReloadKey] = useState(0);
   const [services, setServices] = useState([]);
-  const [salesReps, setSalesReps] = useState([]);
-  const [formData, setFormData] = useState({
-    entityType: 'individual', category: '', firstName: '', lastName: '', email: '', phone: '', company: '',
-    jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
-    assignedTo: ''
-  });
+  const [team, setTeam] = useState([]);
+  const [duplicates, setDuplicates] = useState(null); // { name, items } after a create
+  const canCreate = hasPerm(user, 'leads.create');
 
-  useEffect(() => {
-    if (tab === 'leads') fetchLeads();
-    fetchServices();
-    fetchSalesReps();
-  }, [pagination.page, filters, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setParams = useCallback((patch, { keepPage = false } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(patch).forEach(([k, v]) => { if (v) next.set(k, v); else next.delete(k); });
+    if (!keepPage) next.delete('page');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
-  const refreshCounts = async () => {
+  const fetchLeads = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
-      const [l, i, u] = await Promise.all([leadAPI.getAll({ limit: 1 }), investorAPI.getAll({ limit: 1 }), leadAPI.getAll({ limit: 1, category: 'uncategorized' })]);
-      setCounts({ leads: l.data.pagination?.total ?? 0, investors: i.data.pagination?.total ?? 0 });
-      setUncategorized(u.data.pagination?.total ?? 0);
-    } catch (e) { /* counts are decoration; the lists report their own errors */ }
-  };
-  useEffect(() => { refreshCounts(); }, []);
+      const params = { page, limit: LIMIT, view, sort, order: sort === 'createdAt' ? 'desc' : 'asc', search: urlSearch || undefined };
+      FILTER_KEYS.forEach((k) => { if (filters[k]) params[k] = filters[k]; });
+      if (sort === 'expectedCloseDate') params.order = 'asc';
+      const response = await leadAPI.getAll(params);
+      setLeads(response.data.data);
+      setPagination({ total: response.data.pagination?.total ?? 0, totalPages: response.data.pagination?.totalPages ?? 1 });
+    } catch (e) {
+      setError(e.response?.data?.message || 'Could not load leads');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, view, sort, urlSearch, searchParams.toString()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refreshSide = useCallback(async () => {
+    try {
+      const [l, i, open, overdue, today, won, flags] = await Promise.all([
+        leadAPI.getAll({ limit: 1, view: 'all' }), investorAPI.getAll({ limit: 1 }),
+        leadAPI.getAll({ limit: 1, view: 'open' }), leadAPI.getAll({ limit: 1, followUp: 'overdue' }),
+        leadAPI.getAll({ limit: 1, followUp: 'due_today' }), leadAPI.getAll({ limit: 1, view: 'won' }),
+        leadAPI.getFlagCounts({ view })
+      ]);
+      const total = (r) => r.data.pagination?.total ?? 0;
+      setCounts({ leads: total(l), investors: total(i) });
+      setCards({ open: total(open), overdue: total(overdue), dueToday: total(today), won: total(won) });
+      setFlagCounts(flags.data.data);
+    } catch (e) { /* decoration; the list reports its own errors */ }
+  }, [view]);
+
+  useEffect(() => { if (tab === 'leads') fetchLeads(); }, [tab, fetchLeads]);
+  useEffect(() => { refreshSide(); }, [refreshSide]);
+  useEffect(() => { setSearchText(urlSearch); }, [urlSearch]);
+  useEffect(() => {
+    serviceAPI.getActive().then((r) => setServices(r.data.data || [])).catch(() => {});
+    userAPI.getAssignable().then((r) => setTeam(r.data.data || [])).catch(() => {});
+  }, []);
 
   const switchTab = (next) => {
     const params = new URLSearchParams(searchParams);
@@ -82,734 +125,341 @@ const Leads = () => {
     setSearchParams(params, { replace: true });
   };
 
-  const fetchLeads = async () => {
-    try {
-      setLoading(true);
-      const params = { page: pagination.page, limit: pagination.limit, search, ...filters };
-      const response = await leadAPI.getAll(params);
-      setLeads(response.data.data);
-      setPagination(prev => ({ ...prev, ...response.data.pagination }));
-    } catch (error) {
-      console.error('Error fetching leads:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchServices = async () => {
-    try {
-      const response = await serviceAPI.getActive();
-      setServices(response.data.data);
-    } catch (error) {
-      console.error('Error fetching services:', error);
-    }
-  };
-
-  const fetchSalesReps = async () => {
-    try {
-      const response = await userAPI.getAssignable();
-      setSalesReps(response.data.data || []);
-    } catch (error) {
-      console.error('Error fetching team members:', error);
-    }
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setPagination(prev => ({ ...prev, page: 1 }));
+  const handleCreate = async (body) => {
+    const res = await leadAPI.create(body);
+    toast.success(body.entityType === 'company' ? 'Company lead created' : 'Lead created');
+    setShowModal(false);
+    const dup = res.data.possibleDuplicates || [];
+    setDuplicates(dup.length ? { name: res.data.data.fullName || res.data.data.company, items: dup } : null);
+    refreshSide();
     fetchLeads();
   };
 
-  const handleCreateLead = async (e) => {
-    e.preventDefault();
-    // The server enforces this too; checking here just keeps the user on the form with everything they typed.
-    if (!LEAD_CATEGORIES.some((c) => c.value === formData.category)) {
-      setFormErrors({ category: 'Choose a lead category: Custom Development or General Marketing' });
-      return;
-    }
-    setFormErrors({});
+  const clearFilters = () => setParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])));
+  const activeFilters = FILTER_KEYS.filter((k) => filters[k]).length;
+  const stageOptions = LEAD_STAGES.filter((s) => (view === 'open' ? s.open : view === 'won' ? s.value === 'won' : view === 'lost' ? s.value === 'lost' : true));
+
+  const applyBulk = async () => {
+    setBulkSaving(true);
     try {
-      const { entityType } = formData;
-      const body = entityType === 'company'
-        ? { ...formData, firstName: undefined, lastName: undefined, jobTitle: undefined }
-        : formData;
-      await leadAPI.create(body);
-      toast.success(formData.entityType === 'company' ? 'Company lead created successfully' : 'Lead created successfully');
-      setShowModal(false);
-      refreshCounts();
-      setFormData({
-        entityType: 'individual', category: '', firstName: '', lastName: '', email: '', phone: '', company: '',
-        jobTitle: '', source: 'website', priority: 'medium', servicesInterested: [],
-        assignedTo: ''
-      });
-      setFormErrors({});
+      const res = await leadAPI.bulkCategory({ ids: selectedIds, category: bulkCategory });
+      const { modified, skipped } = res.data.data;
+      toast.success(`${modified} updated${skipped ? `, ${skipped} skipped (they belong to other owners)` : ''}`);
+      setSelectedIds([]);
+      setBulkCategory('');
       fetchLeads();
-    } catch (error) {
-      const fieldErrors = {};
-      (error.response?.data?.errors || []).forEach((x) => { fieldErrors[x.field] = x.message; });
-      if (fieldErrors.category) setFormErrors({ category: fieldErrors.category });
-      toast.error(error.response?.data?.message || 'Failed to create lead');
+      refreshSide();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not assign the category');
+    } finally {
+      setBulkSaving(false);
     }
   };
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleServiceToggle = (serviceId) => {
-    setFormData(prev => ({
-      ...prev,
-      servicesInterested: prev.servicesInterested.includes(serviceId)
-        ? prev.servicesInterested.filter(id => id !== serviceId)
-        : [...prev.servicesInterested, serviceId]
-    }));
-  };
-
-  const clearFilters = () => {
-    setFilters({ stage: '', source: '', priority: '', entityType: '', category: '' });
-  };
-
-  const hasActiveFilters = filters.stage || filters.source || filters.priority || filters.entityType || filters.category;
-
-  // Stats calculations
-  const stats = {
-    total: pagination.total || leads.length,
-    new: leads.filter(l => l.stage === 'new').length,
-    qualified: leads.filter(l => l.stage === 'qualified' || l.stage === 'proposal' || l.stage === 'negotiation').length,
-    avgScore: leads.length > 0 ? Math.round(leads.reduce((sum, l) => sum + (l.score || 0), 0) / leads.length) : 0
-  };
-
-  const getScoreColor = (score) => {
-    if (score >= 70) return 'text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400';
-    if (score >= 40) return 'text-yellow-600 bg-yellow-100 dark:bg-yellow-900/30 dark:text-yellow-400';
-    return 'text-red-600 bg-red-100 dark:bg-red-900/30 dark:text-red-400';
-  };
-
-  const getPriorityColor = (priority) => {
-    const colors = {
-      urgent: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-      high: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-      medium: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-      low: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-400'
-    };
-    return colors[priority] || colors.medium;
-  };
+  const summary = [
+    { label: 'Open leads', value: cards.open, Icon: UserGroupIcon, tone: 'text-primary-700 bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300', onClick: () => setParams({ view: 'open', followUp: '' }) },
+    { label: 'Overdue follow-ups', value: cards.overdue, Icon: ExclamationTriangleIcon, tone: 'text-red-700 bg-red-100 dark:bg-red-900/30 dark:text-red-300', onClick: () => setParams({ view: 'open', followUp: 'overdue' }) },
+    { label: 'Due today', value: cards.dueToday, Icon: ClockIcon, tone: 'text-amber-800 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300', onClick: () => setParams({ view: 'open', followUp: 'due_today' }) },
+    { label: 'Won', value: cards.won, Icon: TrophyIcon, tone: 'text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-300', onClick: () => setParams({ view: 'won', followUp: '' }) },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leads and Investors</h1>
-          <p className="text-gray-500 dark:text-gray-400">Track your sales pipeline and the investors you keep in touch with</p>
+          <p className="text-gray-600 dark:text-gray-400">What needs doing today, and for which lead</p>
         </div>
-        <div className="flex items-center gap-3 mt-4 sm:mt-0">
-          {tab === 'leads' && (
-          <button
-            onClick={() => setShowImportModal(true)}
-            className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
-          >
-            <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
-            Import CSV
-          </button>
-          )}
-          {tab === 'investors' && hasPerm(user, 'leads.create') && (
-          <button
-            onClick={() => setShowInvestorImport(true)}
-            className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
-          >
-            <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
-            Import CSV
-          </button>
-          )}
-          {tab === 'leads' ? (
-            hasPerm(user, 'leads.create') && (
-            <button
-              onClick={() => setShowModal(true)}
-              className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              <PlusIcon className="h-4 w-4 mr-2" />
-              Add Lead
+        <div className="flex items-center gap-3">
+          {tab === 'leads' && canCreate && (
+            <button type="button" onClick={() => setShowImportModal(true)} className="btn btn-secondary inline-flex items-center">
+              <ArrowUpTrayIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Import CSV
             </button>
-            )
-          ) : (
-            hasPerm(user, 'leads.create') && (
-            <button
-              onClick={() => setInvestorCreateRequest((n) => n + 1)}
-              className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              <PlusIcon className="h-4 w-4 mr-2" />
-              Add Investor
+          )}
+          {tab === 'investors' && canCreate && (
+            <button type="button" onClick={() => setShowInvestorImport(true)} className="btn btn-secondary inline-flex items-center">
+              <ArrowUpTrayIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Import CSV
             </button>
-            )
+          )}
+          {canCreate && (
+            <button type="button" onClick={() => (tab === 'leads' ? setShowModal(true) : setInvestorCreateRequest((n) => n + 1))} className="btn btn-primary inline-flex items-center">
+              <PlusIcon className="h-4 w-4 mr-2" aria-hidden="true" /> {tab === 'leads' ? 'Add lead' : 'Add investor'}
+            </button>
           )}
         </div>
       </div>
 
-      {/* Leads / Investors */}
       <div role="tablist" aria-label="Record type" className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
         {[
           { key: 'leads', label: 'Leads', Icon: UserGroupIcon, count: counts.leads },
           { key: 'investors', label: 'Investors', Icon: BanknotesIcon, count: counts.investors },
         ].map(({ key, label, Icon, count }) => (
           <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => switchTab(key)}
-            className={`inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              tab === key ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+            key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => switchTab(key)}
+            className={`inline-flex items-center gap-2 px-5 py-2 min-h-[44px] text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+              tab === key ? 'bg-primary-700 text-white shadow-sm' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
             {label}
-            {count != null && (
-              <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString()}</span>
-            )}
+            {count != null && <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString('en-IN')}</span>}
           </button>
         ))}
       </div>
 
       {tab === 'investors' ? (
         <InvestorsPanel
-          canCreate={hasPerm(user, 'leads.create')}
+          canCreate={canCreate}
           canEdit={hasPerm(user, 'leads.edit')}
           canDelete={hasPerm(user, 'leads.delete')}
           createRequest={investorCreateRequest}
           reloadKey={investorReloadKey}
-          onChanged={refreshCounts}
+          onChanged={refreshSide}
         />
       ) : (
-      <>
-
-      {uncategorized > 0 && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          <span>
-            <strong>{uncategorized.toLocaleString()}</strong> {uncategorized === 1 ? 'lead needs' : 'leads need'} a category. They won't be included in category-based broadcast selections until one is assigned.
-          </span>
-          {filters.category !== 'uncategorized' && (
-            <button type="button" onClick={() => { setShowFilters(true); setFilters((prev) => ({ ...prev, category: 'uncategorized' })); setPagination((p) => ({ ...p, page: 1 })); }}
-              className="px-3 py-1.5 text-sm font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700">Review them</button>
-          )}
-        </div>
-      )}
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-l-4 border-l-primary-500">
-          <CardBody className="flex items-center">
-            <div className="p-3 rounded-xl bg-primary-100 dark:bg-primary-900/30">
-              <UserGroupIcon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Leads</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.total}</p>
-            </div>
-          </CardBody>
-        </Card>
-        <Card className="border-l-4 border-l-blue-500">
-          <CardBody className="flex items-center">
-            <div className="p-3 rounded-xl bg-blue-100 dark:bg-blue-900/30">
-              <StarIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">New Leads</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.new}</p>
-            </div>
-          </CardBody>
-        </Card>
-        <Card className="border-l-4 border-l-green-500">
-          <CardBody className="flex items-center">
-            <div className="p-3 rounded-xl bg-green-100 dark:bg-green-900/30">
-              <TrophyIcon className="h-6 w-6 text-green-600 dark:text-green-400" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Qualified</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.qualified}</p>
-            </div>
-          </CardBody>
-        </Card>
-        <Card className="border-l-4 border-l-purple-500">
-          <CardBody className="flex items-center">
-            <div className="p-3 rounded-xl bg-purple-100 dark:bg-purple-900/30">
-              <ArrowTrendingUpIcon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Avg. Score</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.avgScore}</p>
-            </div>
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Search and Filters */}
-      <Card>
-        <CardBody>
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <form onSubmit={handleSearch} className="flex-1 min-w-[14rem] max-w-md">
-              <div className="relative">
-                <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by name, email or company..."
-                  className="input pl-10"
-                />
+        <>
+          {duplicates && (
+            <div role="status" className="flex items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+              <div>
+                <p className="font-semibold">{duplicates.name} was saved, but it may already be in the CRM:</p>
+                <ul className="list-disc pl-5 mt-1">
+                  {duplicates.items.map((d) => (
+                    <li key={d.id}>Possible duplicate of <Link className="underline font-medium" to={`/leads/${d.id}`}>{d.name}</Link> (same {d.matching === 'linkedin' ? 'LinkedIn profile' : d.matching})</li>
+                  ))}
+                </ul>
               </div>
-            </form>
-            <div className="flex flex-wrap items-center gap-3">
-              <EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setFilters((prev) => ({ ...prev, entityType: v }))} label="Show" />
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="inline-flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
-                >
-                  <XMarkIcon className="h-4 w-4 mr-1" />
-                  Clear
-                </button>
-              )}
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                  showFilters
-                    ? 'bg-primary-600 text-white shadow-sm'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
-              >
-                <FunnelIcon className="h-4 w-4 mr-2" />
-                Filters
-                {hasActiveFilters && (
-                  <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/20 rounded-full">
-                    {[filters.stage, filters.source, filters.priority, filters.entityType, filters.category].filter(Boolean).length}
-                  </span>
-                )}
-                <ChevronDownIcon className={`h-4 w-4 ml-2 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
-              </button>
+              <button type="button" onClick={() => setDuplicates(null)} aria-label="Dismiss notice" className="p-1 rounded hover:bg-amber-100 dark:hover:bg-amber-900/40"><XMarkIcon className="h-5 w-5" /></button>
             </div>
+          )}
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {summary.map(({ label, value, Icon, tone, onClick }) => (
+              <button key={label} type="button" onClick={onClick} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                <span className={`inline-flex p-2 rounded-lg ${tone}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="block mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+                <span className="block text-2xl font-bold text-gray-900 dark:text-white">{value == null ? <span className="inline-block h-7 w-10 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" /> : value.toLocaleString('en-IN')}</span>
+              </button>
+            ))}
           </div>
 
-          {showFilters && (
-            <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
-                <select
-                  value={filters.category}
-                  onChange={(e) => { setFilters(prev => ({ ...prev, category: e.target.value })); setPagination(p => ({ ...p, page: 1 })); }}
-                  className="input"
-                >
-                  <option value="">All categories</option>
-                  {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  <option value="uncategorized">Needs categorization</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Stage</label>
-                <select
-                  value={filters.stage}
-                  onChange={(e) => setFilters(prev => ({ ...prev, stage: e.target.value }))}
-                  className="input"
-                >
-                  <option value="">All Stages</option>
-                  <option value="new">New</option>
-                  <option value="qualified">Qualified</option>
-                  <option value="proposal">Proposal</option>
-                  <option value="negotiation">Negotiation</option>
-                  <option value="won">Won</option>
-                  <option value="lost">Lost</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Source</label>
-                <select
-                  value={filters.source}
-                  onChange={(e) => setFilters(prev => ({ ...prev, source: e.target.value }))}
-                  className="input"
-                >
-                  <option value="">All Sources</option>
-                  <option value="website">Website</option>
-                  <option value="referral">Referral</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="cold_call">Cold Call</option>
-                  <option value="conference">Conference</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priority</label>
-                <select
-                  value={filters.priority}
-                  onChange={(e) => setFilters(prev => ({ ...prev, priority: e.target.value }))}
-                  className="input"
-                >
-                  <option value="">All Priorities</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </div>
-            </div>
-          )}
-        </CardBody>
-      </Card>
-
-      {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
-          <span className="font-medium text-gray-900 dark:text-white">{selectedIds.length} selected</span>
-          <label className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-            Assign category
-            <select value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} className="input !w-auto !py-1.5 text-sm" aria-label="Category to assign">
-              <option value="">Choose…</option>
-              {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-          </label>
-          <button
-            type="button"
-            disabled={!bulkCategory || bulkSaving}
-            onClick={async () => {
-              setBulkSaving(true);
-              try {
-                const res = await leadAPI.bulkCategory({ ids: selectedIds, category: bulkCategory });
-                toast.success(`Category set on ${res.data.data.modified} ${res.data.data.modified === 1 ? 'lead' : 'leads'}`);
-                setSelectedIds([]);
-                setBulkCategory('');
-                fetchLeads();
-                refreshCounts();
-              } catch (err) {
-                toast.error(err.response?.data?.message || 'Could not assign the category');
-              } finally {
-                setBulkSaving(false);
-              }
-            }}
-            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
-          >
-            {bulkSaving ? 'Saving…' : 'Apply'}
-          </button>
-          <button type="button" onClick={() => setSelectedIds([])} className="text-gray-600 dark:text-gray-300 hover:underline">Clear selection</button>
-        </div>
-      )}
-
-      {/* Leads Table */}
-      <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-800/50">
-              <tr>
-                <th className="pl-6 pr-2 py-4 w-8">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all leads on this page"
-                    checked={leads.length > 0 && leads.every((l) => selectedIds.includes(l._id))}
-                    onChange={(e) => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, ...leads.map((l) => l._id)])] : selectedIds.filter((x) => !leads.some((l) => l._id === x)))}
-                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                  />
-                </th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Lead</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Company</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Stage</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Priority</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Score</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Assigned To</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Created</th>
-                {isSuperAdmin && <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>}
-              </tr>
-            </thead>
-            <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={10} className="px-6 py-16 text-center">
-                    <div className="flex flex-col items-center">
-                      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mb-3"></div>
-                      <p className="text-gray-500 dark:text-gray-400">Loading leads...</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : leads.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="px-6 py-16 text-center">
-                    <div className="flex flex-col items-center">
-                      <UserGroupIcon className="h-12 w-12 text-gray-300 dark:text-gray-600 mb-3" />
-                      <p className="text-gray-900 dark:text-white font-medium mb-1">No leads found</p>
-                      <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">Get started by adding your first lead</p>
-                      <button
-                        onClick={() => setShowModal(true)}
-                        className="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
-                      >
-                        <PlusIcon className="h-4 w-4 mr-2" />
-                        Add Lead
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                leads.map((lead) => (
-                  <tr
-                    key={lead._id}
-                    onClick={() => navigate(`/leads/${lead._id}`)}
-                    className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors"
+          <Card>
+            <CardBody className="space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div role="tablist" aria-label="Lead status" className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1 self-start">
+                  {VIEWS.map((v) => (
+                    <button
+                      key={v.key} type="button" role="tab" aria-selected={view === v.key}
+                      onClick={() => setParams({ view: v.key === 'open' ? '' : v.key, stage: '' })}
+                      className={`min-h-[40px] px-4 text-sm font-semibold rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                        view === v.key ? 'bg-white dark:bg-gray-900 text-primary-800 dark:text-primary-300 shadow-sm' : 'text-gray-700 dark:text-gray-300'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+                <form onSubmit={(e) => { e.preventDefault(); setParams({ search: searchText.trim() }); }} className="flex-1 min-w-[14rem] max-w-md" role="search">
+                  <label htmlFor="lead-search" className="sr-only">Search leads</label>
+                  <div className="relative">
+                    <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+                    <input id="lead-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, email, company or phone" className="input pl-10" />
+                  </div>
+                </form>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                    Sort
+                    <select value={sort} onChange={(e) => setParams({ sort: e.target.value })} className="input !w-auto !py-1.5">
+                      <option value="followUp">Follow-up (soonest)</option>
+                      <option value="createdAt">Newest</option>
+                      <option value="expectedCloseDate">Expected close</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}
+                    className={`inline-flex items-center min-h-[40px] px-4 text-sm font-medium rounded-lg ${showFilters ? 'bg-primary-700 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}
                   >
-                    <td className="pl-6 pr-2 py-4" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${lead.fullName}`}
-                        checked={selectedIds.includes(lead._id)}
-                        onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, lead._id] : prev.filter((x) => x !== lead._id)))}
-                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                      />
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
-                        <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          lead.entityType === 'company' ? 'bg-gradient-to-br from-indigo-500 to-indigo-700' : 'bg-gradient-to-br from-primary-500 to-primary-700'
-                        }`}>
-                          {lead.entityType === 'company' ? (
-                            <BuildingOffice2Icon className="h-5 w-5 text-white" aria-hidden="true" />
-                          ) : (
-                            <span className="text-sm font-medium text-white">
-                              {lead.firstName?.[0]}{lead.lastName?.[0]}
-                            </span>
-                          )}
-                        </div>
-                        <div className="ml-3 min-w-0">
-                          <p className="font-medium text-gray-900 dark:text-white truncate max-w-[16rem]">{lead.fullName}</p>
-                          <p className="text-sm text-gray-500 dark:text-gray-400 break-words">{lead.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4"><CategoryBadge value={lead.category} /></td>
-                    <td className="px-6 py-4">
-                      {lead.entityType === 'company' ? (
-                        <EntityBadge type="company" />
-                      ) : (
-                        <p className="text-gray-900 dark:text-white">{lead.company}</p>
-                      )}
-                      {lead.jobTitle && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{lead.jobTitle}</p>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <StatusBadge status={lead.stage} />
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getPriorityColor(lead.priority)}`}>
-                        {lead.priority}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
-                        <div className="w-20 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mr-3">
-                          <div
-                            className={`h-2 rounded-full transition-all ${
-                              lead.score >= 70 ? 'bg-green-500' :
-                              lead.score >= 40 ? 'bg-yellow-500' : 'bg-red-500'
-                            }`}
-                            style={{ width: `${lead.score}%` }}
-                          />
-                        </div>
-                        <span className={`text-sm font-semibold px-2 py-0.5 rounded ${getScoreColor(lead.score)}`}>
-                          {lead.score}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      {lead.assignedTo ? (
-                        <div className="flex items-center">
-                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center mr-2">
-                            <span className="text-xs font-medium text-white">
-                              {lead.assignedTo.firstName?.[0]}{lead.assignedTo.lastName?.[0]}
-                            </span>
-                          </div>
-                          <span className="text-sm text-gray-900 dark:text-white">{lead.assignedTo.firstName}</span>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
-                          Unassigned
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm text-gray-900 dark:text-white">{formatDate(lead.createdAt, 'MMM d, yyyy')}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(lead.createdAt, 'h:mm a')}</p>
-                    </td>
-                    {isSuperAdmin && (
-                      <td className="px-6 py-4">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${lead.fullName}"?`)) { leadAPI.delete(lead._id).then(() => { toast.success('Lead deleted'); fetchLeads(); refreshCounts(); }).catch(() => toast.error('Failed to delete')); } }}
-                          className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                          title="Delete lead"
-                        >
-                          <TrashIcon className="h-4 w-4" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))
+                    <FunnelIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/25 rounded-full">{activeFilters}</span>}
+                  </button>
+                  {activeFilters > 0 && <button type="button" onClick={clearFilters} className="text-sm text-gray-700 dark:text-gray-300 underline">Clear filters</button>}
+                </div>
+              </div>
+
+              {flagCounts && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Data quality filters">
+                  {FLAG_ORDER.filter((f) => flagCounts[f] > 0 || filters.flag === f).map((f) => (
+                    <FlagChip key={f} flag={f} count={flagCounts[f]} active={filters.flag === f} onClick={() => setParams({ flag: filters.flag === f ? '' : f })} />
+                  ))}
+                  {FLAG_ORDER.every((f) => !flagCounts[f]) && <p className="text-sm text-green-700 dark:text-green-400">No data-quality problems in this view.</p>}
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
 
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Showing <span className="font-medium">{((pagination.page - 1) * pagination.limit) + 1}</span> to{' '}
-              <span className="font-medium">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of{' '}
-              <span className="font-medium">{pagination.total}</span> leads
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
-                disabled={pagination.page === 1}
-                className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Previous
-              </button>
-              <span className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
-                disabled={pagination.page === pagination.totalPages}
-                className="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Next
-              </button>
+              {showFilters && (
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Category
+                    <select value={filters.category} onChange={(e) => setParams({ category: e.target.value })} className="input mt-1">
+                      <option value="">All categories</option>
+                      {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      <option value="uncategorized">Needs category</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Stage
+                    <select value={filters.stage} onChange={(e) => setParams({ stage: e.target.value })} className="input mt-1">
+                      <option value="">{view === 'open' ? 'All open stages' : 'All stages'}</option>
+                      {stageOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Owner
+                    <select value={filters.assignedTo} onChange={(e) => setParams({ assignedTo: e.target.value })} className="input mt-1">
+                      <option value="">Everyone</option>
+                      <option value="unassigned">Unassigned</option>
+                      {team.map((m) => <option key={m._id} value={m._id}>{personName(m)}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Follow-up
+                    <select value={filters.followUp} onChange={(e) => setParams({ followUp: e.target.value })} className="input mt-1">
+                      {FOLLOW_UPS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Source
+                    <select value={filters.source} onChange={(e) => setParams({ source: e.target.value })} className="input mt-1">
+                      <option value="">All sources</option>
+                      {LEAD_SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Priority
+                    <select value={filters.priority} onChange={(e) => setParams({ priority: e.target.value })} className="input mt-1">
+                      <option value="">All priorities</option>
+                      {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
+                    </select>
+                  </label>
+                  <div className="text-sm font-medium text-gray-800 dark:text-gray-200">Show
+                    <div className="mt-1"><EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setParams({ entityType: v })} label="Show" /></div>
+                  </div>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
+              <span className="font-medium text-gray-900 dark:text-white">{selectedIds.length} selected</span>
+              <label className="flex items-center gap-2 text-gray-800 dark:text-gray-200">
+                Assign category
+                <select value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} className="input !w-auto !py-1.5 text-sm">
+                  <option value="">Choose...</option>
+                  {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={!bulkCategory || bulkSaving} onClick={applyBulk} className="btn btn-primary !py-1.5">{bulkSaving ? 'Saving...' : 'Apply'}</button>
+              <button type="button" onClick={() => setSelectedIds([])} className="underline text-gray-700 dark:text-gray-300">Clear selection</button>
+              <span className="text-xs text-gray-600 dark:text-gray-400">Only your own and unowned leads are changed; the rest are skipped.</span>
             </div>
-          </div>
-        )}
-      </Card>
+          )}
 
-      </>
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <caption className="sr-only">Leads</caption>
+                <thead className="bg-gray-50 dark:bg-gray-800/50">
+                  <tr>
+                    <th scope="col" className="pl-4 pr-2 py-3 w-8">
+                      <input
+                        type="checkbox" aria-label="Select all leads on this page"
+                        checked={leads.length > 0 && leads.every((l) => selectedIds.includes(l._id))}
+                        onChange={(e) => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, ...leads.map((l) => l._id)])] : selectedIds.filter((x) => !leads.some((l) => l._id === x)))}
+                        className="h-4 w-4 rounded border-gray-400 text-primary-700 focus:ring-primary-500"
+                      />
+                    </th>
+                    <th scope="col" className={th}>Lead</th>
+                    <th scope="col" className={th}>Stage</th>
+                    <th scope="col" className={th}>Owner</th>
+                    <th scope="col" className={th}>Next follow-up</th>
+                    <th scope="col" className={th}>Proposal</th>
+                    <th scope="col" className={th}>Expected close</th>
+                    <th scope="col" className={th}>Source</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
+                  {loading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} aria-hidden="true">
+                        <td colSpan={8} className="px-4 py-4"><div className="h-8 rounded bg-gray-100 dark:bg-gray-800 animate-pulse" /></td>
+                      </tr>
+                    ))
+                  ) : error ? (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-14 text-center" role="alert">
+                        <p className="text-gray-900 dark:text-white font-medium mb-1">{error}</p>
+                        <button type="button" onClick={fetchLeads} className="btn btn-primary mt-3">Try again</button>
+                      </td>
+                    </tr>
+                  ) : leads.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-14 text-center">
+                        <UserGroupIcon className="h-12 w-12 mx-auto text-gray-300 dark:text-gray-600 mb-3" aria-hidden="true" />
+                        <p className="text-gray-900 dark:text-white font-medium mb-1">
+                          {activeFilters || urlSearch ? 'No leads match these filters' : view === 'won' ? 'No won leads yet' : view === 'lost' ? 'No lost leads' : 'No open leads'}
+                        </p>
+                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                          {activeFilters || urlSearch ? 'Try clearing a filter or searching for something else.' : 'Add a lead, or import a CSV, to start the pipeline.'}
+                        </p>
+                        {activeFilters || urlSearch
+                          ? <button type="button" onClick={() => { clearFilters(); setParams({ search: '' }); }} className="btn btn-secondary">Clear filters</button>
+                          : canCreate && <button type="button" onClick={() => setShowModal(true)} className="btn btn-primary">Add lead</button>}
+                      </td>
+                    </tr>
+                  ) : (
+                    leads.map((lead) => (
+                      <tr key={lead._id} onClick={() => navigate(`/leads/${lead._id}`)} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer">
+                        <td className="pl-4 pr-2 py-3" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox" aria-label={`Select ${lead.fullName}`} checked={selectedIds.includes(lead._id)}
+                            onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, lead._id] : prev.filter((x) => x !== lead._id)))}
+                            className="h-4 w-4 rounded border-gray-400 text-primary-700 focus:ring-primary-500"
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link to={`/leads/${lead._id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-gray-900 dark:text-white hover:underline focus:outline-none focus-visible:underline">
+                            {lead.entityType === 'company' && <BuildingOffice2Icon className="inline h-4 w-4 mr-1 -mt-0.5 text-indigo-600" aria-label="Company" />}
+                            {lead.fullName}
+                          </Link>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">{lead.entityType === 'company' ? lead.email : lead.company}</p>
+                          <div className="mt-1"><CategoryBadge value={lead.category} /></div>
+                        </td>
+                        <td className="px-4 py-3"><StageBadge stage={lead.stage} /></td>
+                        <td className="px-4 py-3"><OwnerCell owner={lead.assignedTo} /></td>
+                        <td className="px-4 py-3"><FollowUpChip lead={lead} /></td>
+                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.proposal?.amount ? formatMoney(lead.proposal.amount, lead.proposal.currency) : <span className="text-gray-500">&mdash;</span>}</td>
+                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.expectedCloseDate ? shortDate(lead.expectedCloseDate, true) : <span className="text-gray-500">&mdash;</span>}</td>
+                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{LEAD_SOURCES.find((s) => s.value === lead.source)?.label || lead.source}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {pagination.totalPages > 1 && (
+              <nav aria-label="Pagination" className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <p className="text-sm text-gray-700 dark:text-gray-300">
+                  Showing {((page - 1) * LIMIT) + 1} to {Math.min(page * LIMIT, pagination.total)} of {pagination.total.toLocaleString('en-IN')}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setParams({ page: String(page - 1) }, { keepPage: true })} disabled={page === 1} className="btn btn-secondary !py-1.5">Previous</button>
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Page {page} of {pagination.totalPages}</span>
+                  <button type="button" onClick={() => setParams({ page: String(page + 1) }, { keepPage: true })} disabled={page >= pagination.totalPages} className="btn btn-secondary !py-1.5">Next</button>
+                </div>
+              </nav>
+            )}
+          </Card>
+        </>
       )}
 
-      {/* Create Lead Modal */}
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Add New Lead" size="lg">
-        <form onSubmit={handleCreateLead} className="space-y-4">
-          <div>
-            <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">This lead is a</span>
-            <EntityTypeSwitch value={formData.entityType} onChange={(v) => setFormData((prev) => ({ ...prev, entityType: v }))} label="Lead is an individual or a company" />
-            {formData.entityType === 'company' && (
-              <p className="mt-1 text-xs text-gray-500">A company lead is just the organisation — no contact person needed. Email goes to the address below.</p>
-            )}
-          </div>
-          <CategoryRadio value={formData.category} onChange={(v) => { setFormData((prev) => ({ ...prev, category: v })); setFormErrors({}); }} error={formErrors.category} />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {formData.entityType !== 'company' && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-                  <input type="text" name="firstName" value={formData.firstName} onChange={handleInputChange} className="input" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-                  <input type="text" name="lastName" value={formData.lastName} onChange={handleInputChange} className="input" required />
-                </div>
-              </>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email *</label>
-              <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="input" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
-              <input type="text" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{formData.entityType === 'company' ? 'Company name *' : 'Company *'}</label>
-              <input type="text" name="company" value={formData.company} onChange={handleInputChange} className="input" required />
-            </div>
-            {formData.entityType !== 'company' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job Title</label>
-                <input type="text" name="jobTitle" value={formData.jobTitle} onChange={handleInputChange} className="input" />
-              </div>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Source</label>
-              <select name="source" value={formData.source} onChange={handleInputChange} className="input">
-                <option value="website">Website</option>
-                <option value="referral">Referral</option>
-                <option value="linkedin">LinkedIn</option>
-                <option value="cold_call">Cold Call</option>
-                <option value="conference">Conference</option>
-                <option value="advertisement">Advertisement</option>
-                <option value="partner">Partner</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priority</label>
-              <select name="priority" value={formData.priority} onChange={handleInputChange} className="input">
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Assign To</label>
-              <select name="assignedTo" value={formData.assignedTo} onChange={handleInputChange} className="input">
-                <option value="">Select Team Member</option>
-                {salesReps.map((rep) => (
-                  <option key={rep._id} value={rep._id}>
-                    {rep.firstName} {rep.lastName} ({rep.role})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Services Interested</label>
-            <div className="flex flex-wrap gap-2">
-              {services.map((service) => (
-                <button
-                  key={service._id}
-                  type="button"
-                  onClick={() => handleServiceToggle(service._id)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    formData.servicesInterested.includes(service._id)
-                      ? 'bg-primary-600 text-white shadow-sm'
-                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                  }`}
-                >
-                  {service.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <button
-              type="button"
-              onClick={() => setShowModal(false)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              Create Lead
-            </button>
-          </div>
-        </form>
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Add new lead" size="xl">
+        <LeadForm mode="create" initial={emptyLead(user)} services={services} me={user} onSubmit={handleCreate} onCancel={() => setShowModal(false)} />
       </Modal>
-      <ImportLeadsModal
-        isOpen={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        onComplete={fetchLeads}
-      />
-      <ImportInvestorsModal
-        isOpen={showInvestorImport}
-        onClose={() => setShowInvestorImport(false)}
-        onComplete={() => { setInvestorReloadKey((n) => n + 1); refreshCounts(); }}
-      />
+      <ImportLeadsModal isOpen={showImportModal} onClose={() => setShowImportModal(false)} onComplete={() => { fetchLeads(); refreshSide(); }} services={services} me={user} />
+      <ImportInvestorsModal isOpen={showInvestorImport} onClose={() => setShowInvestorImport(false)} onComplete={() => { setInvestorReloadKey((n) => n + 1); refreshSide(); }} />
     </div>
   );
 };

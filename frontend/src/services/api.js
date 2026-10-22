@@ -77,6 +77,13 @@ export const leadAPI = {
   delete: (id) => api.delete(`/leads/${id}`),
   getStats: () => api.get('/leads/stats'),
   bulkCategory: (data) => api.patch('/leads/bulk-category', data),
+  getFlagCounts: (params) => api.get('/leads/flag-counts', { params }),
+  importRows: (data) => api.post('/leads/import', data),
+  setFollowUp: (id, nextFollowUpDate) => api.put(`/leads/${id}/follow-up`, { nextFollowUpDate }),
+  updateActivity: (id, activityId, data) => api.put(`/leads/${id}/activities/${activityId}`, data),
+  deleteActivity: (id, activityId) => api.delete(`/leads/${id}/activities/${activityId}`),
+  dismissDuplicate: (id, otherLeadId) => api.post(`/leads/${id}/duplicates/dismiss`, { otherLeadId }),
+  uploadProposalFile: (id, formData, onUploadProgress) => api.post(`/leads/${id}/proposal/file`, formData, { onUploadProgress }),
   getEmailActivity: (id, params) => api.get(`/leads/${id}/email-activity`, { params }),
   addDocumentation: (id, data) => api.post(`/leads/${id}/documentation`, data),
   updateDocumentation: (id, docId, data) => api.put(`/leads/${id}/documentation/${docId}`, data),
@@ -317,7 +324,8 @@ export const reportAPI = {
   getKpiTrends: (params) => api.get('/reports/kpi/trends', { params }),
   getKpiCompleteness: (params) => api.get('/reports/kpi/completeness', { params }),
   getDelivery: (params) => api.get('/reports/delivery', { params }),
-  getLeadFlow: (params) => api.get('/reports/leads', { params })
+  getLeadFlow: (params) => api.get('/reports/leads', { params }),
+  getLeadMetrics: (params) => api.get('/reports/lead-metrics', { params })
 };
 
 export const teamAPI = {

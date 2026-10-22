@@ -8,6 +8,7 @@ export const variants = {
   info: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   gray: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
   accent: 'bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200',
+  purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
 };
 
 const sizes = {
@@ -18,7 +19,7 @@ const sizes = {
 
 const Badge = ({ children, variant = 'primary', size = 'md', className = '' }) => (
   <span
-    className={`inline-flex items-center font-medium rounded-full ${variants[variant]} ${sizes[size]} ${className}`}
+    className={`inline-flex items-center whitespace-nowrap font-medium rounded-full ${variants[variant]} ${sizes[size]} ${className}`}
   >
     {children}
   </span>
@@ -30,9 +31,13 @@ const Badge = ({ children, variant = 'primary', size = 'md', className = '' }) =
 export const statusConfig = {
   // Lead stages
   new: { label: 'New', variant: 'info' },
-  qualified: { label: 'Qualified', variant: 'primary' },
-  proposal: { label: 'Proposal', variant: 'warning' },
+  contacted: { label: 'Contacted', variant: 'primary' },
+  discovery_call: { label: 'Discovery Call', variant: 'purple' },
+  proposal_sent: { label: 'Proposal Sent', variant: 'warning' },
   negotiation: { label: 'Negotiation', variant: 'accent' },
+  // Names used before the pipeline revamp, until every record has been migrated
+  qualified: { label: 'Contacted', variant: 'primary' },
+  proposal: { label: 'Proposal Sent', variant: 'warning' },
   won: { label: 'Won', variant: 'success' },
   lost: { label: 'Lost', variant: 'danger' },
 

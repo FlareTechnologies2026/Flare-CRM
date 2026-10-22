@@ -4,6 +4,7 @@ import { LEAD_CATEGORIES, CATEGORY_LABELS, NEEDS_CATEGORY_LABEL } from '../../ut
 const STYLES = {
   custom_development: 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300',
   general_marketing: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
+  cosmo: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300',
   none: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
 };
 

@@ -18,6 +18,8 @@ import { DueBadge } from '../components/boards/ui';
 import { BILLING_ENABLED } from '../config/features';
 import { useJobRoles } from '../context/JobRolesContext';
 import MyKpisWidget from '../components/kpis/MyKpisWidget';
+import { stageLabel } from '../utils/leadStages';
+import { formatMoney } from '../utils/leadFormat';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Filler);
 
@@ -102,9 +104,9 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
   const { currency, formatCurrency, convertValue } = useCurrency();
 
   const pipelineChartData = {
-    labels: pipeline?.pipeline?.map(p => p.stage.charAt(0).toUpperCase() + p.stage.slice(1).replace('_', ' ')) || [],
+    labels: pipeline?.pipeline?.map(p => stageLabel(p.stage)) || [],
     datasets: [{ data: pipeline?.pipeline?.map(p => p.count) || [],
-      backgroundColor: ['#FF4500','#FF8C00','#FFD700','#00C9B1','#0099FF','#A855F7'],
+      backgroundColor: ['#0099FF','#00C9B1','#A855F7','#FFD700','#FF8C00','#00C851','#FF4500'],
       borderWidth: 0, cutout: '75%' }]
   };
   const revenueChartData = {
@@ -161,9 +163,9 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
         <Card theme={theme}>
           <div className="flex justify-between mb-4">
             <div><p className="font-semibold text-sm" style={{ color: theme.textPrimary }}>Lead Pipeline</p>
-              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>{data?.leads?.total||0} total leads</p></div>
+              <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>{data?.leads?.total||0} total leads &middot; pipeline {formatMoney(data?.leads?.pipelineValue||0, 'INR')} &middot; {data?.leads?.overdueFollowUps||0} overdue follow-ups</p></div>
             <div className="text-right"><p className="text-lg font-bold" style={{ color: theme.accent }}>{(pipeline?.conversionRate||0).toFixed(0)}%</p>
-              <p className="text-xs" style={{ color: theme.textSecondary }}>Conversion</p></div>
+              <p className="text-xs" style={{ color: theme.textSecondary }}>Won of closed</p></div>
           </div>
           <div className="h-48"><Doughnut data={pipelineChartData} options={{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'right', labels:{ color: theme.textSecondary, padding:10, usePointStyle:true, font:{size:10} } } } }} /></div>
         </Card>
@@ -266,7 +268,7 @@ const AdminDashboard = ({ data, revenue, pipeline, teamUtil, theme }) => {
 const SalesDashboard = ({ data, pipeline, theme, user }) => {
   const { formatCurrency } = useCurrency();
   const pipelineChartData = {
-    labels: pipeline?.pipeline?.map(p => p.stage.charAt(0).toUpperCase() + p.stage.slice(1).replace('_',' ')) || [],
+    labels: pipeline?.pipeline?.map(p => stageLabel(p.stage)) || [],
     datasets: [{ data: pipeline?.pipeline?.map(p => p.count) || [],
       backgroundColor: ['#FF4500','#FF6B35','#FF8C00','#FFD700','#00C9B1','#A855F7'],
       borderWidth: 0, cutout: '70%' }]
