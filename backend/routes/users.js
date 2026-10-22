@@ -33,6 +33,6 @@ router.route('/:id')
   .delete(checkPermission('users.delete'), deleteUser);
 
 router.get('/:id/availability', checkPermission('users.view'), getUserAvailability);
-router.put('/:id/availability', checkPermission('users.edit'), updateAvailability);
+router.put('/:id/availability', checkPermission('users.edit'), validate(schemas.userAvailability), updateAvailability);
 
 module.exports = router;

@@ -61,7 +61,7 @@ async function personWork(ownerId, period, now = new Date()) {
     overdueCards([id], now, now),
     CardCompletion.countDocuments({ assignees: id, doneAt: { $gte: period.start, $lt: period.end } }),
     CardCompletion.find({ assignees: id, doneAt: { $gte: period.start, $lt: period.end } })
-      .populate('board', 'name').populate('project', 'name').sort({ doneAt: -1 }).limit(COMPLETED_LIST_LIMIT).lean(),
+      .populate('board', 'name').sort({ doneAt: -1 }).limit(COMPLETED_LIST_LIMIT).lean(),
     Board.find({ archivedAt: null, 'members.user': id }).select('name members').lean(),
     Leave.find({ user: id, status: 'Approved', isActive: true, startDate: { $lt: period.end }, endDate: { $gte: period.start } })
       .select('startDate endDate days').sort({ startDate: 1 }).lean()
@@ -87,7 +87,7 @@ async function personWork(ownerId, period, now = new Date()) {
       count: completedCount,
       rows: completedRows.map((r) => ({
         title: r.title,
-        board: r.board ? r.board.name : (r.project ? r.project.name : null),
+        board: r.board ? r.board.name : null,
         boardId: r.board ? key(r.board._id) : null,
         deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime
       }))

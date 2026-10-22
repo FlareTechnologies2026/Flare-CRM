@@ -266,7 +266,7 @@ exports.convertToBoard = asyncHandler(async (req, res, next) => {
     return next(new AppError('Only accepted quotes can be converted to boards', 400));
   }
 
-  if (quote.convertedToBoard || quote.convertedToProject) {
+  if (quote.convertedToBoard) {
     return next(new AppError('Quote is already converted', 400));
   }
 
@@ -387,8 +387,8 @@ exports.deleteQuote = asyncHandler(async (req, res, next) => {
   if (req.user.role === 'superadmin') {
     await Quote.findByIdAndDelete(req.params.id);
   } else {
-    if (quote.convertedToProject) {
-      return next(new AppError('Cannot delete quote that has been converted to a project', 400));
+    if (quote.convertedToBoard) {
+      return next(new AppError('Cannot delete quote that has been converted to a board', 400));
     }
     quote.isActive = false;
     await quote.save();

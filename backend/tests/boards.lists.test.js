@@ -146,24 +146,6 @@ test('client link is optional and validated', async () => {
   assert.equal(await Board.countDocuments({ name: 'Duplicates are fine' }), 2);
 });
 
-test('legacy project routes: /api/projects* answers 410 Gone; by-legacy-project finds the migrated board', async () => {
-  const u = await makeUsers();
-  for (const [method, url] of [['GET', '/projects'], ['GET', '/projects/abc'], ['POST', '/projects/abc/cards'], ['DELETE', '/projects/abc/cards/def']]) {
-    const r = await app.api(method, url, u.boss, method === 'POST' ? {} : undefined);
-    assert.equal(r.status, 410);
-    assert.equal(r.body.code, 'PROJECTS_REMOVED');
-    assert.match(r.body.message, /api\/boards/);
-  }
-  const projectId = new mongoose.Types.ObjectId();
-  const board = await Board.create({ name: 'Migrated', createdBy: u.boss._id, legacyProject: projectId, members: [{ user: u.boss._id, role: 'admin' }] });
-  const found = await app.api('GET', `/boards/by-legacy-project/${projectId}`, u.viewer);
-  assert.equal(found.status, 200);
-  assert.equal(found.body.data.boardId, String(board._id));
-  assert.equal((await app.api('GET', `/boards/by-legacy-project/${new mongoose.Types.ObjectId()}`, u.viewer)).status, 404);
-  assert.equal((await app.api('GET', '/boards/by-legacy-project/not-an-id', u.viewer)).status, 404);
-  assert.equal((await app.api('GET', `/boards/by-legacy-project/${projectId}`)).status, 401);
-});
-
 test('unknown ids are 404 and validation errors are 400 with field messages', async () => {
   const w = await world();
   assert.equal((await app.api('GET', '/boards/aaaaaaaaaaaaaaaaaaaaaaaa', w.u.member)).status, 404);

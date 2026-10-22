@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { withoutRetired, RETIRED_PERMISSIONS } = require('../utils/permissions');
 
 const userSchema = new mongoose.Schema({
   firstName: {
@@ -40,8 +41,7 @@ const userSchema = new mongoose.Schema({
       'leads.view', 'leads.create', 'leads.edit', 'leads.delete',
       'clients.view', 'clients.create', 'clients.edit', 'clients.delete',
       'credentials.view', 'credentials.create', 'credentials.edit', 'credentials.delete',
-      'projects.view', 'projects.create', 'projects.edit', 'projects.delete',
-      'boards.view', 'boards.create', 'boards.edit', 'boards.delete', // projects.* kept until scripts/cleanup-legacy-projects.js
+      'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
@@ -118,6 +118,11 @@ userSchema.virtual('fullName').get(function() {
   return `${this.firstName} ${this.lastName}`;
 });
 
+// Permissions of the removed Projects feature may still be stored on old users: drop them instead of failing validation
+userSchema.pre('validate', function() {
+  if ((this.permissions || []).some((p) => RETIRED_PERMISSIONS.includes(p))) this.permissions = withoutRetired(this.permissions);
+});
+
 // Hash password before saving
 userSchema.pre('save', async function() {
     if (!this.isModified('password')) {
@@ -131,6 +136,7 @@ userSchema.pre('save', async function() {
 // Sign JWT and return
 userSchema.methods.getSignedJwtToken = function() {
   return jwt.sign({ id: this._id }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRE
   });
 };

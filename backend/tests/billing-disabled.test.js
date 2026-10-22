@@ -86,12 +86,10 @@ test('client budget summary ignores quotes and invoices (nothing is read), the r
   assert.equal(data.remaining, 1000);
 });
 
-test('admin stats still load, and the retired projects API answers 410 Gone', async () => {
+test('admin stats still load', async () => {
   const stats = await call('GET', '/admin/stats');
   assert.equal(stats.status, 200);
   assert.equal((await stats.json()).data.invoices.total, 0);
-  const gone = await call('GET', '/projects');
-  assert.equal(gone.status, 410);
 });
 
 test('nothing was written to or removed from the billing collections, and the code and models are still in the project', async () => {

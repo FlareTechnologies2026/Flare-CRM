@@ -139,7 +139,6 @@ export const boardAPI = {
   archive: (id) => api.post(`/boards/${id}/archive`),
   restore: (id) => api.post(`/boards/${id}/restore`),
   delete: (id) => api.delete(`/boards/${id}`),
-  byLegacyProject: (projectId) => api.get(`/boards/by-legacy-project/${projectId}`),
   getArchived: (id, params) => api.get(`/boards/${id}/archived`, { params }),
   getActivity: (id, params) => api.get(`/boards/${id}/activity`, { params }),
   addMember: (id, data) => api.post(`/boards/${id}/members`, data),

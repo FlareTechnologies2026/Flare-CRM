@@ -4,6 +4,7 @@ const router = express.Router();
 const broadcasts = require('../services/broadcasts');
 const kpiResults = require('../services/kpi/results');
 
+// Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) return false; // never run open: no strong secret = disabled

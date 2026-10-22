@@ -526,19 +526,23 @@ test('cards: Done writes the ledger exactly once (create in a completion list, m
 });
 
 test('backfill: creates ledger rows (with the board) for existing completed cards; safe to run twice', async () => {
-  const { run } = require('../scripts/backfill-kpi-sources');
+  const { run } = require('../dangerous-scripts/backfill-kpi-sources');
   const u = await mkUser('u@x.com');
   const board = await mkBoard({ members: [u] });
   await mkCard(board, [u], { status: 'done', doneAt: new Date('2026-10-10T10:00:00Z'), deadline: new Date('2026-10-09T10:00:00Z') });
   await mkCard(board, [u], { status: 'done', doneAt: new Date('2026-10-11T10:00:00Z') });
   await mkCard(board, [u]);
 
-  const first = await run();
+  const dry = await run();
+  assert.deepEqual(dry.cards, { scanned: 2, created: 2 }); // dry run counts but writes nothing
+  assert.equal(await CardCompletion.countDocuments(), 0);
+
+  const first = await run({ apply: true });
   assert.deepEqual(first.cards, { scanned: 2, created: 2 });
   assert.deepEqual((await CardCompletion.find().sort({ doneAt: 1 })).map((c) => c.onTime), [false, null]);
   assert.ok((await CardCompletion.find()).every((c) => String(c.board) === String(board._id)));
 
-  const second = await run();
+  const second = await run({ apply: true });
   assert.deepEqual(second.cards, { scanned: 2, created: 0 });
   assert.equal(await CardCompletion.countDocuments(), 2);
 });

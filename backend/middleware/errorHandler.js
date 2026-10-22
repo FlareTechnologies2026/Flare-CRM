@@ -78,9 +78,14 @@ const errorHandler = (err, req, res, next) => {
     error = new AppError(message, 401);
   }
 
-  res.status(error.statusCode || 500).json({
+  const statusCode = error.statusCode || 500;
+  // In production an unexpected server error (database driver, TypeError...) never shows its internal message.
+  // Errors we raise on purpose (AppError) keep their message.
+  const hideMessage = process.env.NODE_ENV === 'production' && statusCode >= 500 && !error.isOperational;
+
+  res.status(statusCode).json({
     success: false,
-    message: error.message || 'Server Error',
+    message: hideMessage ? 'Something went wrong on our side. Please try again later.' : (error.message || 'Server Error'),
     ...(error.errorCode && { code: error.errorCode }),
     ...(Array.isArray(error.errors) && { errors: error.errors }),
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack })

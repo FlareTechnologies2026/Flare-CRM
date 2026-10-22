@@ -12,6 +12,8 @@ on:
     - cron: '0 19 * * *'
   workflow_dispatch: {}
 
+permissions: {}
+
 concurrency:
   group: kpi-period-close
   cancel-in-progress: false

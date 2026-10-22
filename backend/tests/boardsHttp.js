@@ -16,7 +16,6 @@ async function startApp() {
   app.use('/api/boards', routes.boards);
   app.use('/api/lists', routes.lists);
   app.use('/api/cards', routes.cards);
-  app.use('/api/projects', require('../routes/projectsGone'));
   app.use(require('../middleware/errorHandler').errorHandler);
   const srv = http.createServer(app).listen(0);
   const base = `http://127.0.0.1:${srv.address().port}/api`;

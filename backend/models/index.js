@@ -4,7 +4,6 @@ const JobRole = require('./JobRole');
 const Service = require('./Service');
 const Lead = require('./Lead');
 const Client = require('./Client');
-const Project = require('./Project');
 const Board = require('./Board');
 const BoardList = require('./BoardList');
 const Card = require('./Card');
@@ -37,7 +36,6 @@ module.exports = {
   Service,
   Lead,
   Client,
-  Project,
   Board,
   BoardList,
   Card,

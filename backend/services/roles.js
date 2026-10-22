@@ -5,7 +5,7 @@ const Role = require('../models/Role');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { AppError } = require('../middleware/errorHandler');
-const { PERMISSIONS } = require('../utils/permissions');
+const { PERMISSIONS, withoutRetired } = require('../utils/permissions');
 const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
 
 const SUPERADMIN = 'superadmin';
@@ -59,6 +59,7 @@ function cleanDescription(value) {
 
 function cleanPermissions(value) {
   if (!Array.isArray(value)) throw new AppError('Permissions must be a list.', 400);
+  value = withoutRetired(value); // permissions of the removed Projects feature are dropped, not an error
   const unknown = value.filter((p) => !PERMISSIONS.includes(p));
   if (unknown.length) throw new AppError(`Unknown permission: ${unknown[0]}.`, 400);
   return PERMISSIONS.filter((p) => value.includes(p)); // de-duplicated, in catalogue order
@@ -213,5 +214,5 @@ async function assertNotLastSuperadmin(userId) {
 module.exports = {
   SUPERADMIN, SYSTEM_KEYS,
   ensureSystemRoles, listRoles, assertRoleExists, defaultPermissionsFor, roleNameFor,
-  createRole, updateRole, removeRole, assertNotLastSuperadmin
+  createRole, updateRole, removeRole, assertNotLastSuperadmin, cleanPermissions
 };

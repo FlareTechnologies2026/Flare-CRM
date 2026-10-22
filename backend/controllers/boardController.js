@@ -103,14 +103,6 @@ exports.getBoard = asyncHandler(async (req, res) => {
   });
 });
 
-// @route GET /api/boards/by-legacy-project/:projectId
-exports.byLegacyProject = asyncHandler(async (req, res) => {
-  if (!/^[0-9a-fA-F]{24}$/.test(req.params.projectId)) throw new AppError('Board not found', 404);
-  const board = await Board.findOne({ legacyProject: req.params.projectId }).select('_id');
-  if (!board) throw new AppError('Board not found', 404);
-  ok(res, { boardId: board._id });
-});
-
 // @route PUT /api/boards/:boardId
 exports.updateBoard = asyncHandler(async (req, res) => {
   const board = await loadBoardForUser(req.user, req.params.boardId, 'admin');

@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV === 'development';
 // General API rate limiter
 const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
-  max: isDev ? 1000 : (parseInt(process.env.RATE_LIMIT_MAX) || 100),
+  max: isDev ? 1000 : (parseInt(process.env.RATE_LIMIT_MAX) || 1000), // a page load makes many calls and an office shares one IP
   message: {
     success: false,
     message: 'Too many requests from this IP, please try again later'

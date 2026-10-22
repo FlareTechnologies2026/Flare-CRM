@@ -233,11 +233,6 @@ const quoteSchema = new mongoose.Schema({
     type: String
   },
 
-  // Converted Project
-  convertedToProject: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project'
-  },
   convertedToBoard: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Board'

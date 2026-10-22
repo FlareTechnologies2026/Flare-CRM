@@ -1,12 +1,13 @@
 // Read-only report: stored files that no entry references, and entries whose file is missing.
-// Run before any storage migration:  node scripts/report-orphan-files.js
-require('dotenv').config();
+// Run before any storage migration:  npm run report:orphan-files   (needs MONGODB_URI set in the shell; reads only)
 const mongoose = require('mongoose');
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
 const fileStorage = require('../services/fileStorage');
+const { assertSafeToRun } = require('../utils/safeScript');
 
 async function main() {
+  assertSafeToRun({ scriptName: 'report-orphan-files' });
   await mongoose.connect(process.env.MONGODB_URI);
   const referenced = new Map(); // "driver:key" -> where
   for (const [Model, label] of [[Lead, 'lead'], [Client, 'client']]) {
@@ -30,8 +31,12 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  try { await mongoose.disconnect(); } catch (_) {}
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(async (err) => {
+    console.error(err.message);
+    try { await mongoose.disconnect(); } catch (_) {}
+    process.exit(1);
+  });
+}
+
+module.exports = { main };

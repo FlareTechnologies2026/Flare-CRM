@@ -6,3 +6,23 @@ dist/
 .env.*.local
 .DS_Store
 npm-debug.log*
+backend/uploads/
+
+# Backups, archives and exports (never commit customer data or database dumps)
+*.archive
+*.bson
+*.dump
+*.gz
+backups/
+*.csv.bak
+
+# Environment files (only the example is tracked)
+.env*
+!.env.example
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
