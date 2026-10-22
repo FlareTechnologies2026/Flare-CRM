@@ -40,7 +40,7 @@ const LINK = { title: 'Project brief', driveLink: 'https://drive.google.com/file
 
 test('add, edit and delete a link; the lead payload carries them', async () => {
   const editor = await mkUser('e@x.com', { permissions: ['leads.view', 'leads.edit'] });
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
 
   const added = await api('POST', `/leads/${lead._id}/documentation`, editor, LINK);
   assert.equal(added.status, 201);
@@ -62,7 +62,7 @@ test('add, edit and delete a link; the lead payload carries them', async () => {
 
 test('validation: title, http(s) link and description length', async () => {
   const editor = await mkUser('e@x.com', { permissions: ['leads.view', 'leads.edit'] });
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const post = (body) => api('POST', `/leads/${lead._id}/documentation`, editor, body);
   assert.equal((await post({ ...LINK, title: '' })).status, 400);
   assert.equal((await post({ ...LINK, driveLink: 'javascript:alert(1)' })).status, 400);
@@ -75,8 +75,8 @@ test('validation: title, http(s) link and description length', async () => {
 test('needs leads.edit; entries are scoped to their own lead; unknown ids are 404', async () => {
   const editor = await mkUser('e@x.com', { permissions: ['leads.view', 'leads.edit'] });
   const viewer = await mkUser('v@x.com', { permissions: ['leads.view'] });
-  const a = await mkLead();
-  const b = await mkLead();
+  const a = await mkLead({ assignedTo: editor._id });
+  const b = await mkLead({ assignedTo: editor._id });
 
   assert.equal((await api('POST', `/leads/${a._id}/documentation`, viewer, LINK)).status, 403);
   const docId = (await api('POST', `/leads/${a._id}/documentation`, editor, LINK)).body.data[0]._id;

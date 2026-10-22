@@ -12,7 +12,7 @@ import { chartColors } from './reportUtils';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
-const CATEGORY_LABEL = { custom_development: 'Custom Development', general_marketing: 'General Marketing', uncategorised: 'Uncategorised' };
+const CATEGORY_LABEL = { custom_development: 'Custom Development', general_marketing: 'General Marketing', cosmo: 'Cosmo', uncategorised: 'Uncategorised' };
 const pretty = (k, map) => (map && map[k]) || String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const th = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400';
 const td = 'px-3 py-2 text-gray-700 dark:text-gray-200';

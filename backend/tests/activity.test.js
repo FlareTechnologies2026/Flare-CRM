@@ -71,7 +71,7 @@ const sendTo = async (over) => {
 
 // ---- lead category: validation ------------------------------------------------------------------
 test('category is mandatory and limited to the two values (validator)', () => {
-  const ok = { firstName: 'A', lastName: 'B', email: 'a@x.com', company: 'Co' };
+  const ok = { firstName: 'A', lastName: 'B', email: 'a@x.com', company: 'Co', phone: '+91 98765 43210', source: 'referral', servicesInterested: ['a'.repeat(24)], expectedCloseDate: '2099-01-01', nextFollowUpDate: '2099-01-01', assignedTo: 'b'.repeat(24) };
   for (const c of LEAD_CATEGORIES) assert.equal(schemas.createLead.validate({ ...ok, category: c }).error, undefined);
   const missing = schemas.createLead.validate(ok);
   assert.match(missing.error.message, /category is required/i);
@@ -79,8 +79,10 @@ test('category is mandatory and limited to the two values (validator)', () => {
     assert.ok(schemas.createLead.validate({ ...ok, category: bad }).error, `rejects ${JSON.stringify(bad)}`);
   }
   // company leads need it too
-  assert.ok(schemas.createLead.validate({ entityType: 'company', email: 'a@x.com', company: 'Co' }).error);
-  assert.equal(schemas.createLead.validate({ entityType: 'company', email: 'a@x.com', company: 'Co', category: 'general_marketing' }).error, undefined);
+  const { firstName, lastName, ...companyOk } = ok;
+  assert.ok(schemas.createLead.validate({ ...companyOk, entityType: 'company' }).error);
+  assert.equal(schemas.createLead.validate({ ...companyOk, entityType: 'company', category: 'general_marketing' }).error, undefined);
+  assert.match(schemas.createLead.validate({ ...ok, category: 'nope' }).error.message, /Custom Development, General Marketing or Cosmo/);
   // edits may change it but never clear it or set an unknown value
   assert.equal(schemas.updateLead.validate({ category: 'general_marketing' }).error, undefined);
   assert.ok(schemas.updateLead.validate({ category: 'bogus' }).error);
@@ -110,7 +112,7 @@ test('picker: category filter and counts come from the server; investors are una
   await seedLeads();
   const all = await rec.searchRecipients({ kind: 'lead', search: '' });
   assert.equal(all.total, 5);
-  assert.deepEqual(all.categoryCounts, { all: 5, custom_development: 2, general_marketing: 2, uncategorized: 1 });
+  assert.deepEqual(all.categoryCounts, { all: 5, custom_development: 2, general_marketing: 2, cosmo: 0, uncategorized: 1 });
   const cd = await rec.searchRecipients({ kind: 'lead', category: 'custom_development' });
   assert.deepEqual(cd.items.map((i) => i.email).sort(), ['cd1@x.com', 'cd2@x.com']);
   assert.ok(cd.items.every((i) => i.category === 'custom_development'));
@@ -394,7 +396,8 @@ test('lead endpoints: category required on create, filter by category, bulk-assi
     const editor = await token('fte', ['leads.view', 'leads.create', 'leads.edit']);
     const viewer = await token('fte', ['leads.view']);
     const call = (method, url, t, body) => fetch(base + url, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: body ? JSON.stringify(body) : undefined });
-    const payload = { firstName: 'A', lastName: 'B', email: 'new@x.com', company: 'Co' };
+    const owner = await User.findOne();
+    const payload = { firstName: 'A', lastName: 'B', email: 'new@x.com', company: 'Co', phone: '+91 98765 43210', source: 'referral', servicesInterested: [String(new mongoose.Types.ObjectId())], expectedCloseDate: '2099-01-01', nextFollowUpDate: '2099-01-01', assignedTo: String(owner._id) };
 
     const noCat = await call('POST', '/leads', editor, payload);
     assert.equal(noCat.status, 400);
@@ -418,7 +421,7 @@ test('lead endpoints: category required on create, filter by category, bulk-assi
 
     // editing keeps the category unless it is deliberately changed
     const id = (await Lead.findOne({ email: 'new@x.com' }))._id;
-    assert.equal((await call('PUT', `/leads/${id}`, editor, { phone: '123' })).status, 200);
+    assert.equal((await call('PUT', `/leads/${id}`, editor, { phone: '+91 98765 43211' })).status, 200);
     assert.equal((await Lead.findById(id)).category, 'custom_development');
     assert.equal((await call('PUT', `/leads/${id}`, editor, { category: 'general_marketing' })).status, 200);
     assert.equal((await Lead.findById(id)).category, 'general_marketing');

@@ -1,0 +1,41 @@
+# Sends the morning lead emails: a summary for the CEO and a digest for each lead owner, from 09:00 IST.
+# GitHub's scheduler runs in UTC and can start late, so it fires every 15 minutes until about noon IST. The server
+# decides what to send: each email is claimed first, so a repeat run sends nothing twice, and a failed one is retried.
+# Before 09:00 IST or after 12:00 IST the endpoint does nothing.
+#
+# Repository secrets required (same ones the other schedulers use):
+#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
+name: Lead digests
+
+on:
+  schedule:
+    - cron: '30,45 3 * * *'      # 09:00 and 09:15 IST
+    - cron: '*/15 4-5 * * *'     # 09:30 to 11:15 IST
+    - cron: '0,15,30 6 * * *'    # 11:30, 11:45 and 12:00 IST
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: lead-digests
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Call the lead digest endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET repository secrets." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/lead-digests"

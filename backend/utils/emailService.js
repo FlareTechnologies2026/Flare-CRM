@@ -5,6 +5,29 @@ const Settings = require('../models/Settings');
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const stripCrlf = (v) => String(v ?? "").replace(/[\r\n]+/g, " ");
+
+// The CRM is served under /admin (see server.js)
+const appBaseUrl = () => {
+  const raw = process.env.APP_URL || (process.env.FRONTEND_URL || '').split(',')[0] || '';
+  return `${raw.trim().replace(/\/$/, '')}/admin`;
+};
+
+const leadSummaryTable = (lead) => `
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Company</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${escapeHtml(lead.company)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Contact</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${escapeHtml(lead.fullName)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Email</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${escapeHtml(lead.email)}</td></tr>
+          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Source</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${escapeHtml(lead.source)}</td></tr>
+        </table>`;
+
+const leadButton = (id) => `
+        <p style="margin-top: 20px;">
+          <a href="${appBaseUrl()}/leads/${escapeHtml(id)}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Lead</a>
+        </p>`;
+
 // Send email
 const sendEmail = async (options) => {
   try {
@@ -70,19 +93,53 @@ const emailTemplates = {
   leadAssigned: async (lead, assignedUser) => {
     return await sendEmail({
       to: assignedUser.email,
-      subject: `New Lead Assigned: ${lead.company}`,
+      subject: `New Lead Assigned: ${stripCrlf(lead.company)}`,
       html: wrapInLayout(`
         <h2>New Lead Assigned to You</h2>
-        <p>A new lead has been assigned to you:</p>
-        <table style="width: 100%; border-collapse: collapse;">
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Company</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${lead.company}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Contact</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${lead.fullName}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Email</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${lead.email}</td></tr>
-          <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Source</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${lead.source}</td></tr>
-        </table>
-        <p style="margin-top: 20px;">
-          <a href="${process.env.FRONTEND_URL}/leads/${lead._id}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Lead</a>
-        </p>
+        <p>A lead has been assigned to you:</p>
+        ${leadSummaryTable(lead)}
+        ${leadButton(lead._id)}
+      `)
+    });
+  },
+
+  // The previous owner of a lead that has just been given to someone else
+  leadUnassigned: async (lead, previousOwner, newOwnerName) => {
+    return await sendEmail({
+      to: previousOwner.email,
+      subject: `Lead reassigned: ${stripCrlf(lead.company)}`,
+      html: wrapInLayout(`
+        <h2>A lead was reassigned</h2>
+        <p>${escapeHtml(lead.company)} is now owned by ${escapeHtml(newOwnerName || 'someone else')}. You no longer need to follow it up.</p>
+        ${leadButton(lead._id)}
+      `)
+    });
+  },
+
+  // A superadmin changed a lead that someone else owns
+  leadChangedBySuperadmin: async (lead, owner, actorName, changes) => {
+    const items = (changes || []).map((c) => `<li>${escapeHtml(c)}</li>`).join('');
+    return await sendEmail({
+      to: owner.email,
+      subject: `Your lead was updated: ${stripCrlf(lead.company)}`,
+      html: wrapInLayout(`
+        <h2>Your lead was updated</h2>
+        <p>${escapeHtml(actorName || 'A superadmin')} changed ${escapeHtml(lead.company)}:</p>
+        <ul>${items}</ul>
+        ${leadButton(lead._id)}
+      `)
+    });
+  },
+
+  // CSV import: one summary per owner instead of one email per lead
+  leadsImported: async (owner, count) => {
+    return await sendEmail({
+      to: owner.email,
+      subject: `${count} lead${count === 1 ? ' was' : 's were'} imported and assigned to you`,
+      html: wrapInLayout(`
+        <h2>Leads imported</h2>
+        <p>${Number(count)} lead${count === 1 ? ' was' : 's were'} imported and assigned to you.</p>
+        <p style="margin-top: 20px;"><a href="${appBaseUrl()}/leads" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Open leads</a></p>
       `)
     });
   },
@@ -360,6 +417,9 @@ function stripHtml(html) {
 }
 
 module.exports = {
+  escapeHtml,
+  wrapInLayout,
+  appBaseUrl,
   sendEmail,
   sendTemplateEmail,
   emailTemplates

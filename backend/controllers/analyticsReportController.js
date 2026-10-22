@@ -239,3 +239,10 @@ exports.getLeadFlow = asyncHandler(async (req, res) => {
   const flow = await work.leadFlow({ period, previousPeriod });
   res.json({ success: true, data: { period: periodView(period, now), previousPeriod: periodView(previousPeriod, now), generatedAt: now, ...flow } });
 });
+
+// Lead pipeline metrics for the Reports page: stages, owners, proposals, pipeline value in rupees, overdue follow-ups,
+// conversion and average days to close. Definitions live in services/leadMetrics.js.
+exports.getLeadMetrics = asyncHandler(async (req, res) => {
+  const { from, to, owner, category } = req.query;
+  res.json({ success: true, data: await require('../services/leadMetrics').leadMetrics({ from, to, owner, category }) });
+});

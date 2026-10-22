@@ -37,61 +37,46 @@ export function parseCsv(text) {
     });
 }
 
+// Zoho "Lead Source" values and the usual spellings, mapped to the CRM's source list. Unknown values give no source,
+// so the file-level default applies (nothing is guessed).
 const SOURCE_MAP = {
   linkedin: 'linkedin',
-  'cold email outreach': 'cold_call',
+  'cold email outreach': 'cold_email',
+  'cold email': 'cold_email',
+  'cold call': 'cold_call',
   'sales email alias': 'other',
+  website: 'website',
+  'web site': 'website',
+  referral: 'referral',
+  whatsapp: 'whatsapp',
+  conference: 'conference',
+  advertisement: 'advertisement',
+  partner: 'partner',
+  other: 'other',
 };
 
-function slugify(name) {
-  const s = (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-  return s || 'lead';
-}
-
-// Maps one parsed CSV row (object keyed by header) to a leadAPI.create payload.
-// `index` is the 0-based row index; used to make placeholder emails unique.
-// Returns { payload, flags, rawName }.
+// Maps one parsed CSV row (object keyed by header) to the fields of a new lead. Nothing is invented: a missing name,
+// company, email or contact route stays missing and the row is rejected with a reason when it is reviewed or imported.
+// Returns { fields, rawName, rowNumber } where rowNumber is the row's line in the file (the header is line 1).
 export function mapLeadRow(row, index) {
-  const flags = { placeholderEmail: false, placeholderLastName: false, placeholderCompany: false };
-
-  const rawName = (row['Lead Name'] || '').trim();
+  const rawName = (row['Lead Name'] || row['Name'] || '').trim();
   const tokens = rawName.split(/\s+/).filter(Boolean);
-  const firstName = tokens[0] || 'Unknown';
-  let lastName = tokens.slice(1).join(' ');
-  if (!lastName) { lastName = '\u2014'; flags.placeholderLastName = true; }
-
-  let company = (row['Company'] || '').trim();
-  if (!company) { company = '\u2014'; flags.placeholderCompany = true; }
-
-  let email = (row['Email'] || '').trim().toLowerCase();
-  if (!email) {
-    email = `noemail.${slugify(rawName)}.${index + 1}@placeholder.example.com`;
-    flags.placeholderEmail = true;
-  }
-
-  const rawSource = (row['Lead Source'] || '').trim();
-  const source = SOURCE_MAP[rawSource.toLowerCase()] || 'other';
-
-  const tags = ['imported'];
-  if (flags.placeholderEmail) tags.push('placeholder-email');
-  if (flags.placeholderLastName) tags.push('placeholder-name');
-  if (flags.placeholderCompany) tags.push('placeholder-company');
-
-  const payload = {
-    firstName,
-    lastName,
-    email,
-    phone: (row['Phone'] || '').trim(),
-    company,
-    source,
-    priority: 'medium',
-    tags,
+  const fields = {
+    firstName: tokens[0] || '',
+    lastName: tokens.slice(1).join(' '),
+    company: (row['Company'] || '').trim(),
+    email: (row['Email'] || '').trim().toLowerCase(),
+    phone: (row['Phone'] || row['Mobile'] || '').trim(),
+    linkedinUrl: (row['LinkedIn'] || row['Linkedin'] || row['LinkedIn URL'] || '').trim(),
   };
-  if (rawSource) payload.sourceDetails = rawSource;
+  const rawSource = (row['Lead Source'] || '').trim();
+  const source = SOURCE_MAP[rawSource.toLowerCase()];
+  if (source) fields.source = source;
+  if (rawSource) fields.sourceDetails = rawSource;
   const owner = (row['Lead Owner'] || '').trim();
-  if (owner) payload.notes = `Imported from CSV. Original Lead Owner: ${owner}.`;
-
-  return { payload, flags, rawName };
+  if (owner) fields.notes = `Imported from CSV. Original Lead Owner: ${owner}.`;
+  fields.tags = ['imported'];
+  return { fields, rawName, rowNumber: index + 2 };
 }
 
 // ---------------------------------------------------------------------------------------------

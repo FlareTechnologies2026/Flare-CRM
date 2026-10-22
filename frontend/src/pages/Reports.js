@@ -6,11 +6,12 @@ import TrendsReport from '../components/reports/TrendsReport';
 import CompletenessReport from '../components/reports/CompletenessReport';
 import DeliveryReport from '../components/reports/DeliveryReport';
 import LeadFlowReport from '../components/reports/LeadFlowReport';
+import LeadPipelineReport from '../components/reports/LeadPipelineReport';
 import ExportsPanel from '../components/reports/ExportsPanel';
 
 // Filter state lives in the URL, so a copied link opens the same report. Switching report keeps the period
 // (frequency and date) and clears the filters that only mean something inside the previous report.
-const DEFAULTS = { report: 'review', frequency: 'monthly', date: '', jobRole: '', owner: '', definition: '', status: 'all', periods: '' };
+const DEFAULTS = { report: 'review', frequency: 'monthly', date: '', jobRole: '', owner: '', definition: '', status: 'all', periods: '', from: '', to: '', leadOwner: '', leadCategory: '' };
 
 const Reports = () => {
   const { user } = useAuth();
@@ -25,11 +26,12 @@ const Reports = () => {
     { key: 'completeness', label: 'Update completeness', show: viewAllKpis, Component: CompletenessReport },
     { key: 'delivery', label: 'Delivery', show: can('boards.view'), Component: DeliveryReport },
     { key: 'leads', label: 'Lead flow', show: can('leads.view'), Component: LeadFlowReport },
+    { key: 'lead-pipeline', label: 'Lead pipeline', show: can('reports.view') && can('leads.view'), Component: LeadPipelineReport },
     { key: 'exports', label: 'Data exports', show: can('reports.export'), Component: ExportsPanel },
   ].filter((r) => r.show);
 
   const current = reports.find((r) => r.key === state.report) || reports[0];
-  const choose = (key) => setState({ report: key, status: '', definition: '', board: '', periods: '' }, { replace: false });
+  const choose = (key) => setState({ report: key, status: '', definition: '', board: '', periods: '', from: '', to: '', leadOwner: '', leadCategory: '' }, { replace: false });
 
   if (!current) {
     return (

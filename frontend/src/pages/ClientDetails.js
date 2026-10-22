@@ -306,6 +306,11 @@ const ClientDetails = () => {
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{client.companyName}</h1>
             <p className="text-gray-500 dark:text-gray-400">{client.industry}</p>
+            {client.convertedFromLead?._id && (
+              <p className="text-sm mt-1">
+                <Link to={`/leads/${client.convertedFromLead._id}`} className="underline text-primary-800 dark:text-primary-300">View the lead this client came from</Link>
+              </p>
+            )}
             {budgetSummary?.allocatedBudget != null && (
               <p className="text-sm mt-1 text-amber-700 dark:text-amber-400">
                 {formatCurrency(budgetSummary.committed || 0)} of {formatCurrency(budgetSummary.allocatedBudget)} allocated

@@ -8,6 +8,7 @@ import Modal from '../components/common/Modal';
 import { adminAPI, serviceAPI } from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/dateUtils';
 import { BILLING_ENABLED } from '../config/features';
 
@@ -46,6 +47,7 @@ const Settings = () => {
           <Tab.Panel>
             <div className="space-y-6">
               <ExpenseNotificationRecipientPanel />
+              <LeadSummaryRecipientPanel />
               <SystemSettingsPanel />
             </div>
           </Tab.Panel>
@@ -571,6 +573,67 @@ const ExpenseNotificationRecipientPanel = () => {
             {saving ? 'Saving...' : 'Save'}
           </button>
         </div>
+      </CardBody>
+    </Card>
+  );
+};
+
+// Who receives the CEO's daily lead summary, sent at about 9:00 AM IST. Only a superadmin can change it.
+const LeadSummaryRecipientPanel = () => {
+  const { isSuperAdmin } = useAuth();
+  const [value, setValue] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    adminAPI.getSettings()
+      .then((response) => setValue(response.data.data?.ceo_summary_recipient?.value || ''))
+      .catch((err) => console.error('Error fetching the lead summary recipient:', err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const email = value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { setError('Enter a valid email address'); return; }
+    setError('');
+    try {
+      setSaving(true);
+      await adminAPI.updateSettings({ ceo_summary_recipient: email });
+      setValue(email);
+      toast.success('Daily lead summary recipient saved');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save the recipient');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900"></div></div>;
+
+  return (
+    <Card>
+      <CardHeader><h3 className="text-lg font-semibold">Daily lead summary</h3></CardHeader>
+      <CardBody>
+        <form onSubmit={handleSave} noValidate className="space-y-4">
+          <div>
+            <label htmlFor="ceo-summary-recipient" className="block text-sm font-medium mb-1">Recipient email</label>
+            <input
+              id="ceo-summary-recipient" type="email" className="input" value={value} disabled={!isSuperAdmin}
+              onChange={(e) => { setValue(e.target.value); setError(''); }}
+              aria-invalid={error ? true : undefined} aria-describedby={error ? 'ceo-summary-error' : 'ceo-summary-hint'}
+              placeholder="ceo@flaretechnologies.in"
+            />
+            {error
+              ? <p id="ceo-summary-error" role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{error}</p>
+              : <p id="ceo-summary-hint" className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                Gets one email every morning at about 9:00 AM IST: overdue and due-today follow-ups, yesterday's stage changes and new leads. Until a recipient is saved here, the summary goes to the default address.
+                {!isSuperAdmin && ' Only a superadmin can change this.'}
+              </p>}
+          </div>
+          {isSuperAdmin && <div className="flex justify-end"><button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving...' : 'Save'}</button></div>}
+        </form>
       </CardBody>
     </Card>
   );

@@ -40,4 +40,14 @@ const kpiCompleteness = Joi.object({ frequency, date, periods: count, jobRole })
 const delivery = Joi.object({ frequency, date, board: objectId, owner: objectId });
 const leads = Joi.object({ frequency, date });
 
-module.exports = { teamOverview, teamMembers, teamMember, kpiReview, kpiTrends, kpiCompleteness, delivery, leads };
+const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+const dateKey = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).messages({ '*': 'Dates must look like 2026-10-22.' });
+// Lead pipeline view: owner and category filter every figure; the dates only apply to the closed (Won/Lost) figures
+const leadMetrics = Joi.object({
+  from: dateKey,
+  to: dateKey,
+  owner: Joi.alternatives(objectId, Joi.string().valid('unassigned')).messages({ '*': 'Choose a team member or Unassigned.' }),
+  category: Joi.string().valid(...LEAD_CATEGORIES, 'uncategorised', 'uncategorized').messages({ '*': 'Choose a valid category.' })
+}).custom((v, helpers) => (v.from && v.to && v.from > v.to ? helpers.message('The start date must be on or before the end date.') : v));
+
+module.exports = { teamOverview, teamMembers, teamMember, kpiReview, kpiTrends, kpiCompleteness, delivery, leads, leadMetrics };

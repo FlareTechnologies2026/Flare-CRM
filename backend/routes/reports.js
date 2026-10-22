@@ -21,6 +21,7 @@ router.get('/kpi/review.csv', exportLimiter, checkPermission('reports.export'), 
 router.get('/kpi/trends', checkPermission('reports.view'), a.requireKpiViewAll, validate(v.kpiTrends, 'query'), a.getKpiTrends);
 router.get('/kpi/completeness', checkPermission('reports.view'), a.requireKpiViewAll, validate(v.kpiCompleteness, 'query'), a.getKpiCompleteness);
 router.get('/delivery', checkPermission('reports.view'), checkPermission('boards.view'), validate(v.delivery, 'query'), a.getDelivery);
+router.get('/lead-metrics', checkPermission('reports.view'), checkPermission('leads.view'), validate(v.leadMetrics, 'query'), a.getLeadMetrics);
 router.get('/leads', checkPermission('reports.view'), checkPermission('leads.view'), validate(v.leads, 'query'), a.getLeadFlow);
 
 router.get('/sales-pipeline', checkPermission('reports.view'), getSalesPipelineReport);

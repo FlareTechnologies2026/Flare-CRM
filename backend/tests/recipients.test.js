@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
-process.env.FROM_EMAIL = 'news@example.com';
+process.env.FROM_EMAIL = 'news@acme.in';
 process.env.FROM_NAME = 'Flare Test';
 
 const Broadcast = require('../models/Broadcast');
@@ -111,7 +111,7 @@ test('manual field: max 10 UNIQUE addresses, normalised, invalid rejected', () =
   assert.equal(rec.cleanManualEmails([...ten, ' P0@X.com ', 'p1@x.com']).length, 10); // duplicates don't use slots
   assert.throws(() => rec.cleanManualEmails([...ten, 'eleven@x.com']), (e) => e.statusCode === 400 && e.errors[0].field === 'manualEmails');
   assert.throws(() => rec.cleanManualEmails(['nope']), /valid email/i);
-  assert.deepEqual(rec.cleanManualEmails(['  Person@Example.com ', 'person@example.com']), ['person@example.com']);
+  assert.deepEqual(rec.cleanManualEmails(['  Person@Acme.in ', 'person@acme.in']), ['person@acme.in']);
   // local-part dots / plus tags are NOT collapsed
   assert.deepEqual(rec.cleanManualEmails(['a.b@x.com', 'ab@x.com', 'ab+t@x.com']).length, 3);
 });
@@ -130,22 +130,22 @@ test('manual address that is not in the CRM is sent to, without creating a Lead 
 
 // ---- de-duplication: examples A-F ----------------------------------------------------------------
 test('A/B/C/D/F: an address reachable through several sources gets exactly one email', async () => {
-  const lead = await mkLead('person@example.com', { firstName: 'Pat' });
-  const inv = await mkInvestor('person@example.com'); // C: same address as a Lead and an Investor
-  const other = await mkInvestor('other@example.com');
+  const lead = await mkLead('person@acme.in', { firstName: 'Pat' });
+  const inv = await mkInvestor('person@acme.in'); // C: same address as a Lead and an Investor
+  const other = await mkInvestor('other@acme.in');
   const b = await create({
-    manualEmails: ['Person@Example.com ', 'PERSON@example.com', ' person@example.com', 'fresh@new.com'], // A, B, D, F, E
+    manualEmails: ['Person@Acme.in ', 'PERSON@acme.in', ' person@acme.in', 'fresh@new.com'], // A, B, D, F, E
     leadIds: [String(lead._id)],
     investorIds: [String(inv._id), String(other._id)],
   });
   assert.deepEqual(b.audienceSummary, { manual: 2, leads: 1, investors: 2, unique: 3 });
   const sender = fakeSender();
   const done = await svc.sendNow(admin, b.id, { sender, ...FAST });
-  assert.deepEqual(sentTo(sender), ['fresh@new.com', 'other@example.com', 'person@example.com']);
+  assert.deepEqual(sentTo(sender), ['fresh@new.com', 'other@acme.in', 'person@acme.in']);
   assert.equal(done.recipientCount, 3);
   assert.equal(done.sentCount, 3);
   // first name is taken from the Lead (precedence Lead > Investor > manual)
-  const personMail = sender.calls.flatMap((c) => c.emails).find((e) => e.to[0] === 'person@example.com');
+  const personMail = sender.calls.flatMap((c) => c.emails).find((e) => e.to[0] === 'person@acme.in');
   assert.equal(personMail.subject, 'Hi Pat');
 });
 
@@ -238,10 +238,11 @@ test('select-all scope = everything matching the tab + search that has a valid e
 
 // ---- individual vs company ---------------------------------------------------------------------------
 test('entityType: legacy leads are individuals; a company lead needs only a company; type is fixed after creation', async () => {
-  assert.ok(schemas.createLead.validate({ firstName: 'A', email: 'a@x.com', company: 'Co', category: 'general_marketing' }).error); // individual needs last name
-  const c = schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', company: 'Globex', category: 'general_marketing' });
+  const rest = { category: 'general_marketing', phone: '+91 98765 43210', source: 'referral', servicesInterested: ['a'.repeat(24)], expectedCloseDate: '2099-01-01', nextFollowUpDate: '2099-01-01', assignedTo: 'b'.repeat(24) };
+  assert.ok(schemas.createLead.validate({ firstName: 'A', email: 'a@x.com', company: 'Co', ...rest }).error); // individual needs last name
+  const c = schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', company: 'Globex', ...rest });
   assert.equal(c.error, undefined);
-  assert.ok(schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', category: 'general_marketing' }).error); // company name still required
+  assert.ok(schemas.createLead.validate({ entityType: 'company', email: 'info@globex.com', ...rest }).error); // company name still required
 
   const company = await Lead.create({ entityType: 'company', email: 'info@globex.com', company: 'Globex' });
   assert.equal(company.fullName, 'Globex');

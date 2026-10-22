@@ -64,7 +64,7 @@ const editorUser = () => mkUser('e@x.com', { permissions: ['leads.view', 'leads.
 
 test('uploads a PDF: 201, entry holds metadata only, bytes land in storedfiles', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const res = await upload(lead._id, editor, { fields: { description: 'Q4 plan' } });
   assert.equal(res.status, 201);
   const entry = res.body.data[0];
@@ -82,7 +82,7 @@ test('uploads a PDF: 201, entry holds metadata only, bytes land in storedfiles',
 
 test('rejects bad uploads', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   assert.equal((await upload(lead._id, editor, { buffer: Buffer.from('MZ not a pdf at all'), name: 'evil.pdf' })).status, 400);
   assert.equal((await upload(lead._id, editor, { type: 'text/plain' })).status, 400);
   assert.equal((await upload(lead._id, editor, { buffer: Buffer.alloc(0) })).status, 400);
@@ -93,7 +93,7 @@ test('rejects bad uploads', async () => {
 
 test('over-size is 413, over quota is 413, 11th file is 400', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
 
   process.env.DOCUMENT_MAX_MB = '0.001'; // ~1 KB
   const big = await upload(lead._id, editor, { buffer: pdf('x'.repeat(5000)) });
@@ -121,7 +121,7 @@ test('download: right bytes and headers, inline vs attachment, scoping and permi
   const editor = await editorUser();
   const viewer = await mkUser('v@x.com', { permissions: ['leads.view'] });
   const nobody = await mkUser('n@x.com', { permissions: [] });
-  const a = await mkLead();
+  const a = await mkLead({ assignedTo: editor._id });
   const b = await mkLead();
   const buffer = pdf('hello');
   const docId = (await upload(a._id, editor, { buffer })).body.data[0]._id;
@@ -146,7 +146,7 @@ test('download: right bytes and headers, inline vs attachment, scoping and permi
 
 test('a damaged stored file is a 500, not served', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const res = await upload(lead._id, editor);
   await StoredFile.updateOne({}, { $set: { data: Buffer.from('%PDF-tampered') } });
   const dl = await raw('GET', `/leads/${lead._id}/documentation/${res.body.data[0]._id}/file`, editor);
@@ -156,7 +156,7 @@ test('a damaged stored file is a 500, not served', async () => {
 
 test('edit: title and description only on a file; legacy link entries (no kind) still work', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const docId = (await upload(lead._id, editor)).body.data[0]._id;
   const ok = await api('PUT', `/leads/${lead._id}/documentation/${docId}`, editor, { title: 'Renamed', description: 'v2' });
   assert.equal(ok.status, 200);
@@ -173,7 +173,7 @@ test('edit: title and description only on a file; legacy link entries (no kind) 
 
 test('remove: entry disappears, bytes are kept but flagged', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const docId = (await upload(lead._id, editor)).body.data[0]._id;
   const res = await api('DELETE', `/leads/${lead._id}/documentation/${docId}`, editor);
   assert.deepEqual(res.body.data, []);
@@ -186,7 +186,7 @@ test('remove: entry disappears, bytes are kept but flagged', async () => {
 
 test('purge job: removes old unreferenced rows, keeps young ones and referenced ones', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const kept = (await upload(lead._id, editor, { name: 'kept.pdf' })).body.data[0];
   const old = (await upload(lead._id, editor, { name: 'old.pdf' })).body.data[1];
   const young = (await upload(lead._id, editor, { name: 'young.pdf' })).body.data[2];
@@ -214,7 +214,8 @@ test('converting a lead carries files to the client, bytes identical, nothing fl
 
   const res = await api('POST', `/leads/${lead._id}/convert`, boss);
   assert.ok([200, 201].includes(res.status));
-  assert.equal(await Lead.findById(lead._id), null);
+  const kept = await Lead.findById(lead._id); // the lead stays, linked to its client
+  assert.ok(kept);
   const client = await Client.findOne({ companyName: 'Acme Co' });
   const entry = client.documentation[0];
   assert.equal(entry.kind, 'file');
@@ -247,7 +248,7 @@ test('hard-deleting a lead (superadmin) flags its files; soft delete leaves them
 
 test('if the lead cannot be saved after storing, no orphan file remains', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   const original = Lead.prototype.save;
   Lead.prototype.save = async function () { throw new Error('boom'); };
   try {
@@ -261,7 +262,7 @@ test('if the lead cannot be saved after storing, no orphan file remains', async 
 
 test('lead list and detail never include file bytes', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   await upload(lead._id, editor);
   for (const url of ['/leads', `/leads/${lead._id}`]) {
     const res = await raw('GET', url, editor);
@@ -274,7 +275,7 @@ test('lead list and detail never include file bytes', async () => {
 
 test('usage endpoint reports numbers only', async () => {
   const editor = await editorUser();
-  const lead = await mkLead();
+  const lead = await mkLead({ assignedTo: editor._id });
   await upload(lead._id, editor);
   const res = await api('GET', '/documents/usage', editor);
   assert.equal(res.status, 200);

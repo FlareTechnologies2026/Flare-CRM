@@ -1,10 +1,14 @@
 const mongoose = require('mongoose');
 const documentationSchema = require('./documentationSchema');
+const { STAGE_VALUES, normalizeStage } = require('../utils/leadStages');
+const { DATE_KEY_RE } = require('../utils/istDate');
+const { scoreLead } = require('../utils/leadScore');
+const { phoneKey, linkedinKey } = require('../utils/leadKeys');
 
 const activitySchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ['note', 'call', 'email', 'meeting', 'status_change', 'assignment'],
+    enum: ['note', 'call', 'email', 'whatsapp', 'meeting', 'status_change', 'assignment', 'lead_created', 'proposal', 'follow_up', 'duplicate_dismissed'],
     required: true
   },
   description: {
@@ -17,12 +21,26 @@ const activitySchema = new mongoose.Schema({
   },
   metadata: {
     type: mongoose.Schema.Types.Mixed
+  },
+  // When it actually happened (may be backdated, never in the future). createdAt records when it was logged.
+  occurredAt: {
+    type: Date,
+    default: Date.now
+  },
+  subject: { type: String, trim: true, maxlength: 200 },
+  link: {
+    type: String,
+    trim: true,
+    maxlength: 2000,
+    validate: { validator: (v) => !v || /^https?:\/\/\S+$/i.test(v), message: 'Link must be a valid http(s) URL' }
   }
 }, {
   timestamps: true
 });
 
 const { LEAD_CATEGORIES } = require('../utils/leadCategories');
+
+const LOST_REASON_CODES = ['price_too_high', 'chose_competitor', 'no_response', 'not_a_fit', 'budget_or_timing', 'in_house', 'other'];
 
 const isCompanyEntity = function() { return this.entityType === 'company'; };
 
@@ -58,11 +76,16 @@ const leadSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Email is required'],
     lowercase: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please provide a valid email']
   },
   phone: {
     type: String,
     trim: true
+  },
+  linkedinUrl: {
+    type: String,
+    trim: true,
+    maxlength: 300
   },
   jobTitle: {
     type: String,
@@ -91,7 +114,7 @@ const leadSchema = new mongoose.Schema({
   // Lead Details
   source: {
     type: String,
-    enum: ['website', 'referral', 'linkedin', 'cold_call', 'conference', 'advertisement', 'partner', 'other'],
+    enum: ['website', 'referral', 'linkedin', 'cold_call', 'cold_email', 'whatsapp', 'conference', 'advertisement', 'partner', 'other'],
     default: 'website'
   },
   sourceDetails: {
@@ -100,13 +123,16 @@ const leadSchema = new mongoose.Schema({
   },
   stage: {
     type: String,
-    enum: ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'],
+    enum: STAGE_VALUES,
     default: 'new'
   },
+  // One entry per stage change (older records may hold duplicates and legacy stage names: reads normalize, never rewrite).
   stageHistory: [{
     stage: String,
     changedAt: { type: Date, default: Date.now },
-    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    reasonCode: String,
+    note: String
   }],
 
   // Lead Scoring
@@ -140,6 +166,23 @@ const leadSchema = new mongoose.Schema({
     enum: ['immediate', '1_month', '1_3_months', '3_6_months', '6_12_months', 'not_sure'],
   },
 
+  // Date-only fields: 'YYYY-MM-DD', the calendar date in IST (see utils/istDate.js)
+  expectedCloseDate: { type: String, match: [DATE_KEY_RE, 'Expected close date must be a date (YYYY-MM-DD)'] },
+  nextFollowUpDate: { type: String, match: [DATE_KEY_RE, 'Next follow-up date must be a date (YYYY-MM-DD)'] },
+
+  // The current proposal (one per lead; a change overwrites it)
+  proposal: {
+    amount: { type: Number, min: 0 },
+    currency: { type: String, enum: ['INR', 'USD'] },
+    date: { type: String, match: [DATE_KEY_RE, 'Proposal date must be a date (YYYY-MM-DD)'] }
+  },
+
+  // Normalised copies of phone and LinkedIn, kept in step on every save, used to find possible duplicates
+  phoneKey: { type: String },
+  linkedinKey: { type: String },
+  // Leads a person marked "not a duplicate" of this one (evaluated in both directions)
+  dismissedDuplicates: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Lead' }],
+
   // Assignment
   assignedTo: {
     type: mongoose.Schema.Types.ObjectId,
@@ -172,9 +215,22 @@ const leadSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  // Legacy free-text reason: kept as is. Shown as "Other" when there is no lostReasonCode.
   lostReason: {
     type: String,
     trim: true
+  },
+  lostReasonCode: {
+    type: String,
+    enum: LOST_REASON_CODES
+  },
+  lostNote: {
+    type: String,
+    trim: true,
+    maxlength: [100, 'The lost note can be at most 100 characters']
+  },
+  lostAt: {
+    type: Date
   },
   wonDate: {
     type: Date
@@ -214,58 +270,58 @@ leadSchema.index({
 leadSchema.index({ isActive: 1, entityType: 1, createdAt: -1 });
 leadSchema.index({ email: 1 });
 leadSchema.index({ isActive: 1, category: 1, createdAt: -1 });
+leadSchema.index({ assignedTo: 1, stage: 1, nextFollowUpDate: 1 });
+leadSchema.index({ phoneKey: 1 });
+leadSchema.index({ linkedinKey: 1 });
 
-// Pre-save middleware to track stage changes
+// Records saved before the pipeline revamp may still hold a legacy stage name. Present it under its new name in memory,
+// so a later save writes the new name and enum validation passes. $locals.loadedStage lets the save hook tell this
+// silent rename from a real stage change.
+leadSchema.post('init', function() {
+  const current = normalizeStage(this.stage);
+  this.$locals.loadedStage = current;
+  if (current !== this.stage) this.stage = current;
+});
+
+// The single writer of stageHistory: exactly one entry per stage change. Callers pass who made it (and a Lost reason)
+// through $locals.stageChange = { by, reasonCode, note }.
 leadSchema.pre('save', function(next) {
-  if (this.isModified('stage') && !this.isNew) {
+  const change = this.$locals.stageChange || {};
+  const isChange = this.isNew ? true : this.isModified('stage') && this.stage !== this.$locals.loadedStage;
+  if (isChange) {
     this.stageHistory.push({
       stage: this.stage,
-      changedAt: new Date()
+      changedAt: new Date(),
+      changedBy: change.by,
+      reasonCode: change.reasonCode,
+      note: change.note
     });
   }
+  this.$locals.stageChange = undefined;
   next();
 });
 
-// Calculate lead score
-leadSchema.methods.calculateScore = function() {
-  let score = 0;
-  const breakdown = { budget: 0, authority: 0, need: 0, timeline: 0 };
+// Duplicate-detection keys follow the phone and LinkedIn values, whichever path saved the lead
+leadSchema.pre('save', function(next) {
+  this.phoneKey = phoneKey(this.phone);
+  this.linkedinKey = linkedinKey(this.linkedinUrl);
+  next();
+});
 
-  // Budget scoring (25 points max)
-  if (this.estimatedBudget?.max) {
-    if (this.estimatedBudget.max >= 100000) breakdown.budget = 25;
-    else if (this.estimatedBudget.max >= 50000) breakdown.budget = 20;
-    else if (this.estimatedBudget.max >= 25000) breakdown.budget = 15;
-    else if (this.estimatedBudget.max >= 10000) breakdown.budget = 10;
-    else breakdown.budget = 5;
-  }
+leadSchema.post('save', function() {
+  this.$locals.loadedStage = this.stage;
+});
 
-  // Authority scoring based on job title (25 points max)
-  const executiveTitles = ['ceo', 'cto', 'cio', 'vp', 'director', 'head', 'chief'];
-  if (this.jobTitle) {
-    const title = this.jobTitle.toLowerCase();
-    if (executiveTitles.some(t => title.includes(t))) breakdown.authority = 25;
-    else if (title.includes('manager')) breakdown.authority = 15;
-    else breakdown.authority = 10;
-  }
+leadSchema.statics.LOST_REASON_CODES = LOST_REASON_CODES;
 
-  // Need scoring based on services (25 points max)
-  if (this.servicesInterested?.length) {
-    breakdown.need = Math.min(25, this.servicesInterested.length * 8);
-  }
-
-  // Timeline scoring (25 points max)
-  const timelineScores = {
-    'immediate': 25,
-    '1_month': 20,
-    '1_3_months': 15,
-    '3_6_months': 10,
-    '6_12_months': 5,
-    'not_sure': 3
-  };
-  breakdown.timeline = timelineScores[this.expectedTimeline] || 0;
-
-  score = breakdown.budget + breakdown.authority + breakdown.need + breakdown.timeline;
+// Calculate lead score (see utils/leadScore.js). Pass the current USD to INR rate to value a dollar proposal.
+leadSchema.methods.calculateScore = function(usdToInr) {
+  const { score, breakdown } = scoreLead({
+    proposal: this.proposal,
+    expectedCloseDate: this.expectedCloseDate,
+    jobTitle: this.jobTitle,
+    servicesCount: this.servicesInterested?.length
+  }, { usdToInr });
 
   this.score = score;
   this.scoreBreakdown = breakdown;
