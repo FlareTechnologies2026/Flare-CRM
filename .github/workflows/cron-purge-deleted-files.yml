@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: read
-
+
 concurrency:
   group: cron-purge-deleted-files
   cancel-in-progress: false

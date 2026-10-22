@@ -12,7 +12,7 @@ on:
   workflow_dispatch: {}
 
 permissions: {}
-
+
 concurrency:
   group: broadcast-scheduler
   cancel-in-progress: false

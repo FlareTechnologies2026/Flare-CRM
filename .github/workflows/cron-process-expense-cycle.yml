@@ -9,7 +9,7 @@ on:
 
 permissions:
   contents: read
-
+
 concurrency:
   group: cron-process-expense-cycle
   cancel-in-progress: false

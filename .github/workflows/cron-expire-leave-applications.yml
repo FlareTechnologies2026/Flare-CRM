@@ -9,7 +9,7 @@ on:
 
 permissions:
   contents: read
-
+
 concurrency:
   group: cron-expire-leave-applications
   cancel-in-progress: false
