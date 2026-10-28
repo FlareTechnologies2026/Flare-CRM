@@ -8,7 +8,7 @@ const PERMISSIONS = [
   'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
   'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
   'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
-  'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+  'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
   'leaves.view', 'leaves.create', 'leaves.manage',
   'reports.view', 'reports.export',
   'team.view', 'team.manage',

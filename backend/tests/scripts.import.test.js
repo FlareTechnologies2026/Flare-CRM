@@ -44,7 +44,7 @@ test('the blocker really works: a file that connects on import fails this check'
 });
 
 // The scheduled runners may only run from GitHub Actions: anywhere else main() refuses before it reads MONGODB_URI.
-for (const name of ['archive-done-cards', 'expire-leave-applications', 'process-expense-cycle', 'purge-deleted-files']) {
+for (const name of ['archive-done-cards', 'expire-leave-applications', 'purge-deleted-files']) {
   test(`run-${name}: refuses to run outside GitHub Actions`, () => {
     const file = path.join(ROOT, 'scripts', 'cron', `run-${name}.js`);
     const env = { ...cleanEnv, MONGODB_URI: 'mongodb://127.0.0.1:1/never-used' };

@@ -58,12 +58,12 @@ const errorHandler = (err, req, res, next) => {
   // Multer upload errors (e.g. file too large)
   if (err.name === 'MulterError') {
     const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'Receipt PDF must be under 300KB'
+      ? 'Receipt must be under 2 MB'
       : err.message;
     error = new AppError(message, 400);
   }
 
-  if (err.message === 'Only PDF files are allowed for receipts') {
+  if (err.message === 'Receipt must be a PDF, JPG or PNG file') {
     error = new AppError(err.message, 400);
   }
 

@@ -29,6 +29,9 @@ const KpiPeriodResult = require('./KpiPeriodResult');
 const CardCompletion = require('./CardCompletion');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
+const ExpenseCategoryBudget = require('./ExpenseCategoryBudget');
+const ExpenseSettlement = require('./ExpenseSettlement');
+const ExpenseReportRun = require('./ExpenseReportRun');
 
 module.exports = {
   User,
@@ -61,5 +64,8 @@ module.exports = {
   KpiPeriodResult,
   CardCompletion,
   StoredFile,
-  DigestRun
+  DigestRun,
+  ExpenseCategoryBudget,
+  ExpenseSettlement,
+  ExpenseReportRun
 };

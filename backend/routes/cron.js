@@ -4,6 +4,7 @@ const router = express.Router();
 const broadcasts = require('../services/broadcasts');
 const kpiResults = require('../services/kpi/results');
 const leadDigests = require('../services/leadDigests');
+const financeReport = require('../services/expenseFinanceReport');
 
 // Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
@@ -69,6 +70,28 @@ router.get('/lead-digests', async (req, res) => {
   } catch (err) {
     console.error('Lead digest job failed:', err.message);
     res.status(500).json({ success: false, message: 'Lead digest job failed' });
+  }
+});
+
+// Twice-monthly Finance expense report (see .github/workflows/expense-finance-report.yml): on the 1st and 16th (IST) it
+// sends ONE consolidated email to Finance. On any other day it does nothing. Idempotent and retry-safe through the
+// ExpenseReportRun claim. A failed send returns 500 so the workflow run goes red and the next tick retries.
+router.get('/expense-finance-report', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || secret.length < 16) {
+    return res.status(503).json({ success: false, message: 'Scheduler is not configured (CRON_SECRET missing or too short)' });
+  }
+  if (!authorised(req)) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+  try {
+    const result = await financeReport.runFinanceReport();
+    if (result.status === 'failed') {
+      return res.status(500).json({ success: false, message: 'Expense report could not be sent; it will be retried', ...result });
+    }
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Expense finance report job failed:', err.message);
+    res.status(500).json({ success: false, message: 'Expense finance report job failed' });
   }
 });
 
