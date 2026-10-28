@@ -227,10 +227,22 @@ export const expenseAPI = {
   getCurrentCycleSummary: () => api.get('/expenses/current-cycle-summary'),
   create: (formData) => api.post('/expenses', formData),
   update: (id, formData) => api.put(`/expenses/${id}`, formData),
-  delete: (id) => api.delete(`/expenses/${id}`),
-  getSnacksBudget: (params) => api.get('/expenses/snacks-budget', { params }),
-  getPreviousCycle: () => api.get('/expenses/previous-cycle'),
-  clearPreviousCycle: (data) => api.post('/expenses/clear-previous-cycle', data)
+  delete: (id, data) => api.delete(`/expenses/${id}`, { data }),
+  getReceipt: (id) => api.get(`/expenses/${id}/receipt`, { responseType: 'blob' }),
+  exportCsv: (params) => api.get('/expenses/export', { params, responseType: 'blob' }),
+  getBudgets: (params) => api.get('/expenses/budgets', { params }),
+  setBudget: (category, data) => api.put(`/expenses/budgets/${encodeURIComponent(category)}`, data),
+  reopen: (id, data) => api.post(`/expenses/${id}/reopen`, data),
+  // Superadmin: settlement and the Finance report
+  previewSettlement: (params) => api.get('/expenses/settlements/preview', { params }),
+  executeSettlement: (data) => api.post('/expenses/settlements', data),
+  getSettlements: (params) => api.get('/expenses/settlements', { params }),
+  getSettlement: (id) => api.get(`/expenses/settlements/${id}`),
+  retrySettlementEmails: (id) => api.post(`/expenses/settlements/${id}/retry-notifications`, {}),
+  recoverSettlement: (id) => api.post(`/expenses/settlements/${id}/recover`, {}),
+  reopenSettlement: (id, data) => api.post(`/expenses/settlements/${id}/reopen`, data),
+  getFinanceReports: () => api.get('/expenses/finance-reports'),
+  sendFinanceReport: () => api.post('/expenses/finance-reports/send', {})
 };
 
 export const leaveAPI = {

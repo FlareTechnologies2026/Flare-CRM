@@ -117,14 +117,13 @@ function App() {
         <Route path="/" element={<Welcome />} />
         <Route path="/login" element={<Login />} />
 
-        {/* Protected outside layout */}
-        <Route path="/expenses" element={
-          <ProtectedRoute page="expenses"><Expenses /></ProtectedRoute>
-        } />
-
         {/* Main app */}
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="dashboard" element={<Dashboard />} />
+
+          <Route path="expenses" element={
+            <ProtectedRoute page="expenses"><Expenses /></ProtectedRoute>
+          } />
 
           <Route path="leads" element={
             <ProtectedRoute page="leads"><Leads /></ProtectedRoute>

@@ -2,6 +2,7 @@ const Joi = require('joi');
 const { LEAD_CATEGORIES, categoryListText } = require('../utils/leadCategories');
 const { STAGE_VALUES } = require('../utils/leadStages');
 const { isDateKey } = require('../utils/istDate');
+const { EXPENSE_CATEGORIES, MIN_EXPENSE_AMOUNT, MAX_EXPENSE_AMOUNT } = require('../utils/expenseCategories');
 
 const LEAD_SOURCES = ['website', 'referral', 'linkedin', 'cold_call', 'cold_email', 'whatsapp', 'conference', 'advertisement', 'partner', 'other'];
 const LOST_REASON_CODES = ['price_too_high', 'chose_competitor', 'no_response', 'not_a_fit', 'budget_or_timing', 'in_house', 'other'];
@@ -110,7 +111,7 @@ const schemas = {
       'boards.view', 'boards.create', 'boards.edit', 'boards.delete',
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
-      'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete',
+      'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
       'leaves.view', 'leaves.create', 'leaves.manage',
       'reports.view', 'reports.export',
       'team.view', 'team.manage',
@@ -539,39 +540,79 @@ const schemas = {
   }),
 
   // Expense schemas
+  // The receipt is never accepted from the body: the route attaches it from the validated upload (routes/expenses.js).
+  // paidBy is optional: it defaults to the caller, and only superadmin / expenses.manage_all may name someone else.
   createExpense: Joi.object({
     description: Joi.string().required().max(200),
-    amount: Joi.number().required().min(0),
-    category: Joi.string().valid('Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous').required(),
+    amount: Joi.number().required().min(MIN_EXPENSE_AMOUNT).max(MAX_EXPENSE_AMOUNT).precision(2),
+    category: Joi.string().valid(...EXPENSE_CATEGORIES).required(),
     remarks: Joi.string().allow('').max(500),
-    paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-    receipt: Joi.object({
-      data: Joi.string().required(),
-      contentType: Joi.string().required(),
-      filename: Joi.string().required(),
-      size: Joi.number().required()
-    }).required(),
+    paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
     date: Joi.date(),
     notifyByEmail: Joi.boolean().default(false)
   }),
 
   updateExpense: Joi.object({
     description: Joi.string().max(200),
-    amount: Joi.number().min(0),
-    category: Joi.string().valid('Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous'),
+    amount: Joi.number().min(MIN_EXPENSE_AMOUNT).max(MAX_EXPENSE_AMOUNT).precision(2),
+    category: Joi.string().valid(...EXPENSE_CATEGORIES),
     remarks: Joi.string().allow('').max(500),
     paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
-    // Optional here (not sending a new file is valid — existing receipt is kept).
-    // Mandatoriness is enforced instead by the controller-level guard above, which
-    // checks the expense actually ends up with *some* receipt, old or new.
-    receipt: Joi.object({
-      data: Joi.string(),
-      contentType: Joi.string(),
-      filename: Joi.string(),
-      size: Joi.number()
-    }).optional(),
     date: Joi.date(),
     notifyByEmail: Joi.boolean().default(false)
+  }),
+
+  budgetsQuery: Joi.object({
+    month: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/)
+  }),
+
+  budgetCategoryParams: Joi.object({
+    category: Joi.string().valid(...EXPENSE_CATEGORIES).required()
+  }),
+
+  setBudget: Joi.object({
+    monthlyLimit: Joi.number().required().min(0).max(100000000).precision(2)
+  }),
+
+  settlementPreviewQuery: Joi.object({
+    startDate: dateKey('Start date'),
+    endDate: dateKey('End date')
+  }),
+
+  // The client never sends expense ids: only the period, the fingerprint it previewed, and an idempotency token.
+  executeSettlement: Joi.object({
+    startDate: dateKey('Start date').required(),
+    endDate: dateKey('End date').required(),
+    fingerprint: Joi.string().hex().length(64).required(),
+    token: Joi.string().pattern(/^[A-Za-z0-9_-]{16,64}$/).required(),
+    attested: Joi.boolean().valid(true).required()
+  }),
+
+  settlementListQuery: Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(50).default(20)
+  }),
+
+  reopenReason: Joi.object({
+    reason: Joi.string().trim().min(5).max(300).required()
+  }),
+
+  deleteExpense: Joi.object({
+    reason: Joi.string().trim().allow('').max(200)
+  }),
+
+  listExpenses: Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(20),
+    category: Joi.string().valid(...EXPENSE_CATEGORIES),
+    paidBy: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
+    status: Joi.string().valid('all', 'outstanding', 'settled').default('all'),
+    startDate: dateKey('Start date'),
+    endDate: dateKey('End date'),
+    minAmount: Joi.number().min(0),
+    maxAmount: Joi.number().min(0),
+    search: Joi.string().trim().allow('').max(100),
+    sort: Joi.string().valid('date_desc', 'date_asc', 'amount_desc', 'amount_asc').default('date_desc')
   }),
 
   createLeave: Joi.object({

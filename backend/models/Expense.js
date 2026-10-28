@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { EXPENSE_CATEGORIES } = require('../utils/expenseCategories');
 
 const expenseSchema = new mongoose.Schema({
   description: {
@@ -15,7 +16,7 @@ const expenseSchema = new mongoose.Schema({
   category: {
     type: String,
     required: [true, 'Please select a category'],
-    enum: ['Travel', 'Snacks', 'Office Supplies', 'Software', 'Marketing', 'Miscellaneous']
+    enum: EXPENSE_CATEGORIES
   },
   remarks: {
     type: String,
@@ -48,9 +49,27 @@ const expenseSchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
-  }
+  },
+  // Soft delete (nothing is ever removed from the collection)
+  deletedAt: { type: Date },
+  deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  deleteReason: { type: String, trim: true, maxlength: 200 },
+  // Set when a superadmin settles the expense in a settlement batch. Rows with settledAt but no settlementId were
+  // settled by the old automatic job and are treated as legacy-settled.
+  settlementId: { type: mongoose.Schema.Types.ObjectId, ref: 'ExpenseSettlement' },
+  settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  // Last reopen (superadmin correction of a settled expense)
+  reopenedAt: { type: Date },
+  reopenedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reopenReason: { type: String, trim: true, maxlength: 300 }
 }, {
   timestamps: true
 });
+
+expenseSchema.index({ isActive: 1, date: -1 });
+expenseSchema.index({ category: 1, isActive: 1, date: 1 });
+expenseSchema.index({ paidBy: 1, date: -1 });
+expenseSchema.index({ settledAt: 1 });
+expenseSchema.index({ settlementId: 1 });
 
 module.exports = mongoose.model('Expense', expenseSchema);

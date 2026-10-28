@@ -1,0 +1,44 @@
+# Sends the consolidated expense report to Finance (finance@flaretechnologies.in) on the 1st and 16th of every month,
+# from 09:00 IST. On the 1st it covers the 16th to the end of the previous month; on the 16th it covers the 1st to the
+# 15th. Periods and dates are Asia/Kolkata (IST = UTC+5:30, no daylight saving).
+#
+# Schedule: GitHub's scheduler runs in UTC and can start late, so this fires every day at 03:30, 04:30, 05:30, 06:30 and
+# 07:30 UTC, which is 09:00, 10:00, 11:00, 12:00 and 13:00 IST. The server decides what to do: it only acts when today
+# (in IST) is the 1st or the 16th, claims the period before sending (so a repeat run never sends a second report), and
+# retries a failed send on the next tick. On every other day the endpoint does nothing. A failed send makes the endpoint
+# answer 500, so the run goes red. A superadmin can also re-send from the Expenses page (Finance report status).
+#
+# Repository secrets required (the same ones the other schedulers use):
+#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
+name: Expense finance report
+
+on:
+  schedule:
+    - cron: '30 3-7 * * *'      # 09:00, 10:00, 11:00, 12:00 and 13:00 IST
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: expense-finance-report
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Call the expense finance report endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET repository secrets." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/expense-finance-report"
