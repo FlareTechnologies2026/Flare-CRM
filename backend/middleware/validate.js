@@ -112,7 +112,7 @@ const schemas = {
       'quotes.view', 'quotes.create', 'quotes.edit', 'quotes.delete',
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
-      'leaves.view', 'leaves.create', 'leaves.manage',
+      'leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override',
       'reports.view', 'reports.export',
       'team.view', 'team.manage',
       'settings.view', 'settings.manage',
@@ -615,17 +615,52 @@ const schemas = {
     sort: Joi.string().valid('date_desc', 'date_asc', 'amount_desc', 'amount_asc').default('date_desc')
   }),
 
+  // Leave. Dates are IST calendar dates (YYYY-MM-DD). days, status, user, reviewer and history are never accepted from the client.
   createLeave: Joi.object({
     leaveType: Joi.string().valid('monthly_paid', 'longer').required(),
-    startDate: Joi.date().required(),
-    endDate: Joi.date().required(),
-    reason: Joi.string().required().max(500)
-    // days is NOT accepted from client — computed server-side
+    startDate: dateKey('Start date').required(),
+    endDate: dateKey('End date').required(),
+    reason: Joi.string().trim().required().max(500)
+      .when('leaveType', { is: 'longer', then: Joi.string().min(30), otherwise: Joi.string().min(5) })
+      .messages({
+        'string.min': 'Please explain the reason in a little more detail (regular leave: at least 5 characters, longer leave: at least 30)',
+        'string.empty': 'Please give a reason',
+        'any.required': 'Please give a reason'
+      })
+  }),
+  previewLeave: Joi.object({
+    leaveType: Joi.string().valid('monthly_paid', 'longer').required(),
+    startDate: dateKey('Start date').required(),
+    endDate: dateKey('End date').required()
   }),
   updateLeaveStatus: Joi.object({
     status: Joi.string().valid('Approved', 'Rejected').required(),
-    adminComments: Joi.string().allow('').max(500)
+    adminComments: Joi.string().trim().allow('').max(500)
   }),
+  leaveReason: Joi.object({ reason: Joi.string().trim().allow('').max(500) }),
+  leaveReasonRequired: Joi.object({
+    reason: Joi.string().trim().min(5).max(500).required().messages({ 'string.min': 'Give a reason (at least 5 characters)', 'string.empty': 'Give a reason', 'any.required': 'Give a reason' })
+  }),
+  listLeaves: Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(20),
+    status: Joi.string().valid('Pending', 'Approved', 'Rejected', 'Expired', 'Cancelled'),
+    leaveType: Joi.string().valid('monthly_paid', 'longer'),
+    user: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
+    from: dateKey('From date'),
+    to: dateKey('To date'),
+    queue: Joi.string().valid('needs_review'),
+    search: Joi.string().trim().allow('').max(100)
+  }),
+  leaveBalanceQuery: Joi.object({
+    userId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/),
+    month: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/)
+  }),
+  updateLeavePolicy: Joi.object({
+    regularAllowanceDays: Joi.number().integer().min(0).max(31),
+    regularPendingExpiryHours: Joi.number().integer().min(1).max(720),
+    ceoRecipient: Joi.string().trim().email().max(200)
+  }).min(1),
 
   createClientDocumentation: Joi.object({
     title: Joi.string().trim().required().max(100),

@@ -1,570 +1,303 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { Card, CardBody } from '../components/common/Card';
-import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
-import Modal from '../components/common/Modal';
-import { leaveAPI } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { formatDate } from '../utils/dateUtils';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
+import { leaveAPI } from '../services/api';
+import LeaveSummary from '../components/leaves/LeaveSummary';
+import LeaveList from '../components/leaves/LeaveList';
+import LeaveDetailModal from '../components/leaves/LeaveDetailModal';
+import ApplyLeaveModal from '../components/leaves/ApplyLeaveModal';
+import ReviewDialog from '../components/leaves/ReviewDialog';
+import PolicyPanel from '../components/leaves/PolicyPanel';
+import NotificationProblems from '../components/leaves/NotificationProblems';
+import ConfirmModal from '../components/expenses/ConfirmModal';
+import { RULES, STATUS, can, errorMessage } from '../components/leaves/leaveUtils';
 
-const countBusinessDays = (startDate, endDate) => {
-  if (!startDate || !endDate) return 0;
-  const start = new Date(startDate); start.setHours(0, 0, 0, 0);
-  const end = new Date(endDate); end.setHours(0, 0, 0, 0);
-  if (end < start) return 0;
-  let count = 0;
-  const cur = new Date(start);
-  while (cur <= end) {
-    if (cur.getDay() !== 0) count++;
-    cur.setDate(cur.getDate() + 1);
-  }
-  return count;
-};
+const PAGE_SIZE = 20;
+const emptyFilters = { status: '', leaveType: '', search: '', from: '', to: '' };
 
-const leaveTypeLabel = (type) => (type === 'monthly_paid' ? 'Monthly Paid' : 'Longer Leave');
-
-const statusClasses = {
-  Pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  Approved: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  Expired: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-};
-
-const emptyForm = {
-  leaveType: 'monthly_paid',
-  startDate: '',
-  endDate: '',
-  reason: ''
-};
-
+// Leave: employees apply and follow their requests; reviewers work the "Needs review" queue. The rules, day counts and
+// permissions all come from the server; this page only shows them.
 const Leave = () => {
   const { user } = useAuth();
-  const canManage = user?.role === 'superadmin' || (user?.permissions || []).includes('leaves.manage');
+  const manage = can(user, 'leaves.manage');
+  const isSuperadmin = user?.role === 'superadmin';
+  const canCreate = can(user, 'leaves.create');
+  const myId = user?._id || user?.id;
 
-  const [leaves, setLeaves] = useState([]);
-  const [balance, setBalance] = useState({ month: '', allowance: 2, usedApproved: 0, remaining: 2 });
-  const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [counts, setCounts] = useState({ pending: 0, approved: 0, total: 0 });
+  const [tab, setTab] = useState(manage ? 'review' : 'mine');
+  const [filters, setFilters] = useState(emptyFilters);
+  const [page, setPage] = useState(1);
+  const [list, setList] = useState({ rows: [], pagination: null, loading: true, error: null });
+  const [summary, setSummary] = useState({ data: null, loading: true, error: null });
+  const [policy, setPolicy] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const [showApply, setShowApply] = useState(false);
-  const [formData, setFormData] = useState(emptyForm);
-  const [submitting, setSubmitting] = useState(false);
+  const [applyType, setApplyType] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [review, setReview] = useState({ leave: null, mode: null, busy: false, error: '' });
+  const [confirm, setConfirm] = useState({ kind: null, leave: null, busy: false });
 
-  const [reviewLeave, setReviewLeave] = useState(null);
-  const [reviewStatus, setReviewStatus] = useState('Approved');
-  const [adminComments, setAdminComments] = useState('');
-  const [reviewing, setReviewing] = useState(false);
-  const [reviewBalance, setReviewBalance] = useState(null);
-  const [detailLeave, setDetailLeave] = useState(null);
+  const changed = useCallback(() => setRefreshKey((n) => n + 1), []);
 
-  const computedDays = useMemo(
-    () => countBusinessDays(formData.startDate, formData.endDate),
-    [formData.startDate, formData.endDate]
-  );
-
-  const exceedsPaidBalance =
-    formData.leaveType === 'monthly_paid' && computedDays > 0 && computedDays > balance.remaining;
-
-  useEffect(() => {
-    fetchBalance();
+  const loadSummary = useCallback(async () => {
+    setSummary((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const res = await leaveAPI.getSummary();
+      setSummary({ data: res.data.data, loading: false, error: null });
+    } catch (e) {
+      setSummary({ data: null, loading: false, error: errorMessage(e, 'Could not load your leave summary') });
+    }
   }, []);
 
+  const loadPolicy = useCallback(() => {
+    leaveAPI.getPolicy().then((res) => setPolicy(res.data.data)).catch(() => setPolicy(null));
+  }, []);
+
+  useEffect(() => { loadSummary(); loadPolicy(); }, [loadSummary, loadPolicy, refreshKey]);
+
+  const params = useMemo(() => {
+    const p = { page, limit: PAGE_SIZE };
+    if (tab === 'review') p.queue = 'needs_review';
+    if (tab === 'mine' && manage) p.user = myId; // reviewers see everyone's by default; this tab is only their own
+    if (tab !== 'review') {
+      if (filters.status) p.status = filters.status;
+      if (filters.leaveType) p.leaveType = filters.leaveType;
+    }
+    if (tab === 'all') {
+      if (filters.search.trim()) p.search = filters.search.trim();
+      if (filters.from) p.from = filters.from;
+      if (filters.to) p.to = filters.to;
+    }
+    return p;
+  }, [tab, page, filters, manage, myId]);
+
   useEffect(() => {
-    fetchLeaves();
-    fetchCounts();
-  }, [pagination.page, statusFilter, canManage]);
+    if (tab === 'policy') return undefined;
+    let current = true;
+    setList((l) => ({ ...l, loading: true, error: null }));
+    leaveAPI.getAll(params)
+      .then((res) => { if (current) setList({ rows: res.data.data, pagination: res.data.pagination, loading: false, error: null }); })
+      .catch((e) => { if (current) setList({ rows: [], pagination: null, loading: false, error: errorMessage(e, 'Could not load leave requests') }); });
+    return () => { current = false; };
+  }, [params, tab, refreshKey]);
 
-  const fetchBalance = async () => {
+  const switchTab = (id) => { setTab(id); setPage(1); setFilters(emptyFilters); };
+  const setFilter = (key) => (e) => { setFilters((f) => ({ ...f, [key]: e.target.value })); setPage(1); };
+
+  const tabs = [
+    ...(manage ? [{ id: 'review', label: `Needs review${summary.data?.review ? ` (${summary.data.review.pending})` : ''}` }] : []),
+    { id: 'mine', label: 'My requests' },
+    ...(manage ? [{ id: 'all', label: 'All leave' }] : []),
+    ...(isSuperadmin ? [{ id: 'policy', label: 'Policy' }] : [])
+  ];
+
+  // ---- actions ----------------------------------------------------------------------------------------------------
+  const closeAll = () => { setDetail(null); setReview({ leave: null, mode: null, busy: false, error: '' }); setConfirm({ kind: null, leave: null, busy: false }); };
+
+  const submitReview = async (comment) => {
+    setReview((r) => ({ ...r, busy: true, error: '' }));
     try {
-      const response = await leaveAPI.getBalance();
-      setBalance(response.data.data);
-    } catch (error) {
-      console.error('Error fetching leave balance:', error);
+      await leaveAPI.updateStatus(review.leave._id, { status: review.mode, adminComments: comment });
+      toast.success(review.mode === 'Approved' ? 'Leave approved' : 'Leave rejected');
+      closeAll();
+      changed();
+    } catch (e) {
+      setReview((r) => ({ ...r, busy: false, error: errorMessage(e, 'Could not save the decision') }));
+      if (e.response?.status === 409) changed(); // someone else got there first: show the current state
     }
   };
 
-  const fetchLeaves = async () => {
+  const runConfirm = async (reason) => {
+    const { kind, leave } = confirm;
+    setConfirm((c) => ({ ...c, busy: true }));
     try {
-      setLoading(true);
-      const params = {
-        page: pagination.page,
-        limit: pagination.limit,
-        search,
-        status: statusFilter
-      };
-      const response = await leaveAPI.getAll(params);
-      setLeaves(response.data.data);
-      setPagination(prev => ({ ...prev, ...response.data.pagination }));
-    } catch (error) {
-      console.error('Error fetching leaves:', error);
-      toast.error(error.response?.data?.message || 'Failed to load leave requests');
-    } finally {
-      setLoading(false);
+      if (kind === 'cancel') await leaveAPI.cancel(leave._id, { reason });
+      if (kind === 'adminCancel') await leaveAPI.adminCancel(leave._id, { reason });
+      if (kind === 'delete') await leaveAPI.remove(leave._id, { reason });
+      toast.success(kind === 'delete' ? 'Record deleted' : 'Leave cancelled');
+      closeAll();
+      changed();
+    } catch (e) {
+      toast.error(errorMessage(e, 'That did not work'));
+      setConfirm((c) => ({ ...c, busy: false }));
+      if (e.response?.status === 409) { closeAll(); changed(); }
     }
   };
 
-  const fetchCounts = async () => {
-    try {
-      const [pendingRes, approvedRes, totalRes] = await Promise.all([
-        leaveAPI.getAll({ status: 'Pending', limit: 1 }),
-        leaveAPI.getAll({ status: 'Approved', limit: 1 }),
-        leaveAPI.getAll({ limit: 1 })
-      ]);
-      setCounts({
-        pending: pendingRes.data.pagination?.total || 0,
-        approved: approvedRes.data.pagination?.total || 0,
-        total: totalRes.data.pagination?.total || 0
-      });
-    } catch (error) {
-      console.error('Error fetching leave counts:', error);
-    }
-  };
+  const openReview = (leave, mode) => { setDetail(null); setReview({ leave, mode, busy: false, error: '' }); };
+  const ask = (kind) => (leave) => { setDetail(null); setConfirm({ kind, leave, busy: false }); };
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setPagination(prev => ({ ...prev, page: 1 }));
-    fetchLeaves();
-    fetchCounts();
-  };
+  // ---- view -------------------------------------------------------------------------------------------------------
+  const filterBar = tab !== 'review' && tab !== 'policy' && (
+    <div className="flex flex-wrap items-end gap-3">
+      {tab === 'all' && (
+        <div className="min-w-[12rem] flex-1">
+          <label htmlFor="leave-search" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Employee or reason</label>
+          <input id="leave-search" type="search" className="input !py-2 !text-sm" value={filters.search} onChange={setFilter('search')} placeholder="Search" />
+        </div>
+      )}
+      <div>
+        <label htmlFor="leave-status" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Status</label>
+        <select id="leave-status" className="input !py-2 !text-sm" value={filters.status} onChange={setFilter('status')}>
+          <option value="">All statuses</option>
+          {Object.keys(STATUS).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="leave-type" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Type</label>
+        <select id="leave-type" className="input !py-2 !text-sm" value={filters.leaveType} onChange={setFilter('leaveType')}>
+          <option value="">All types</option>
+          <option value="monthly_paid">Regular leave</option>
+          <option value="longer">Longer leave</option>
+        </select>
+      </div>
+      {tab === 'all' && (
+        <>
+          <div>
+            <label htmlFor="leave-from" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">From</label>
+            <input id="leave-from" type="date" className="input !py-2 !text-sm" value={filters.from} onChange={setFilter('from')} />
+          </div>
+          <div>
+            <label htmlFor="leave-to" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">To</label>
+            <input id="leave-to" type="date" className="input !py-2 !text-sm" min={filters.from || undefined} value={filters.to} onChange={setFilter('to')} />
+          </div>
+        </>
+      )}
+    </div>
+  );
 
-  const handleApply = async (e) => {
-    e.preventDefault();
-    if (exceedsPaidBalance) return;
-    setSubmitting(true);
-    try {
-      await leaveAPI.apply({
-        leaveType: formData.leaveType,
-        startDate: formData.startDate,
-        endDate: formData.endDate,
-        reason: formData.reason
-      });
-      toast.success('Leave request submitted');
-      setShowApply(false);
-      setFormData(emptyForm);
-      await Promise.all([fetchLeaves(), fetchCounts(), fetchBalance()]);
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to submit leave request');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const openReview = async (leave, status) => {
-    setReviewLeave(leave);
-    setReviewStatus(status);
-    setAdminComments('');
-    setReviewBalance(null);
-    if (leave.leaveType === 'monthly_paid' && leave.user?._id) {
-      try {
-        const response = await leaveAPI.getBalance({ userId: leave.user._id });
-        setReviewBalance(response.data.data);
-      } catch (error) {
-        console.error('Error fetching applicant balance:', error);
-      }
-    }
-  };
-
-  const handleReview = async (e) => {
-    e.preventDefault();
-    if (!reviewLeave) return;
-    setReviewing(true);
-    try {
-      await leaveAPI.updateStatus(reviewLeave._id, {
-        status: reviewStatus,
-        adminComments
-      });
-      toast.success(`Leave ${reviewStatus.toLowerCase()}`);
-      setReviewLeave(null);
-      await Promise.all([fetchLeaves(), fetchCounts(), fetchBalance()]);
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update leave status');
-    } finally {
-      setReviewing(false);
-    }
-  };
-
-  const applicantName = (leave) =>
-    leave.user ? `${leave.user.firstName} ${leave.user.lastName}` : 'Unknown';
+  const emptyText = tab === 'review'
+    ? 'Nothing is waiting for your decision.'
+    : tab === 'mine' ? 'You have no leave requests yet. Use the buttons above when you need leave.' : 'No leave requests match these filters.';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Leave</h2>
-          <p className="text-gray-500 dark:text-gray-400">
-            {canManage ? 'Review and manage leave requests' : 'Apply for leave and track your requests'}
-          </p>
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leave</h1>
+        <p className="text-gray-500 dark:text-gray-400">Request leave and follow its decision</p>
+      </div>
+
+      {canCreate && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <button type="button" onClick={() => setApplyType('monthly_paid')} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:border-primary-700 dark:hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
+            <span className="block text-sm font-semibold text-gray-900 dark:text-white">Request regular leave</span>
+            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.regular(policy)}</span>
+          </button>
+          <button type="button" onClick={() => setApplyType('longer')} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:border-primary-700 dark:hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
+            <span className="block text-sm font-semibold text-gray-900 dark:text-white">Apply for longer leave</span>
+            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.longer}</span>
+          </button>
         </div>
-        <button onClick={() => { setFormData(emptyForm); setShowApply(true); }} className="btn btn-primary mt-4 sm:mt-0">
-          <PlusIcon className="h-5 w-5 mr-2" />
-          Apply for leave
-        </button>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {canManage ? (
-          <>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Pending</p>
-                <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{counts.pending}</p>
-              </CardBody>
-            </Card>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Approved</p>
-                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{counts.approved}</p>
-              </CardBody>
-            </Card>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Total</p>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{counts.total}</p>
-              </CardBody>
-            </Card>
-          </>
-        ) : (
-          <>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Paid days left this month</p>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{balance.remaining}</p>
-                <p className="text-xs text-gray-400 mt-1">of {balance.allowance} · {balance.month}</p>
-              </CardBody>
-            </Card>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Pending</p>
-                <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{counts.pending}</p>
-              </CardBody>
-            </Card>
-            <Card>
-              <CardBody>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Approved</p>
-                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{counts.approved}</p>
-              </CardBody>
-            </Card>
-          </>
-        )}
-      </div>
+      <LeaveSummary summary={summary.data} loading={summary.loading} error={summary.error} onRetry={loadSummary} />
 
-      <Card>
-        <CardBody>
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1 max-w-md">
-              <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={canManage ? 'Search by applicant or type...' : 'Search requests...'}
-                className="input pl-10"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setPagination(prev => ({ ...prev, page: 1 })); }}
-              className="input w-auto"
+      <div>
+        <div role="tablist" aria-label="Leave sections" className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700 mb-4">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`leave-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`leave-panel-${t.id}`}
+              onClick={() => switchTab(t.id)}
+              className={`whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === t.id ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
             >
-              <option value="">All statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="Approved">Approved</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Expired">Expired</option>
-            </select>
-            <button type="submit" className="btn btn-secondary">Search</button>
-          </form>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <Table>
-          <TableHead>
-            <TableRow>
-              {canManage && <TableHeader>Applicant</TableHeader>}
-              <TableHeader>Type</TableHeader>
-              <TableHeader>Dates</TableHeader>
-              <TableHeader>Days</TableHeader>
-              <TableHeader>Reason</TableHeader>
-              <TableHeader>Status</TableHeader>
-              {canManage && <TableHeader>Actions</TableHeader>}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={canManage ? 7 : 5} className="text-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900 mx-auto"></div>
-                </TableCell>
-              </TableRow>
-            ) : leaves.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={canManage ? 7 : 5} className="text-center py-8 text-gray-500">
-                  No leave requests found. Click "Apply for leave" to get started.
-                </TableCell>
-              </TableRow>
-            ) : (
-              leaves.map((leave) => (
-                <TableRow
-                  key={leave._id}
-                  onClick={() => setDetailLeave(leave)}
-                  className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/40"
-                >
-                  {canManage && (
-                    <TableCell>
-                      <p className="font-medium text-gray-900 dark:text-white">{applicantName(leave)}</p>
-                      <p className="text-xs text-gray-500 capitalize">{leave.user?.role?.replace('_', ' ')}</p>
-                    </TableCell>
-                  )}
-                  <TableCell>{leaveTypeLabel(leave.leaveType)}</TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatDate(leave.startDate, 'MMM d, yyyy')} – {formatDate(leave.endDate, 'MMM d, yyyy')}
-                  </TableCell>
-                  <TableCell>{leave.days}</TableCell>
-                  <TableCell className="max-w-[220px] truncate text-gray-500 dark:text-gray-400 text-sm">
-                    {leave.reason}
-                  </TableCell>
-                  <TableCell>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusClasses[leave.status] || ''}`}>
-                      {leave.status}
-                    </span>
-                  </TableCell>
-                  {canManage && (
-                    <TableCell>
-                      <div onClick={(e) => e.stopPropagation()}>
-                      {leave.status === 'Pending' ? (
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => openReview(leave, 'Approved')}
-                            className="btn btn-success text-xs px-3 py-1"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => openReview(leave, 'Rejected')}
-                            className="btn btn-danger text-xs px-3 py-1"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-gray-400 block text-center">—</span>
-                      )}
-                      </div>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-        {pagination.totalPages > 1 && (
-          <Pagination
-            currentPage={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.total}
-            itemsPerPage={pagination.limit}
-            onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
-          />
-        )}
-      </Card>
-
-      <Modal isOpen={showApply} onClose={() => setShowApply(false)} title="Apply for leave">
-        <form onSubmit={handleApply} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Leave type <span className="text-red-500">*</span>
-            </label>
-            <select
-              className="input"
-              value={formData.leaveType}
-              onChange={(e) => setFormData(prev => ({ ...prev, leaveType: e.target.value }))}
-              required
-            >
-              <option value="monthly_paid">Monthly Paid</option>
-              <option value="longer">Longer Leave</option>
-            </select>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Start date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                className="input"
-                value={formData.startDate}
-                onChange={(e) => setFormData(prev => ({ ...prev, startDate: e.target.value }))}
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                End date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                className="input"
-                value={formData.endDate}
-                onChange={(e) => setFormData(prev => ({ ...prev, endDate: e.target.value }))}
-                required
-              />
-            </div>
-          </div>
-          {computedDays > 0 && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {computedDays} working day{computedDays === 1 ? '' : 's'} (Sundays excluded)
-            </p>
-          )}
-          {formData.leaveType === 'monthly_paid' && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Paid days remaining this month: {balance.remaining} of {balance.allowance}
-            </p>
-          )}
-          {exceedsPaidBalance && (
-            <p className="text-sm text-red-600 dark:text-red-400">
-              This exceeds your remaining paid days for this month.
-            </p>
-          )}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Reason <span className="text-red-500">*</span>
-            </label>
-            <textarea
-              className="input"
-              rows={3}
-              maxLength={500}
-              value={formData.reason}
-              onChange={(e) => setFormData(prev => ({ ...prev, reason: e.target.value }))}
-              required
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setShowApply(false)} className="btn btn-secondary">Cancel</button>
-            <button type="submit" disabled={submitting || exceedsPaidBalance || computedDays < 1} className="btn btn-primary disabled:opacity-50">
-              {submitting ? 'Submitting...' : 'Submit'}
+              {t.label}
             </button>
-          </div>
-        </form>
-      </Modal>
+          ))}
+        </div>
 
-      <Modal
-        isOpen={!!reviewLeave}
-        onClose={() => setReviewLeave(null)}
-        title={reviewStatus === 'Approved' ? 'Approve leave' : 'Reject leave'}
-        size="sm"
-      >
-        {reviewLeave && (
-          <form onSubmit={handleReview} className="space-y-4">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {applicantName(reviewLeave)} · {leaveTypeLabel(reviewLeave.leaveType)} · {reviewLeave.days} day{reviewLeave.days === 1 ? '' : 's'}
-            </p>
-            {reviewLeave.leaveType === 'monthly_paid' && reviewBalance && (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Applicant paid days remaining: {reviewBalance.remaining} of {reviewBalance.allowance}
-              </p>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Comment (optional)
-              </label>
-              <textarea
-                className="input"
-                rows={3}
-                maxLength={500}
-                value={adminComments}
-                onChange={(e) => setAdminComments(e.target.value)}
+        <div role="tabpanel" id={`leave-panel-${tab}`} aria-labelledby={`leave-tab-${tab}`} className="space-y-4">
+          {filterBar}
+          {tab === 'policy'
+            ? <PolicyPanel policy={policy} onSaved={changed} />
+            : (
+              <LeaveList
+                rows={list.rows}
+                pagination={list.pagination}
+                loading={list.loading}
+                error={list.error}
+                showApplicant={tab !== 'mine'}
+                queue={tab === 'review'}
+                emptyText={emptyText}
+                onOpen={setDetail}
+                onReview={openReview}
+                onRetry={changed}
+                onPage={setPage}
               />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReviewLeave(null)} className="btn btn-secondary">Cancel</button>
-              <button
-                type="submit"
-                disabled={reviewing}
-                className={reviewStatus === 'Approved' ? 'btn btn-primary' : 'btn btn-danger'}
-              >
-                {reviewing ? 'Saving...' : reviewStatus === 'Approved' ? 'Approve' : 'Reject'}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
-      <Modal
-        isOpen={!!detailLeave}
-        onClose={() => setDetailLeave(null)}
-        title="Leave application"
+            )}
+          {tab === 'review' && manage && <NotificationProblems isSuperadmin={isSuperadmin} refreshKey={refreshKey} />}
+        </div>
+      </div>
+
+      <ApplyLeaveModal
+        isOpen={!!applyType}
+        leaveType={applyType || 'monthly_paid'}
+        policy={policy}
+        onClose={() => setApplyType(null)}
+        onDone={() => { changed(); setTab('mine'); setPage(1); setFilters(emptyFilters); }}
+      />
+
+      <LeaveDetailModal
+        leave={detail}
+        showApplicant={tab !== 'mine'}
+        onClose={() => setDetail(null)}
+        onReview={openReview}
+        onCancel={ask('cancel')}
+        onAdminCancel={ask('adminCancel')}
+        onDelete={ask('delete')}
+      />
+
+      <ReviewDialog
+        isOpen={!!review.leave}
+        leave={review.leave}
+        mode={review.mode}
+        busy={review.busy}
+        error={review.error}
+        onSubmit={submitReview}
+        onClose={() => setReview({ leave: null, mode: null, busy: false, error: '' })}
+      />
+
+      <ConfirmModal
+        isOpen={confirm.kind === 'cancel'}
+        title="Cancel this request?"
+        confirmLabel="Cancel request"
+        busy={confirm.busy}
+        reasonLabel="Reason (optional)"
+        onConfirm={runConfirm}
+        onClose={() => setConfirm({ kind: null, leave: null, busy: false })}
       >
-        {detailLeave && (
-          <div className="space-y-3 text-sm">
-            {canManage && (
-              <div>
-                <p className="text-gray-500">Applicant</p>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  {applicantName(detailLeave)}
-                  <span className="ml-2 text-xs text-gray-500 capitalize">
-                    {detailLeave.user?.role?.replace('_', ' ')}
-                  </span>
-                </p>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-gray-500">Type</p>
-                <p className="font-medium">{leaveTypeLabel(detailLeave.leaveType)}</p>
-              </div>
-              <div>
-                <p className="text-gray-500">Days</p>
-                <p className="font-medium">{detailLeave.days}</p>
-              </div>
-              <div>
-                <p className="text-gray-500">From</p>
-                <p className="font-medium">{formatDate(detailLeave.startDate, 'MMM d, yyyy')}</p>
-              </div>
-              <div>
-                <p className="text-gray-500">To</p>
-                <p className="font-medium">{formatDate(detailLeave.endDate, 'MMM d, yyyy')}</p>
-              </div>
-            </div>
-            <div>
-              <p className="text-gray-500">Status</p>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusClasses[detailLeave.status] || ''}`}>
-                {detailLeave.status}
-              </span>
-            </div>
-            <div>
-              <p className="text-gray-500">Reason</p>
-              <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
-                {detailLeave.reason}
-              </p>
-            </div>
-            {detailLeave.adminComments && (
-              <div>
-                <p className="text-gray-500">Admin comments</p>
-                <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
-                  {detailLeave.adminComments}
-                </p>
-              </div>
-            )}
-            {detailLeave.reviewedBy && (
-              <div>
-                <p className="text-gray-500">Reviewed by</p>
-                <p className="font-medium">
-                  {detailLeave.reviewedBy.firstName} {detailLeave.reviewedBy.lastName}
-                  {detailLeave.reviewedAt && (
-                    <span className="ml-2 text-xs text-gray-500">
-                      {formatDate(detailLeave.reviewedAt, 'MMM d, yyyy')}
-                    </span>
-                  )}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
+        <p>The days are released and the people who need to know are told. This cannot be undone; you can submit a new request.</p>
+      </ConfirmModal>
+      <ConfirmModal
+        isOpen={confirm.kind === 'adminCancel'}
+        title="Cancel approved leave?"
+        confirmLabel="Cancel leave"
+        danger
+        busy={confirm.busy}
+        reasonLabel="Reason"
+        reasonRequired
+        onConfirm={runConfirm}
+        onClose={() => setConfirm({ kind: null, leave: null, busy: false })}
+      >
+        <p>The approval stays on the record, but the leave is cancelled and the applicant is told. Use this only when the leave really cannot go ahead.</p>
+      </ConfirmModal>
+      <ConfirmModal
+        isOpen={confirm.kind === 'delete'}
+        title="Delete this record?"
+        confirmLabel="Delete record"
+        danger
+        busy={confirm.busy}
+        reasonLabel="Reason"
+        reasonRequired
+        onConfirm={runConfirm}
+        onClose={() => setConfirm({ kind: null, leave: null, busy: false })}
+      >
+        <p>This hides the record from lists and balances, as if it had never been entered. It is not the same as rejecting or cancelling, and nobody is emailed. It is kept in the audit log.</p>
+      </ConfirmModal>
     </div>
   );
 };

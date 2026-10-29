@@ -1,21 +1,35 @@
 const mongoose = require('mongoose');
 
+// One entry per thing that happened to a leave. Written only by services/leaves.js ($push); no route accepts it.
+const HISTORY_ACTIONS = ['submitted', 'approved', 'rejected', 'cancelled', 'admin_cancelled', 'expired', 'deleted'];
+const historySchema = new mongoose.Schema({
+  at: { type: Date, default: Date.now },
+  by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // absent for the system (expiry)
+  action: { type: String, enum: HISTORY_ACTIONS, required: true },
+  fromStatus: { type: String },
+  toStatus: { type: String },
+  comment: { type: String, maxlength: 500 }
+}, { _id: false });
+
 const leaveSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: [true, 'Leave must belong to a user']
   },
+  // Stored values never change: monthly_paid is shown as "Regular leave", longer as "Longer leave".
   leaveType: {
     type: String,
     enum: ['monthly_paid', 'longer'],
     required: [true, 'Please select a leave type']
   },
+  // The IST calendar date at 00:00:00Z (see utils/istDate keyToStoredDate).
   startDate: { type: Date, required: [true, 'Please provide a start date'] },
   endDate:   { type: Date, required: [true, 'Please provide an end date'] },
-  // Business days (Sundays excluded), inclusive. Computed server-side at
-  // create time; never trusted from the client.
+  // Working days (Sundays excluded), inclusive. Computed server-side; never trusted from the client.
   days: { type: Number, required: true, min: [1, 'A leave must be at least 1 day'] },
+  // Working days per IST month, for the allowance. Absent on legacy rows, which count entirely in the start date's month.
+  monthDays: { type: [{ _id: false, month: { type: String, match: /^\d{4}-\d{2}$/ }, days: { type: Number, min: 1 } }], default: undefined },
   reason: {
     type: String,
     required: [true, 'Please provide a reason'],
@@ -24,16 +38,27 @@ const leaveSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Pending', 'Approved', 'Rejected', 'Expired'],
+    enum: ['Pending', 'Approved', 'Rejected', 'Expired', 'Cancelled'],
     default: 'Pending'
   },
   adminComments: { type: String, trim: true, maxlength: 500 },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   reviewedAt: { type: Date },
-  isActive: { type: Boolean, default: true }
+  cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  cancelledAt: { type: Date },
+  cancelReason: { type: String, trim: true, maxlength: 500 },
+  isActive: { type: Boolean, default: true },
+  deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  deletedAt: { type: Date },
+  deleteReason: { type: String, trim: true, maxlength: 500 },
+  history: { type: [historySchema], default: undefined }
 }, { timestamps: true });
 
 leaveSchema.index({ user: 1, status: 1 });
 leaveSchema.index({ leaveType: 1, status: 1, startDate: 1 });
+leaveSchema.index({ user: 1, isActive: 1, startDate: 1, endDate: 1 });
+leaveSchema.index({ status: 1, isActive: 1, createdAt: 1 });
 
-module.exports = mongoose.model('Leave', leaveSchema);
+const Leave = mongoose.model('Leave', leaveSchema);
+Leave.HISTORY_ACTIONS = HISTORY_ACTIONS;
+module.exports = Leave;

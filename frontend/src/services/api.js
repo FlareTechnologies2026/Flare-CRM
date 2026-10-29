@@ -250,6 +250,16 @@ export const leaveAPI = {
   getBalance: (params) => api.get('/leaves/balance', { params }),
   apply: (data) => api.post('/leaves', data),
   updateStatus: (id, data) => api.patch(`/leaves/${id}/status`, data),
+  get: (id) => api.get(`/leaves/${id}`),
+  getSummary: () => api.get('/leaves/summary'),
+  preview: (data) => api.post('/leaves/preview', data),
+  cancel: (id, data) => api.post(`/leaves/${id}/cancel`, data),
+  adminCancel: (id, data) => api.post(`/leaves/${id}/admin-cancel`, data),
+  remove: (id, data) => api.delete(`/leaves/${id}`, { data }),
+  getPolicy: () => api.get('/leaves/policy'),
+  updatePolicy: (data) => api.put('/leaves/policy', data),
+  getNotificationProblems: () => api.get('/leaves/notifications'),
+  retryNotifications: () => api.post('/leaves/notifications/retry', {})
 };
 
 export const broadcastAPI = {
