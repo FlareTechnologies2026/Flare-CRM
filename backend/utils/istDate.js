@@ -34,4 +34,12 @@ const istMinutesOfDay = (now = new Date()) => {
   return t.getUTCHours() * 60 + t.getUTCMinutes();
 };
 
-module.exports = { DATE_KEY_RE: KEY_RE, isDateKey, todayKey, addDays, daysBetween, istDayRange, isPastKey, isFutureKey, istMinutesOfDay };
+// 'YYYY-MM' of a date key, and the weekday (0 = Sunday) of a date key.
+const monthKeyOf = (key) => key.slice(0, 7);
+const weekdayOf = (key) => new Date(`${key}T00:00:00Z`).getUTCDay();
+
+// Leave dates are stored as the IST calendar date at 00:00:00Z (the same instant the date-only inputs have always produced).
+const keyToStoredDate = (key) => new Date(`${key}T00:00:00Z`);
+const storedDateToKey = (date) => new Date(date).toISOString().slice(0, 10);
+
+module.exports = { monthKeyOf, weekdayOf, keyToStoredDate, storedDateToKey, DATE_KEY_RE: KEY_RE, isDateKey, todayKey, addDays, daysBetween, istDayRange, isPastKey, isFutureKey, istMinutesOfDay };

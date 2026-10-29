@@ -21,4 +21,26 @@ function attributedMonthKey(startDate) {
 
 const MONTHLY_PAID_ALLOWANCE = 2;
 
-module.exports = { countBusinessDays, attributedMonthKey, MONTHLY_PAID_ALLOWANCE };
+// ---- IST date-key based rules (the source of truth for the Leaves module) ----------------------------------------
+// Everything below works on 'YYYY-MM-DD' IST date keys. Sundays are off, Saturdays are working days; this is the only place
+// that rule lives. (There is no company-holiday concept in the CRM.)
+const { addDays, daysBetween, monthKeyOf, weekdayOf } = require('./istDate');
+
+const isWorkingDay = (key) => weekdayOf(key) !== 0;
+
+// Working days per month ('YYYY-MM') for the inclusive range, months with no working day left out.
+// Returns { days, monthDays: [{ month, days }] }.
+function workingDaySplit(startKey, endKey) {
+  const byMonth = new Map();
+  let days = 0;
+  const span = daysBetween(startKey, endKey);
+  for (let i = 0; i <= span; i += 1) {
+    const key = addDays(startKey, i);
+    if (!isWorkingDay(key)) continue;
+    days += 1;
+    byMonth.set(monthKeyOf(key), (byMonth.get(monthKeyOf(key)) || 0) + 1);
+  }
+  return { days, monthDays: [...byMonth.entries()].map(([month, d]) => ({ month, days: d })) };
+}
+
+module.exports = { isWorkingDay, workingDaySplit, countBusinessDays, attributedMonthKey, MONTHLY_PAID_ALLOWANCE };

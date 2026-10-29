@@ -5,6 +5,8 @@ const broadcasts = require('../services/broadcasts');
 const kpiResults = require('../services/kpi/results');
 const leadDigests = require('../services/leadDigests');
 const financeReport = require('../services/expenseFinanceReport');
+const leaves = require('../services/leaves');
+const leaveNotifications = require('../services/leaveNotifications');
 
 // Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
@@ -92,6 +94,28 @@ router.get('/expense-finance-report', async (req, res) => {
   } catch (err) {
     console.error('Expense finance report job failed:', err.message);
     res.status(500).json({ success: false, message: 'Expense finance report job failed' });
+  }
+});
+
+// Leave tick (every 15 minutes, see .github/workflows/leave-tick.yml): expires Pending leave per the leave policy, emails the
+// applicants, then sends or retries every waiting leave email. Idempotent: expiry is a conditional update on Pending and every
+// email is claimed in LeaveNotification before it is sent, so a repeated or overlapping run changes and sends nothing twice.
+router.get('/leaves', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || secret.length < 16) {
+    return res.status(503).json({ success: false, message: 'Scheduler is not configured (CRON_SECRET missing or too short)' });
+  }
+  if (!authorised(req)) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+  try {
+    const now = new Date();
+    const expired = await leaves.expirePending({ now });
+    for (const leave of expired) await leaveNotifications.notify({ event: 'expired', leave });
+    const emails = await leaveNotifications.processDue(now);
+    res.json({ success: true, expired: expired.length, emails });
+  } catch (err) {
+    console.error('Leave tick failed:', err.message);
+    res.status(500).json({ success: false, message: 'Leave tick failed' });
   }
 });
 
