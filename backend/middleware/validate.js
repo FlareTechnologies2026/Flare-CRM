@@ -585,7 +585,20 @@ const schemas = {
     endDate: dateKey('End date').required(),
     fingerprint: Joi.string().hex().length(64).required(),
     token: Joi.string().pattern(/^[A-Za-z0-9_-]{16,64}$/).required(),
-    attested: Joi.boolean().valid(true).required()
+    attested: Joi.boolean().valid(true).required(),
+    hideAfter: Joi.boolean()
+  }),
+
+  // Hiding settled expenses from the list: both dates or neither (neither means every settled expense).
+  hidePreviewQuery: Joi.object({
+    startDate: dateKey('Start date'),
+    endDate: dateKey('End date')
+  }),
+  hideRange: Joi.object({
+    startDate: dateKey('Start date'),
+    endDate: dateKey('End date'),
+    fingerprint: Joi.string().hex().length(64).required(),
+    reason: Joi.string().trim().min(5).max(300).required()
   }),
 
   settlementListQuery: Joi.object({
@@ -612,6 +625,8 @@ const schemas = {
     minAmount: Joi.number().min(0),
     maxAmount: Joi.number().min(0),
     search: Joi.string().trim().allow('').max(100),
+    // Superadmin's list only: whether settled expenses they hid are left out (default), shown too, or shown alone.
+    hidden: Joi.string().valid('exclude', 'include', 'only').default('exclude'),
     sort: Joi.string().valid('date_desc', 'date_asc', 'amount_desc', 'amount_asc').default('date_desc')
   }),
 

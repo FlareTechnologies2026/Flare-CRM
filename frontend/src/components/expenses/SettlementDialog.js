@@ -20,10 +20,11 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
   const [error, setError] = useState(null);
   const [attested, setAttested] = useState(false);
   const [typed, setTyped] = useState('');
+  const [hideAfter, setHideAfter] = useState(false);
   const [result, setResult] = useState(null);
   const token = useRef(null);
 
-  const reset = () => { setStep('period'); setRange({ startDate: '', endDate: '' }); setPreview(null); setError(null); setAttested(false); setTyped(''); setResult(null); token.current = null; };
+  const reset = () => { setStep('period'); setRange({ startDate: '', endDate: '' }); setPreview(null); setError(null); setAttested(false); setTyped(''); setHideAfter(false); setResult(null); token.current = null; };
   const close = () => { if (loading) return; const done = !!result; reset(); onClose(); if (done) onDone(); };
 
   const load = async () => {
@@ -43,7 +44,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
     setLoading(true); setError(null);
     try {
       const res = await expenseAPI.executeSettlement({
-        startDate: preview.period.startKey, endDate: preview.period.endKey, fingerprint: preview.fingerprint, token: token.current, attested: true
+        startDate: preview.period.startKey, endDate: preview.period.endKey, fingerprint: preview.fingerprint, token: token.current, attested: true, ...(hideAfter ? { hideAfter: true } : {})
       });
       setResult(res.data.data);
       setStep('result');
@@ -147,6 +148,10 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
           <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input type="checkbox" className="mt-1" checked={attested} onChange={(e) => setAttested(e.target.checked)} />
             I confirm these dues were actually paid.
+          </label>
+          <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" className="mt-1" checked={hideAfter} onChange={(e) => setHideAfter(e.target.checked)} />
+            <span>Also hide these from the expense list once settled.<span className="block text-xs text-gray-500 dark:text-gray-400">Only tidies your list. Employees still see them, and limits and reports are unchanged. You can show them again from the filters.</span></span>
           </label>
           <div>
             <label htmlFor="s-type" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type {CONFIRM_WORD} to confirm</label>

@@ -162,7 +162,7 @@ async function releaseBatch(batch, message) {
  * Settle the eligible expenses of a period. Repeating a request with the same token returns the same batch.
  * Returns { batch, replay, notifications }.
  */
-async function execute({ startKey, endKey, fingerprint, token, attested }, ctx, { now = new Date(), pauseMs = PAUSE_BETWEEN_EMAILS_MS } = {}) {
+async function execute({ startKey, endKey, fingerprint, token, attested, hideAfter = false }, ctx, { now = new Date(), pauseMs = PAUSE_BETWEEN_EMAILS_MS } = {}) {
   if (!attested) throw new AppError('Confirm that the dues were paid before settling', 400);
   const actor = ctx.user;
 
@@ -205,10 +205,18 @@ async function execute({ startKey, endKey, fingerprint, token, attested }, ctx, 
       throw err;
     }
 
+    // Optional: also tuck these away in the superadmin's list. A flag only; the settlement above is already complete.
+    if (hideAfter) {
+      await Expense.updateMany(
+        { settlementId: batch._id, hiddenAt: null },
+        { $set: { hiddenAt: now, hiddenBy: actor._id, hideReason: 'Hidden when settled' } }
+      );
+    }
+
     batch = await ExpenseSettlement.findById(batch._id);
     await audit(ctx, 'status_change', batch._id, `Settled ${batch.expenseCount} expense(s) for ${period.label} (${batch.reference})`, {
       kind: 'settlement', reference: batch.reference, periodStartKey: period.startKey, periodEndKey: period.endKey,
-      grandTotal: batch.grandTotal, expenseCount: batch.expenseCount, employees: batch.entries.length
+      grandTotal: batch.grandTotal, expenseCount: batch.expenseCount, employees: batch.entries.length, hiddenAfter: !!hideAfter
     });
     return { batch, replay: false };
   });
@@ -306,7 +314,7 @@ async function reopenBatch(batchId, reason, ctx, { now = new Date() } = {}) {
     if (batch.status !== 'completed') throw conflict('Only a completed settlement can be reopened', 'SETTLEMENT_NOT_COMPLETED');
     const result = await Expense.updateMany(
       { settlementId: batch._id },
-      { $set: { settledAt: null, reopenedAt: now, reopenedBy: ctx.user._id, reopenReason: reason }, $unset: { settledBy: 1, settlementId: 1 } }
+      { $set: { settledAt: null, hiddenAt: null, reopenedAt: now, reopenedBy: ctx.user._id, reopenReason: reason }, $unset: { settledBy: 1, settlementId: 1, hiddenBy: 1, hideReason: 1 } }
     );
     await ExpenseSettlement.updateOne({ _id: batch._id }, { $set: { status: 'reopened', reopenedAt: now, reopenedBy: ctx.user._id, reopenReason: reason } });
     await audit(ctx, 'update', batch._id, `Reopened settlement ${batch.reference}`, { kind: 'settlement_reopen', reason, expenses: result.modifiedCount }, { before: { status: 'completed' }, after: { status: 'reopened' } });
@@ -322,7 +330,7 @@ async function reopenExpense(expenseId, reason, ctx, { now = new Date() } = {}) 
     const batchId = expense.settlementId;
     await Expense.updateOne(
       { _id: expense._id, settledAt: { $ne: null } },
-      { $set: { settledAt: null, reopenedAt: now, reopenedBy: ctx.user._id, reopenReason: reason }, $unset: { settledBy: 1, settlementId: 1 } }
+      { $set: { settledAt: null, hiddenAt: null, reopenedAt: now, reopenedBy: ctx.user._id, reopenReason: reason }, $unset: { settledBy: 1, settlementId: 1, hiddenBy: 1, hideReason: 1 } }
     );
     if (batchId) {
       await ExpenseSettlement.updateOne({ _id: batchId }, { $push: { reopens: { expense: expense._id, by: ctx.user._id, at: now, reason } } });

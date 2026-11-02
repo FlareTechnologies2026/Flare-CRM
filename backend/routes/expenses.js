@@ -27,6 +27,10 @@ const {
   recoverSettlement,
   reopenSettlement,
   reopenExpense,
+  previewHide,
+  hideExpenses,
+  hideExpense,
+  restoreExpense,
   listFinanceReports,
   sendFinanceReport
 } = require('../controllers/expenseSettlementController');
@@ -78,9 +82,14 @@ router.get('/settlements/:id', superadminOnly, getSettlement);
 router.post('/settlements/:id/retry-notifications', superadminOnly, retryNotifications);
 router.post('/settlements/:id/recover', superadminOnly, recoverSettlement);
 router.post('/settlements/:id/reopen', superadminOnly, validate(schemas.reopenReason), reopenSettlement);
+// Hide settled expenses from the superadmin's list (housekeeping; settlement itself is untouched).
+router.get('/hidden/preview', superadminOnly, validate(schemas.hidePreviewQuery, 'query'), previewHide);
+router.post('/hidden', superadminOnly, validate(schemas.hideRange), hideExpenses);
 router.get('/finance-reports', superadminOnly, listFinanceReports);
 router.post('/finance-reports/send', superadminOnly, sendFinanceReport);
 router.post('/:id/reopen', superadminOnly, validate(schemas.reopenReason), reopenExpense);
+router.post('/:id/hide', superadminOnly, validate(schemas.reopenReason), hideExpense);
+router.post('/:id/restore', superadminOnly, restoreExpense);
 
 router.get('/:id/receipt', checkPermission('expenses.view'), getReceipt);
 

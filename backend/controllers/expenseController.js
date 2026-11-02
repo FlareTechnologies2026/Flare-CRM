@@ -30,15 +30,21 @@ function withAccess(user, doc) {
   const perms = user.permissions || [];
   const can = (perm) => user.role === 'superadmin' || perms.includes(perm);
   const modify = canModifyExpense(user, e);
-  return {
+  const superadmin = user.role === 'superadmin';
+  const row = {
     ...e,
     status: e.settledAt ? 'settled' : 'outstanding',
     access: {
       canEdit: modify.allowed && can('expenses.edit'),
       canDelete: modify.allowed && can('expenses.delete'),
+      canHide: superadmin && !!e.settledAt && !e.hiddenAt,
+      canRestore: superadmin && !!e.hiddenAt,
       reason: modify.allowed ? null : modify.message
     }
   };
+  // Hiding is the superadmin's housekeeping: nobody else sees that it happened or why.
+  if (!superadmin) { delete row.hiddenAt; delete row.hiddenBy; delete row.hideReason; }
+  return row;
 }
 
 const populateExpense = (q) => q
@@ -96,6 +102,12 @@ const audit = (req, action, expenseId, description, extra = {}) => AuditLog.log(
 const getExpenses = asyncHandler(async (req, res) => {
   const { page, limit, sort } = req.query;
   const filter = buildListFilter(req.query);
+  // Only the superadmin's list can leave hidden rows out. Everyone else always sees every expense, and the CSV export
+  // (which uses buildListFilter directly) always includes them.
+  if (req.user.role === 'superadmin') {
+    if (req.query.hidden === 'only') filter.hiddenAt = { $ne: null };
+    else if (req.query.hidden !== 'include') filter.hiddenAt = null;
+  }
   const [total, rows] = await Promise.all([
     Expense.countDocuments(filter),
     populateExpense(Expense.find(filter).select('-receipt.data'))
