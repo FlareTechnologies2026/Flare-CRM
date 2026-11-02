@@ -3,6 +3,7 @@
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const AuditLog = require('../models/AuditLog');
 const settlement = require('../services/expenseSettlement');
+const hiding = require('../services/expenseHiding');
 const financeReport = require('../services/expenseFinanceReport');
 
 const ctxOf = (req) => ({ user: req.user, ip: req.ip });
@@ -15,8 +16,8 @@ const previewSettlement = asyncHandler(async (req, res) => {
 
 // @route POST /api/expenses/settlements
 const executeSettlement = asyncHandler(async (req, res) => {
-  const { startDate, endDate, fingerprint, token, attested } = req.body;
-  const out = await settlement.execute({ startKey: startDate, endKey: endDate, fingerprint, token, attested }, ctxOf(req));
+  const { startDate, endDate, fingerprint, token, attested, hideAfter } = req.body;
+  const out = await settlement.execute({ startKey: startDate, endKey: endDate, fingerprint, token, attested, hideAfter }, ctxOf(req));
   res.status(out.replay ? 200 : 201).json({
     success: true,
     data: { batch: out.batch, replay: out.replay, notifications: out.notifications },
@@ -59,6 +60,31 @@ const reopenExpense = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: expense, message: 'Expense reopened' });
 });
 
+// @route GET /api/expenses/hidden/preview?startDate&endDate  (what hiding would cover; both dates or neither)
+const previewHide = asyncHandler(async (req, res) => {
+  const data = await hiding.preview({ startKey: req.query.startDate, endKey: req.query.endDate });
+  res.status(200).json({ success: true, data });
+});
+
+// @route POST /api/expenses/hidden  (hide the settled expenses of a range)
+const hideExpenses = asyncHandler(async (req, res) => {
+  const { startDate, endDate, fingerprint, reason } = req.body;
+  const out = await hiding.hideRange({ startKey: startDate, endKey: endDate, fingerprint, reason }, ctxOf(req));
+  res.status(200).json({ success: true, data: out, message: `Hid ${out.count} settled expense(s)` });
+});
+
+// @route POST /api/expenses/:id/hide
+const hideExpense = asyncHandler(async (req, res) => {
+  const expense = await hiding.hideExpense(req.params.id, req.body.reason, ctxOf(req));
+  res.status(200).json({ success: true, data: expense, message: 'Expense hidden' });
+});
+
+// @route POST /api/expenses/:id/restore
+const restoreExpense = asyncHandler(async (req, res) => {
+  const expense = await hiding.restoreExpense(req.params.id, ctxOf(req));
+  res.status(200).json({ success: true, data: expense, message: 'Expense restored' });
+});
+
 // @route GET /api/expenses/finance-reports  (last runs, for the status panel)
 const listFinanceReports = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { recipient: financeReport.FINANCE_REPORT_RECIPIENT, runs: await financeReport.recentRuns() } });
@@ -74,5 +100,6 @@ const sendFinanceReport = asyncHandler(async (req, res) => {
 
 module.exports = {
   previewSettlement, executeSettlement, listSettlements, getSettlement, retryNotifications,
-  recoverSettlement, reopenSettlement, reopenExpense, listFinanceReports, sendFinanceReport
+  recoverSettlement, reopenSettlement, reopenExpense, previewHide, hideExpenses, hideExpense, restoreExpense,
+  listFinanceReports, sendFinanceReport
 };

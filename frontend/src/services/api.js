@@ -241,6 +241,11 @@ export const expenseAPI = {
   retrySettlementEmails: (id) => api.post(`/expenses/settlements/${id}/retry-notifications`, {}),
   recoverSettlement: (id) => api.post(`/expenses/settlements/${id}/recover`, {}),
   reopenSettlement: (id, data) => api.post(`/expenses/settlements/${id}/reopen`, data),
+  // Superadmin: hide settled expenses from the list (a flag only) and bring them back
+  previewHide: (params) => api.get('/expenses/hidden/preview', { params }),
+  hideExpenses: (data) => api.post('/expenses/hidden', data),
+  hideExpense: (id, data) => api.post(`/expenses/${id}/hide`, data),
+  restoreExpense: (id) => api.post(`/expenses/${id}/restore`, {}),
   getFinanceReports: () => api.get('/expenses/finance-reports'),
   sendFinanceReport: () => api.post('/expenses/finance-reports/send', {})
 };

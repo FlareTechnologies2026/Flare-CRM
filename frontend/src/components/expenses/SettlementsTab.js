@@ -7,6 +7,7 @@ import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Paginati
 import ConfirmModal from './ConfirmModal';
 import ReceiptPreviewModal from './ReceiptPreviewModal';
 import SettlementDialog from './SettlementDialog';
+import HideSettledDialog from './HideSettledDialog';
 import { expenseAPI } from '../../services/api';
 import { errorMessage, formatINR, personName } from './expenseUtils';
 import { formatDate } from '../../utils/dateUtils';
@@ -130,6 +131,7 @@ const SettlementDetail = ({ id, onClose, onChanged }) => {
                     <li key={x._id} className="py-1.5 flex items-center justify-between gap-2">
                       <span className="min-w-0 truncate text-gray-700 dark:text-gray-300">{formatDate(x.date, 'MMM d')} · {x.category} · {x.description}</span>
                       <span className="flex items-center gap-3 flex-shrink-0">
+                        {x.hiddenAt && <Badge size="sm" variant="gray">Hidden from list</Badge>}
                         <span className="font-medium">{formatINR(x.amount)}</span>
                         {x.receipt?.hasReceipt && <button type="button" className="text-blue-600 dark:text-blue-400 text-xs" onClick={() => setReceiptOf(x)}>Receipt</button>}
                       </span>
@@ -155,6 +157,7 @@ const SettlementsTab = ({ onChanged }) => {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ rows: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 }, loading: true, error: null });
   const [dialog, setDialog] = useState(false);
+  const [hideDialog, setHideDialog] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [reload, setReload] = useState(0);
 
@@ -174,7 +177,10 @@ const SettlementsTab = ({ onChanged }) => {
       <FinanceReportPanel />
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Settlement history</h3>
-        <button type="button" className="btn btn-primary" onClick={() => setDialog(true)}>Settle expenses…</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" onClick={() => setHideDialog(true)}>Hide settled expenses…</button>
+          <button type="button" className="btn btn-primary" onClick={() => setDialog(true)}>Settle expenses…</button>
+        </div>
       </div>
       <Card>
         <Table>
@@ -212,6 +218,7 @@ const SettlementsTab = ({ onChanged }) => {
       </Card>
 
       <SettlementDialog isOpen={dialog} onClose={() => setDialog(false)} onDone={changed} />
+      <HideSettledDialog isOpen={hideDialog} onClose={() => setHideDialog(false)} onDone={changed} />
       <SettlementDetail id={openId} onClose={() => setOpenId(null)} onChanged={changed} />
     </div>
   );

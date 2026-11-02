@@ -58,6 +58,12 @@ const expenseSchema = new mongoose.Schema({
   // settled by the old automatic job and are treated as legacy-settled.
   settlementId: { type: mongoose.Schema.Types.ObjectId, ref: 'ExpenseSettlement' },
   settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  // Housekeeping for the superadmin's list only: a settled expense can be hidden once it no longer needs attention.
+  // Hiding changes nothing else: it stays settled, active, in its batch, in budgets, in the Finance report and in the
+  // employee's own list. Reopening the expense or its batch clears these fields.
+  hiddenAt: { type: Date, default: null },
+  hiddenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  hideReason: { type: String, trim: true, maxlength: 300 },
   // Last reopen (superadmin correction of a settled expense)
   reopenedAt: { type: Date },
   reopenedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -71,5 +77,6 @@ expenseSchema.index({ category: 1, isActive: 1, date: 1 });
 expenseSchema.index({ paidBy: 1, date: -1 });
 expenseSchema.index({ settledAt: 1 });
 expenseSchema.index({ settlementId: 1 });
+expenseSchema.index({ hiddenAt: 1 });
 
 module.exports = mongoose.model('Expense', expenseSchema);

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownTrayIcon, DocumentTextIcon, ExclamationTriangleIcon, LockClosedIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
+import { ArrowDownTrayIcon, DocumentTextIcon, ExclamationTriangleIcon, EyeIcon, EyeSlashIcon, LockClosedIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { Card } from '../common/Card';
 import Badge from '../common/Badge';
@@ -10,12 +10,17 @@ import { expenseAPI } from '../../services/api';
 import { formatDate } from '../../utils/dateUtils';
 import { can, categoryColors, downloadBlob, errorMessage, formatINR, personName } from './expenseUtils';
 
-const emptyFilters = { search: '', category: '', status: 'all', paidBy: '', startDate: '', endDate: '', sort: 'date_desc' };
+const emptyFilters = { search: '', category: '', status: 'all', paidBy: '', startDate: '', endDate: '', hidden: 'exclude', sort: 'date_desc' };
 
 const StatusChip = ({ expense }) => {
   if (expense.status !== 'settled') return <Badge variant="warning" size="sm">Outstanding</Badge>;
   const ref = expense.settlementId?.reference;
-  return <Badge variant="success" size="sm">{ref ? `Settled · ${ref}` : 'Settled (legacy)'}</Badge>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <Badge variant="success" size="sm">{ref ? `Settled · ${ref}` : 'Settled (legacy)'}</Badge>
+      {expense.hiddenAt && <Badge variant="gray" size="sm">Hidden</Badge>}
+    </span>
+  );
 };
 
 const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged }) => {
@@ -27,6 +32,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
   const [receiptOf, setReceiptOf] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [reopening, setReopening] = useState(null);
+  const [hiding, setHiding] = useState(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -79,6 +85,29 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
     } finally { setBusy(false); }
   };
 
+  const confirmHide = async (reason) => {
+    setBusy(true);
+    try {
+      await expenseAPI.hideExpense(hiding._id, { reason });
+      toast.success('Expense hidden from this list');
+      setHiding(null);
+      refresh();
+    } catch (e) {
+      toast.error(errorMessage(e, 'Could not hide the expense'));
+    } finally { setBusy(false); }
+  };
+
+  // Restoring is one click: it only makes the row visible again and never un-settles it.
+  const restore = async (expense) => {
+    try {
+      await expenseAPI.restoreExpense(expense._id);
+      toast.success('Expense restored. It is still settled.');
+      refresh();
+    } catch (e) {
+      toast.error(errorMessage(e, 'Could not restore the expense'));
+    }
+  };
+
   const exportCsv = async () => {
     try {
       const res = await expenseAPI.exportCsv(params());
@@ -116,6 +145,16 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
       {isSuperadmin && e.status === 'settled' && (
         <button type="button" onClick={() => setReopening(e)} className="p-1 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400" aria-label={`Reopen ${e.description}`} title="Reopen (correction)">
           <ArrowUturnLeftIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+      {e.access?.canHide && (
+        <button type="button" onClick={() => setHiding(e)} className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" aria-label={`Hide ${e.description}`} title="Hide from this list (already settled)">
+          <EyeSlashIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+      {e.access?.canRestore && (
+        <button type="button" onClick={() => restore(e)} className="p-1 text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400" aria-label={`Restore ${e.description}`} title="Show in the list again">
+          <EyeIcon className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -160,6 +199,16 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
             <label htmlFor="f-to" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">To (included)</label>
             <input id="f-to" type="date" value={filters.endDate} onChange={(e) => setFilter({ endDate: e.target.value })} className={field} />
           </div>
+          {isSuperadmin && (
+            <div>
+              <label htmlFor="f-hidden" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Hidden settled expenses</label>
+              <select id="f-hidden" value={filters.hidden} onChange={(e) => setFilter({ hidden: e.target.value })} className={field}>
+                <option value="exclude">Leave out</option>
+                <option value="include">Show too</option>
+                <option value="only">Show only these</option>
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="f-sort" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Sort</label>
             <select id="f-sort" value={filters.sort} onChange={(e) => setFilter({ sort: e.target.value })} className={field}>
@@ -277,6 +326,15 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
 
       <ConfirmModal isOpen={!!deleting} title="Delete expense" danger confirmLabel="Delete" busy={busy} reasonLabel="Reason (optional)" onConfirm={confirmDelete} onClose={() => setDeleting(null)}>
         {deleting && <p>Delete “{deleting.description}” ({formatINR(deleting.amount)})? It is removed from the list and from budgets and reports. The record and its receipt are kept for audit.</p>}
+      </ConfirmModal>
+
+      <ConfirmModal isOpen={!!hiding} title="Hide settled expense" confirmLabel="Hide" busy={busy} reasonLabel="Reason" reasonRequired onConfirm={confirmHide} onClose={() => setHiding(null)}>
+        {hiding && (
+          <>
+            <p>“{hiding.description}” ({formatINR(hiding.amount)}) was already paid and settled{hiding.settlementId?.reference ? ` (${hiding.settlementId.reference})` : ' (legacy)'}.</p>
+            <p>Hiding only removes it from this list. It stays settled, still counts toward the monthly category limit, stays in the Finance report and in the employee’s own list, and no one is emailed. You can bring it back with “Show too” or “Show only these” in the filters.</p>
+          </>
+        )}
       </ConfirmModal>
 
       <ConfirmModal isOpen={!!reopening} title="Reopen settled expense" confirmLabel="Reopen" busy={busy} reasonLabel="Reason for the correction" reasonRequired onConfirm={confirmReopen} onClose={() => setReopening(null)}>
