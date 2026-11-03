@@ -55,7 +55,7 @@ const create = (over) => svc.create(admin, { ...base, senderEmail: SENDER, ...ov
 
 // ---- sender ---------------------------------------------------------------------------------
 test('the three approved senders are exposed; anything else is rejected by validation and by the service', async () => {
-  assert.deepEqual(BROADCAST_SENDERS, ['ceo@flaretechnologies.in', 'marketing@flaretechnologies.in', 'finance@flaretechnologies.in']);
+  assert.deepEqual(BROADCAST_SENDERS, ['ceo@flaretechnologies.in', 'marketing@flaretechnologies.in', 'finance@flaretechnologies.in', 'growth.lead@flaretechnologies.in']);
   for (const s of BROADCAST_SENDERS) assert.equal(createBroadcast.validate({ ...base, senderEmail: s }).error, undefined);
   assert.ok(createBroadcast.validate({ ...base, senderEmail: 'attacker@evil.com' }).error);
   assert.ok(createBroadcast.validate({ ...base, senderEmail: 'ceo@flaretechnologies.in.evil.com' }).error);

@@ -3,7 +3,8 @@
 const BROADCAST_SENDERS = [
   'ceo@flaretechnologies.in',
   'marketing@flaretechnologies.in',
-  'finance@flaretechnologies.in'
+  'finance@flaretechnologies.in',
+  'growth.lead@flaretechnologies.in'
 ];
 
 const isAllowedSender = (email) =>
