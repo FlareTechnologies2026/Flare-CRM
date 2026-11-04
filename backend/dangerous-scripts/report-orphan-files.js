@@ -3,6 +3,7 @@
 const mongoose = require('mongoose');
 const Lead = require('../models/Lead');
 const Client = require('../models/Client');
+const Leave = require('../models/Leave');
 const fileStorage = require('../services/fileStorage');
 const { assertSafeToRun } = require('../utils/safeScript');
 
@@ -18,6 +19,9 @@ async function main() {
       }
     }
   }
+  // Leave supporting documents (medical proof etc.) are referenced too, so they must not be reported as orphans.
+  const leaveDocs = await Leave.find({ 'documents.0': { $exists: true } }).select('documents').lean();
+  for (const l of leaveDocs) for (const d of l.documents) if (d.file) referenced.set(`${d.file.driver}:${d.file.key}`, `leave ${l._id} "${d.file.filename}"`);
   const stored = await fileStorage.listAll();
   const storedKeys = new Set(stored.map((f) => `${f.driver}:${f.key}`));
 

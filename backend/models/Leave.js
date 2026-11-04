@@ -41,6 +41,30 @@ const leaveSchema = new mongoose.Schema({
     enum: ['Pending', 'Approved', 'Rejected', 'Expired', 'Cancelled'],
     default: 'Pending'
   },
+  // Added with the leave bank. All absent on older rows. `category` is a label only (one shared balance either way).
+  category: { type: String, enum: ['sick', 'paid'] },
+  reasonCategory: { type: String, enum: ['serious_health', 'emergency', 'personal_planned', 'other'] },
+  // True only for longer leave created while the bank was active; older longer leave stays free of charge.
+  chargedToBank: { type: Boolean, default: false },
+  // Snapshots taken at submission (never recomputed): did a working day fall in the 25th-5th window, and was proof required.
+  monthEndWindow: { type: Boolean },
+  documentationRequired: { type: Boolean },
+  documents: {
+    type: [{
+      kind: { type: String, enum: ['medical', 'emergency', 'other'], required: true },
+      file: {
+        driver: { type: String, required: true },
+        key: { type: String, required: true },
+        filename: { type: String, required: true },
+        contentType: { type: String, required: true },
+        size: { type: Number, required: true },
+        sha256: { type: String, required: true }
+      },
+      uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      uploadedAt: { type: Date, default: Date.now }
+    }],
+    default: undefined
+  },
   adminComments: { type: String, trim: true, maxlength: 500 },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   reviewedAt: { type: Date },

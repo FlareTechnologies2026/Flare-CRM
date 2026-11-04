@@ -7,12 +7,15 @@ const Leave = require('../models/Leave');
 const LeavePolicy = require('../models/LeavePolicy');
 const User = require('../models/User');
 const { AppError } = require('../middleware/errorHandler');
+const LeaveLedger = require('../models/LeaveLedger');
 const { withLock } = require('./expenseBudgets');
+const leaveBank = require('./leaveBank');
+const leaveDocuments = require('./leaveDocuments');
 const { workingDaySplit } = require('../utils/leaveDays');
 const { todayKey, daysBetween, monthKeyOf, keyToStoredDate, storedDateToKey } = require('../utils/istDate');
 
 const LONGER_LEAVE_CEO_EMAIL = 'ceo@flaretechnologies.in'; // default only; the superadmin can change it in the leave policy
-const POLICY_DEFAULTS = Object.freeze({ regularAllowanceDays: 2, regularPendingExpiryHours: 72, ceoRecipient: LONGER_LEAVE_CEO_EMAIL });
+const POLICY_DEFAULTS = Object.freeze({ bankStartMonth: null, regularAllowanceDays: 2, regularPendingExpiryHours: 72, ceoRecipient: LONGER_LEAVE_CEO_EMAIL });
 const MAX_RANGE_DAYS = { monthly_paid: 31, longer: 366 };
 const LEAVE_TYPE_LABELS = { monthly_paid: 'Regular leave', longer: 'Longer leave' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -37,7 +40,8 @@ const fail = (message, status, errorCode) => {
 const validPolicy = {
   regularAllowanceDays: (v) => Number.isInteger(v) && v >= 0 && v <= 31,
   regularPendingExpiryHours: (v) => Number.isInteger(v) && v >= 1 && v <= 720,
-  ceoRecipient: (v) => typeof v === 'string' && EMAIL_RE.test(v)
+  ceoRecipient: (v) => typeof v === 'string' && EMAIL_RE.test(v),
+  bankStartMonth: (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
 };
 
 // The effective policy: saved values that pass validation, the code defaults for the rest.
@@ -49,7 +53,7 @@ async function getPolicy() {
 }
 
 // Saves part of the policy (superadmin only, enforced by the route). Returns the before/after for the audit log.
-async function setPolicy(patch, user) {
+async function setPolicy(patch, user, now = new Date()) {
   const before = await getPolicy();
   const set = {};
   for (const key of Object.keys(validPolicy)) {
@@ -57,25 +61,22 @@ async function setPolicy(patch, user) {
     if (!validPolicy[key](patch[key])) throw fail(`Invalid value for ${key}`, 400);
     set[key] = patch[key];
   }
+  if (set.bankStartMonth !== undefined) {
+    if (set.bankStartMonth > monthKeyOf(todayKey(now))) throw fail('The leave bank cannot start in a future month.', 400, 'BANK_START_IN_FUTURE');
+    // Once any monthly credit exists the start month is fixed, so credits can never be back-filled or shifted.
+    if (set.bankStartMonth !== before.bankStartMonth && await LeaveLedger.exists({ kind: 'accrual' })) {
+      throw fail('The leave bank start month cannot be changed once leave has been credited.', 409, 'BANK_START_LOCKED');
+    }
+  }
   await LeavePolicy.updateOne({ _id: 'leave' }, { $set: { ...set, updatedBy: user._id } }, { upsert: true });
   const after = await getPolicy();
-  const pick = (p) => ({ regularAllowanceDays: p.regularAllowanceDays, regularPendingExpiryHours: p.regularPendingExpiryHours, ceoRecipient: p.ceoRecipient });
+  const pick = (p) => ({ bankStartMonth: p.bankStartMonth, regularAllowanceDays: p.regularAllowanceDays, regularPendingExpiryHours: p.regularPendingExpiryHours, ceoRecipient: p.ceoRecipient });
   return { before: pick(before), after: pick(after), policy: after };
 }
 
 // ---- allowance --------------------------------------------------------------------------------------------------
 
-const monthBounds = (month) => {
-  const [y, m] = month.split('-').map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1));
-  return { start, end: new Date(Date.UTC(y, m, 1)) };
-};
-
-// Days a leave takes out of each month: the stored split, or (legacy rows) all of it in the start date's month.
-const rowMonthDays = (leave) =>
-  (leave.monthDays && leave.monthDays.length
-    ? leave.monthDays.map((m) => ({ month: m.month, days: m.days }))
-    : [{ month: monthKeyOf(storedDateToKey(leave.startDate)), days: leave.days || 0 }]);
+const { monthBounds, rowMonthDays, monthLabel, dayWord } = leaveBank;
 
 // Regular leave in a month for one person: used (Approved) and reserved (Pending). Cancelled, Rejected, Expired and
 // soft-deleted rows release their days.
@@ -95,11 +96,8 @@ async function monthUsage(userId, month, policy, { excludeId } = {}) {
   return { month, allowance, used, reserved, remaining: Math.max(0, allowance - used - reserved) };
 }
 
-const monthLabel = (month) => {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-};
-const dayWord = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+// The month's balance in the old shape: the cumulative bank once bankStartMonth is set, the per-month cap before that.
+const usageFor = (userId, month, policy, now) => (policy.bankStartMonth ? leaveBank.bankUsage({ userId, month, policy, now }) : monthUsage(userId, month, policy));
 
 // First month in which `monthDays` would take the person over the allowance, as { error, usage } (or null).
 async function allowanceProblem(userId, monthDays, policy, opts) {
@@ -148,16 +146,37 @@ const humanDate = (date) => { const k = storedDateToKey(date); return `${Number(
 const overlapMessage = (o) => `This overlaps your ${LEAVE_TYPE_LABELS[o.leaveType].toLowerCase()} (${o.status.toLowerCase()}) from ${humanDate(o.startDate)} to ${humanDate(o.endDate)}.`;
 
 // Everything the apply form needs before submitting. Read-only; the same checks createLeave enforces.
-async function preview({ user, leaveType, startKey, endKey, now = new Date() }) {
+const USE_LONGER_MESSAGE = `Leave of more than ${leaveBank.REGULAR_MAX_DAYS} working days must be applied for as longer leave.`;
+const NO_DOCUMENTATION = Object.freeze({ required: false, inWindow: false, windowDays: [], reason: null });
+
+async function preview({ user, leaveType, startKey, endKey, reasonCategory, now = new Date() }) {
   const policy = await getPolicy();
+  const bankOn = !!policy.bankStartMonth;
   const calc = checkRange({ leaveType, startKey, endKey, now });
   const errors = [...calc.errors];
   let allowance = [];
   let overlaps = [];
+  let bank = { active: false };
+  const routing = { chargeableDays: calc.days, regularMaxDays: leaveBank.REGULAR_MAX_DAYS, requiredType: bankOn && calc.days > leaveBank.REGULAR_MAX_DAYS ? 'longer' : null };
+  const documentation = bankOn && !calc.errors.length ? leaveBank.documentationFor({ leaveType, startKey, endKey, reasonCategory }) : { ...NO_DOCUMENTATION };
   if (!calc.errors.length) {
     overlaps = await findOverlaps(user._id, startKey, endKey);
     overlaps.forEach((o) => errors.push({ code: 'LEAVE_OVERLAP', message: overlapMessage(o) }));
-    if (leaveType === 'monthly_paid') {
+    if (bankOn) {
+      if (leaveType === 'monthly_paid' && routing.requiredType === 'longer') {
+        errors.push({ code: 'USE_LONGER_LEAVE', message: USE_LONGER_MESSAGE });
+      } else {
+        const check = await leaveBank.checkBankRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
+        if (check.error) errors.push(check.error);
+        if (check.timeline && check.timeline.eligible) bank = leaveBank.previewBlock(check.timeline, check, check.timeline.current);
+        else bank = { active: true, available: 0, projection: [] };
+        // the per-month rows the apply form has always read
+        allowance = bank.projection.map((p) => ({
+          month: p.month, allowance: p.carriedForward + p.credit, used: p.used, reserved: p.reserved,
+          remaining: Math.max(0, p.carriedForward + p.credit - p.used - p.reserved), requested: p.requested, afterRemaining: p.closingAfter
+        }));
+      }
+    } else if (leaveType === 'monthly_paid') {
       for (const part of calc.monthDays) {
         const usage = await monthUsage(user._id, part.month, policy);
         allowance.push({ ...usage, requested: part.days, afterRemaining: usage.allowance - usage.used - usage.reserved - part.days });
@@ -166,7 +185,7 @@ async function preview({ user, leaveType, startKey, endKey, now = new Date() }) 
       if (problem) errors.push(problem.error);
     }
   }
-  return { leaveType, startDate: startKey, endDate: endKey, days: calc.days, monthDays: calc.monthDays, allowance, overlaps: overlaps.map(presentOverlap), errors, ok: errors.length === 0 };
+  return { leaveType, startDate: startKey, endDate: endKey, days: calc.days, monthDays: calc.monthDays, allowance, bank, routing, documentation, overlaps: overlaps.map(presentOverlap), errors, ok: errors.length === 0 };
 }
 
 const presentOverlap = (o) => ({ _id: o._id, leaveType: o.leaveType, status: o.status, startDate: storedDateToKey(o.startDate), endDate: storedDateToKey(o.endDate) });
@@ -224,8 +243,11 @@ function abilities(leave, viewer, now = new Date()) {
 
 function present(leave, viewer, now = new Date()) {
   const obj = leave.toObject ? leave.toObject() : leave;
+  // Documents are listed by name only: storage keys, hashes and drivers never leave the server.
+  const documents = obj.documents && obj.documents.map((d) => ({ _id: d._id, kind: d.kind, filename: d.file.filename, contentType: d.file.contentType, size: d.file.size, uploadedAt: d.uploadedAt }));
   return {
     ...obj,
+    ...(documents ? { documents } : {}),
     startKey: storedDateToKey(obj.startDate),
     endKey: storedDateToKey(obj.endDate),
     history: effectiveHistory(obj),
@@ -271,9 +293,9 @@ async function listLeaves({ viewer, query, now = new Date() }) {
   const data = [];
   for (const row of rows) {
     const item = present(row, viewer, now);
-    if (manage && row.leaveType === 'monthly_paid' && row.status === 'Pending' && query.queue === 'needs_review') {
+    if (manage && (row.leaveType === 'monthly_paid' || policy.bankStartMonth) && row.status === 'Pending' && query.queue === 'needs_review') {
       const month = monthKeyOf(item.startKey);
-      const usage = await monthUsage(row.user._id || row.user, month, policy);
+      const usage = await usageFor(row.user._id || row.user, month, policy, now);
       item.applicantAllowance = usage;
     }
     data.push(item);
@@ -290,9 +312,13 @@ async function getLeave({ id, viewer, now = new Date() }) {
 
 async function getBalance({ userId, month, now = new Date() }) {
   const policy = await getPolicy();
-  const usage = await monthUsage(userId, month || monthKeyOf(todayKey(now)), policy);
-  // usedApproved/remaining keep their old names; reserved is new.
-  return { month: usage.month, allowance: usage.allowance, usedApproved: usage.used, reserved: usage.reserved, remaining: usage.remaining };
+  const usage = await usageFor(userId, month || monthKeyOf(todayKey(now)), policy, now);
+  // usedApproved/remaining keep their old names; reserved is new. With the bank on, remaining is the days still available
+  // and carriedForward / creditedThisMonth explain where they came from.
+  return {
+    month: usage.month, allowance: usage.allowance, usedApproved: usage.used, reserved: usage.reserved, remaining: usage.remaining,
+    ...(usage.bankActive ? { bankActive: true, carriedForward: usage.carriedForward, creditedThisMonth: usage.creditedThisMonth } : {})
+  };
 }
 
 async function summary({ viewer, now = new Date() }) {
@@ -316,30 +342,57 @@ async function summary({ viewer, now = new Date() }) {
 // One lock per person: submit, approve and the allowance checks for that person run one at a time.
 const withUserLock = (userId, fn) => withLock(`leave|${String(userId)}`, fn);
 
-async function createLeave({ user, leaveType, startKey, endKey, reason, now = new Date() }) {
+async function createLeave({ user, leaveType, startKey, endKey, reason, category, reasonCategory, files = [], now = new Date() }) {
   const calc = checkRange({ leaveType, startKey, endKey, now });
   if (calc.errors.length) throw fail(calc.errors[0].message, 400, calc.errors[0].code);
   const policy = await getPolicy();
+  const bankOn = !!policy.bankStartMonth;
 
-  return withUserLock(user._id, async () => {
-    const overlaps = await findOverlaps(user._id, startKey, endKey);
-    if (overlaps.length) throw fail(overlapMessage(overlaps[0]), 409, 'LEAVE_OVERLAP');
-    if (leaveType === 'monthly_paid') {
-      const problem = await allowanceProblem(user._id, calc.monthDays, policy);
-      if (problem) throw fail(problem.error.message, 400, problem.error.code);
-    }
-    return Leave.create({
-      user: user._id,
-      leaveType,
-      startDate: keyToStoredDate(startKey),
-      endDate: keyToStoredDate(endKey),
-      days: calc.days,
-      monthDays: calc.monthDays,
-      reason,
-      status: 'Pending',
-      history: [historyEntry('submitted', user, undefined, 'Pending', undefined, now)]
+  // Rules that only exist once the bank is on; before that, applications behave exactly as they always did.
+  let documentation = { ...NO_DOCUMENTATION };
+  if (bankOn) {
+    if (leaveType === 'monthly_paid' && calc.days > leaveBank.REGULAR_MAX_DAYS) throw fail(USE_LONGER_MESSAGE, 400, 'USE_LONGER_LEAVE');
+    if (!category) throw fail('Choose Sick leave or Paid leave.', 400, 'CATEGORY_REQUIRED');
+    if (leaveType === 'longer' && !reasonCategory) throw fail('Choose the reason type for this longer leave.', 400, 'REASON_CATEGORY_REQUIRED');
+    documentation = leaveBank.documentationFor({ leaveType, startKey, endKey, reasonCategory });
+  }
+  if (files.length && leaveType !== 'longer') throw fail('Documents can only be attached to a longer leave.', 400, 'DOCUMENT_NOT_ALLOWED');
+  if (documentation.required && !files.length) throw fail(`${documentation.reason} Attach at least one file (PDF, JPG or PNG).`, 400, 'DOCUMENT_REQUIRED');
+  const checked = files.length ? leaveDocuments.check(files) : [];
+  const stored = checked.length ? await leaveDocuments.store(checked, { user, kind: leaveDocuments.kindFor(reasonCategory) }) : [];
+
+  try {
+    return await withUserLock(user._id, async () => {
+      const overlaps = await findOverlaps(user._id, startKey, endKey);
+      if (overlaps.length) throw fail(overlapMessage(overlaps[0]), 409, 'LEAVE_OVERLAP');
+      if (bankOn) {
+        const check = await leaveBank.checkBankRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
+        if (check.error) throw fail(check.error.message, 400, check.error.code);
+      } else if (leaveType === 'monthly_paid') {
+        const problem = await allowanceProblem(user._id, calc.monthDays, policy);
+        if (problem) throw fail(problem.error.message, 400, problem.error.code);
+      }
+      return await Leave.create({
+        user: user._id,
+        leaveType,
+        startDate: keyToStoredDate(startKey),
+        endDate: keyToStoredDate(endKey),
+        days: calc.days,
+        monthDays: calc.monthDays,
+        reason,
+        ...(category ? { category } : {}),
+        ...(leaveType === 'longer' && reasonCategory ? { reasonCategory } : {}),
+        chargedToBank: bankOn && leaveType === 'longer',
+        ...(bankOn ? { monthEndWindow: documentation.inWindow, documentationRequired: documentation.required } : {}),
+        ...(stored.length ? { documents: stored } : {}),
+        status: 'Pending',
+        history: [historyEntry('submitted', user, undefined, 'Pending', undefined, now)]
+      });
     });
-  });
+  } catch (err) {
+    await leaveDocuments.discard(stored); // nothing was created, so the stored files must not linger
+    throw err;
+  }
 }
 
 const loadForAction = async (id) => {
@@ -375,10 +428,22 @@ async function decide({ id, actor, status, comment, now = new Date() }) {
   if (status === 'Rejected' && !(comment && comment.trim().length >= 5)) throw fail('Give a reason for rejecting (at least 5 characters).', 400, 'REASON_REQUIRED');
 
   const run = async () => {
-    if (status === 'Approved' && leave.leaveType === 'monthly_paid') {
+    if (status === 'Approved') {
       const policy = await getPolicy();
-      const problem = await allowanceProblem(leave.user, rowMonthDays(leave), policy, { excludeId: leave._id });
-      if (problem) throw fail(`Cannot approve. ${problem.error.message}`, 400, problem.error.code);
+      // defence in depth: a leave that needed proof at submission cannot be approved without it (older rows have no snapshot)
+      if (leave.documentationRequired === true && !(leave.documents && leave.documents.length)) {
+        throw fail('Cannot approve. The supporting document for this leave is missing.', 400, 'DOCUMENT_REQUIRED');
+      }
+      if (policy.bankStartMonth) {
+        // re-check the whole bank under the lock: an adjustment or another booking may have changed it since submission
+        if (leave.leaveType === 'monthly_paid' || leave.chargedToBank === true) {
+          const check = await leaveBank.checkBankRequest({ userId: leave.user, monthDays: rowMonthDays(leave), policy, now, excludeId: leave._id });
+          if (check.error) throw fail(`Cannot approve. ${check.error.message}`, 400, check.error.code);
+        }
+      } else if (leave.leaveType === 'monthly_paid') {
+        const problem = await allowanceProblem(leave.user, rowMonthDays(leave), policy, { excludeId: leave._id });
+        if (problem) throw fail(`Cannot approve. ${problem.error.message}`, 400, problem.error.code);
+      }
     }
     return conditionalUpdate(
       leave, 'Pending',
@@ -456,7 +521,62 @@ async function expirePending({ now = new Date() } = {}) {
   return expired;
 }
 
+// ---- documents and bank administration -------------------------------------------------------------------------
+
+// A document of a leave, for its owner, leaves.manage holders and superadmin only. Anyone else gets the same 404 as a
+// missing one. Returns the entry for documentFiles.sendEntryFile.
+async function getDocument({ id, docId, viewer }) {
+  if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(docId)) throw fail('Document not found', 404);
+  const leave = await Leave.findById(id).select('user isActive documents');
+  if (!leave || !leave.isActive || (!canManage(viewer) && !sameId(leave.user, viewer))) throw fail('Document not found', 404);
+  const doc = leave.documents && leave.documents.id(docId);
+  if (!doc) throw fail('Document not found', 404);
+  return { leaveId: leave._id, entry: { kind: 'file', file: doc.file.toObject ? doc.file.toObject() : doc.file } };
+}
+
+// The bank statement for one person (read-only).
+async function bankStatement({ userId, now = new Date() }) {
+  const policy = await getPolicy();
+  if (!policy.bankStartMonth) return { bankActive: false, months: [], credits: [], leaves: [] };
+  return leaveBank.statement({ userId, policy, now });
+}
+
+async function bankReconciliation({ startMonth, now = new Date() }) {
+  const policy = await getPolicy();
+  return leaveBank.reconcile({ startMonth, policy, now });
+}
+
+// Superadmin correction of someone's bank (positive or negative). Appends one ledger row; a repeated requestId is a no-op.
+async function addAdjustment({ actor, userId, days, month, reason, requestId, now = new Date() }) {
+  const policy = await getPolicy();
+  if (!policy.bankStartMonth) throw fail('The leave bank is not active yet.', 409, 'BANK_NOT_ACTIVE');
+  const target = await User.findById(userId).select('createdAt isActive isServiceAccount').lean();
+  if (!target) throw fail('User not found', 404);
+  const current = monthKeyOf(todayKey(now));
+  const m = month || current;
+  if (m > current || m < policy.bankStartMonth) throw fail('Choose a month from the bank start month up to this month.', 400, 'INVALID_MONTH');
+  return withUserLock(userId, async () => {
+    await leaveBank.ensureLedgerIndexes();
+    const key = `adjustment:${String(userId)}:${requestId}`;
+    const existing = await LeaveLedger.findOne({ key }).lean();
+    if (existing) return { entry: existing, duplicate: true };
+    const timeline = await leaveBank.getBankTimeline({ userId, policy, now, user: target });
+    if (!timeline.eligible) throw fail('This account does not earn leave.', 400, 'BANK_NOT_ELIGIBLE');
+    if (days < 0 && leaveBank.firstShortfall(timeline.rebuild({ extraCredits: [{ month: m, days }] }), m)) {
+      throw fail('This would take the leave balance below zero.', 400, 'BANK_EXCEEDED');
+    }
+    try {
+      const entry = await LeaveLedger.create({ user: userId, kind: 'adjustment', month: m, days, key, reason, createdBy: actor._id });
+      return { entry: entry.toObject(), duplicate: false };
+    } catch (err) {
+      if (!leaveBank.isDuplicate(err)) throw err;
+      return { entry: await LeaveLedger.findOne({ key }).lean(), duplicate: true };
+    }
+  });
+}
+
 module.exports = {
+  getDocument, bankStatement, bankReconciliation, addAdjustment,
   LONGER_LEAVE_CEO_EMAIL, POLICY_DEFAULTS, MAX_RANGE_DAYS, LEAVE_TYPE_LABELS,
   canManage, canOverride, sameId,
   getPolicy, setPolicy,

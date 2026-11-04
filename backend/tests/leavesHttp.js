@@ -9,6 +9,7 @@ const { mongoose, mkUser } = fx;
 const Leave = require('../models/Leave');
 const LeaveNotification = require('../models/LeaveNotification');
 const LeavePolicy = require('../models/LeavePolicy');
+const LeaveLedger = require('../models/LeaveLedger');
 const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 const leaveNotifications = require('../services/leaveNotifications');
@@ -31,7 +32,7 @@ async function start() {
   process.env.FRONTEND_URL = 'https://crm.example.test';
   const mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
-  await Promise.all([Leave.init(), LeaveNotification.init(), LeavePolicy.init()]);
+  await Promise.all([Leave.init(), LeaveNotification.init(), LeavePolicy.init(), LeaveLedger.init()]);
   const express = require('express');
   const app = express();
   app.use(express.json());
@@ -50,8 +51,18 @@ async function start() {
     });
     return { status: res.status, body: await res.json().catch(() => null) };
   };
+  // multipart upload (FormData) and raw downloads, for the document tests
+  const auth = (u) => (u ? { authorization: `Bearer ${token(u)}` } : {});
+  const form = async (method, url, user, fd) => {
+    const res = await fetch(base + url, { method, headers: auth(user), body: fd });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  const raw = async (method, url, user) => {
+    const res = await fetch(base + url, { method, headers: auth(user) });
+    return { status: res.status, headers: res.headers, buffer: Buffer.from(await res.arrayBuffer()) };
+  };
   const stop = async () => { srv.close(); await mongoose.disconnect(); await mongod.stop(); };
-  return { api, stop };
+  return { api, form, raw, stop };
 }
 
 // Replaces the mail sender with one that records every message (and can be told to fail). Returns { sent, failWith }.
@@ -73,7 +84,7 @@ async function settle(ms = 150) {
   }
 }
 
-const reset = () => Promise.all([Leave.deleteMany({}), LeaveNotification.deleteMany({}), LeavePolicy.deleteMany({}), AuditLog.deleteMany({}), User.deleteMany({})]);
+const reset = () => Promise.all([Leave.deleteMany({}), LeaveLedger.deleteMany({}), LeaveNotification.deleteMany({}), LeavePolicy.deleteMany({}), AuditLog.deleteMany({}), User.deleteMany({})]);
 
 // A leave written straight to the database, in the shape the code has always stored (no history, no monthDays).
 const legacyLeave = (user, startKey, endKey, over = {}) => Leave.collection.insertOne({

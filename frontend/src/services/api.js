@@ -264,7 +264,9 @@ export const leaveAPI = {
   getPolicy: () => api.get('/leaves/policy'),
   updatePolicy: (data) => api.put('/leaves/policy', data),
   getNotificationProblems: () => api.get('/leaves/notifications'),
-  retryNotifications: () => api.post('/leaves/notifications/retry', {})
+  retryNotifications: () => api.post('/leaves/notifications/retry', {}),
+  getBankStatement: (params) => api.get('/leaves/bank/statement', { params }),
+  downloadDocument: (id, docId) => api.get(`/leaves/${id}/documents/${docId}`, { responseType: 'blob' })
 };
 
 export const broadcastAPI = {

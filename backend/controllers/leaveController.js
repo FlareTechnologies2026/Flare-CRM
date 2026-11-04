@@ -3,6 +3,7 @@ const AuditLog = require('../models/AuditLog');
 const { asyncHandler } = require('../middleware/errorHandler');
 const leaves = require('../services/leaves');
 const leaveNotifications = require('../services/leaveNotifications');
+const documentFiles = require('../services/documentFiles');
 
 const audit = (req, action, leaveId, description, extra = {}) => AuditLog.log({
   user: req.user._id, action, entity: 'leave', entityId: leaveId, description, ipAddress: req.ip, ...extra
@@ -40,15 +41,15 @@ const getMyBalance = asyncHandler(async (req, res) => {
 // @desc    Day count, allowance impact and overlaps for the dates being entered (read-only)
 // @route   POST /api/leaves/preview
 const previewLeave = asyncHandler(async (req, res) => {
-  const { leaveType, startDate, endDate } = req.body;
-  res.status(200).json({ success: true, data: await leaves.preview({ user: req.user, leaveType, startKey: startDate, endKey: endDate }) });
+  const { leaveType, startDate, endDate, reasonCategory } = req.body;
+  res.status(200).json({ success: true, data: await leaves.preview({ user: req.user, leaveType, startKey: startDate, endKey: endDate, reasonCategory }) });
 });
 
 // @desc    Apply for leave
 // @route   POST /api/leaves
 const createLeave = asyncHandler(async (req, res) => {
-  const { leaveType, startDate, endDate, reason } = req.body;
-  const leave = await leaves.createLeave({ user: req.user, leaveType, startKey: startDate, endKey: endDate, reason });
+  const { leaveType, startDate, endDate, reason, category, reasonCategory } = req.body;
+  const leave = await leaves.createLeave({ user: req.user, leaveType, startKey: startDate, endKey: endDate, reason, category, reasonCategory, files: req.files || [] });
   await audit(req, 'create', leave._id, `Applied for ${leaves.LEAVE_TYPE_LABELS[leaveType].toLowerCase()} (${leave.days} days)`);
   leaveNotifications.notifyInBackground({ event: 'submitted', leave, actorId: req.user._id });
   res.status(201).json({
@@ -94,6 +95,38 @@ const deleteLeave = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: 'Leave record deleted' });
 });
 
+// @desc    A supporting document of a leave (owner, leaves.manage, superadmin). Audited.
+// @route   GET /api/leaves/:id/documents/:docId
+const downloadDocument = asyncHandler(async (req, res) => {
+  const { leaveId, entry } = await leaves.getDocument({ id: req.params.id, docId: req.params.docId, viewer: req.user });
+  await audit(req, 'read', leaveId, 'Downloaded a leave document', { metadata: { documentId: req.params.docId } });
+  await documentFiles.sendEntryFile(req, res, entry);
+});
+
+// @desc    Leave bank statement: month by month, credits and the leave that used them
+// @route   GET /api/leaves/bank/statement
+const getBankStatement = asyncHandler(async (req, res) => {
+  const userId = leaves.canManage(req.user) && req.query.userId ? req.query.userId : req.user._id;
+  res.status(200).json({ success: true, data: await leaves.bankStatement({ userId }) });
+});
+
+// @desc    Dry run of a candidate bank start month for everyone (read-only, superadmin)
+// @route   GET /api/leaves/bank/reconciliation
+const getBankReconciliation = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await leaves.bankReconciliation({ startMonth: req.query.startMonth }) });
+});
+
+// @desc    Add a positive or negative adjustment to someone's leave bank (superadmin)
+// @route   POST /api/leaves/bank/adjustments
+const addBankAdjustment = asyncHandler(async (req, res) => {
+  const { userId, days, month, reason, requestId } = req.body;
+  const { entry, duplicate } = await leaves.addAdjustment({ actor: req.user, userId, days, month, reason, requestId });
+  if (!duplicate) {
+    await audit(req, 'create', entry._id, `Leave bank adjusted by ${days > 0 ? '+' : ''}${days} day(s)`, { metadata: { userId, days, month: entry.month, reason } });
+  }
+  res.status(duplicate ? 200 : 201).json({ success: true, data: { _id: entry._id, user: entry.user, kind: entry.kind, month: entry.month, days: entry.days, reason: entry.reason, createdAt: entry.createdAt }, message: duplicate ? 'Adjustment was already recorded' : 'Adjustment recorded' });
+});
+
 // @desc    The leave policy in force
 // @route   GET /api/leaves/policy
 const getPolicy = asyncHandler(async (req, res) => {
@@ -125,5 +158,6 @@ const retryNotifications = asyncHandler(async (req, res) => {
 
 module.exports = {
   getLeaves, getLeave, getSummary, getMyBalance, previewLeave, createLeave, updateLeaveStatus,
+  downloadDocument, getBankStatement, getBankReconciliation, addBankAdjustment,
   cancelLeave, adminCancelLeave, deleteLeave, getPolicy, updatePolicy, getNotificationProblems, retryNotifications
 };
