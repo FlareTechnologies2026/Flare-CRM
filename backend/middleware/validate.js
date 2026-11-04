@@ -635,6 +635,9 @@ const schemas = {
     leaveType: Joi.string().valid('monthly_paid', 'longer').required(),
     startDate: dateKey('Start date').required(),
     endDate: dateKey('End date').required(),
+    // Required (checked by the service) only once the leave bank is on, so they are optional here.
+    category: Joi.string().valid('sick', 'paid'),
+    reasonCategory: Joi.string().valid('serious_health', 'emergency', 'personal_planned', 'other'),
     reason: Joi.string().trim().required().max(500)
       .when('leaveType', { is: 'longer', then: Joi.string().min(30), otherwise: Joi.string().min(5) })
       .messages({
@@ -645,6 +648,7 @@ const schemas = {
   }),
   previewLeave: Joi.object({
     leaveType: Joi.string().valid('monthly_paid', 'longer').required(),
+    reasonCategory: Joi.string().valid('serious_health', 'emergency', 'personal_planned', 'other'),
     startDate: dateKey('Start date').required(),
     endDate: dateKey('End date').required()
   }),
@@ -674,8 +678,20 @@ const schemas = {
   updateLeavePolicy: Joi.object({
     regularAllowanceDays: Joi.number().integer().min(0).max(31),
     regularPendingExpiryHours: Joi.number().integer().min(1).max(720),
-    ceoRecipient: Joi.string().trim().email().max(200)
+    ceoRecipient: Joi.string().trim().email().max(200),
+    bankStartMonth: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).messages({ 'string.pattern.base': 'Bank start month must be YYYY-MM' })
   }).min(1),
+  leaveBankStatementQuery: Joi.object({ userId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/) }),
+  leaveReconciliationQuery: Joi.object({
+    startMonth: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).required().messages({ 'string.pattern.base': 'Start month must be YYYY-MM' })
+  }),
+  leaveAdjustment: Joi.object({
+    userId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+    days: Joi.number().integer().min(-366).max(366).invalid(0).required(),
+    month: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/),
+    reason: Joi.string().trim().min(5).max(500).required(),
+    requestId: Joi.string().pattern(/^[A-Za-z0-9_-]{8,64}$/).required()
+  }),
 
   createClientDocumentation: Joi.object({
     title: Joi.string().trim().required().max(100),

@@ -1,6 +1,9 @@
 // Shared helpers for the Leave screens. Day counts and allowance maths come from the server (preview); nothing here
 // recalculates them. Dates are IST calendar dates ('YYYY-MM-DD').
 export const TYPE_LABEL = { monthly_paid: 'Regular leave', longer: 'Longer leave' };
+// Sick / Paid are labels only: both come out of the same leave balance.
+export const CATEGORY_LABEL = { sick: 'Sick leave', paid: 'Paid leave' };
+export const REASON_LABEL = { serious_health: 'Serious health', emergency: 'Emergency', personal_planned: 'Personal / planned', other: 'Other' };
 
 // Status -> label, Badge variant and a text symbol (never colour alone)
 export const STATUS = {
@@ -51,6 +54,12 @@ export const HISTORY_LABEL = {
 };
 
 export const RULES = {
-  regular: (policy) => `Regular leave: up to ${dayWord(policy?.regularAllowanceDays ?? 2)} of paid leave each month. Sundays are not counted. Days waiting for a decision count too.`,
-  longer: 'Longer leave: a formal application for leave beyond the regular allowance. It is sent to the CEO and the administrators, and stays pending until an administrator decides it here.'
+  regular: (policy) => (policy?.bankStartMonth
+    ? `Regular leave: 1 or 2 working days. You earn ${dayWord(policy?.regularAllowanceDays ?? 2)} of leave every month and unused days carry over. Sundays are not counted. Days waiting for a decision count too.`
+    : `Regular leave: up to ${dayWord(policy?.regularAllowanceDays ?? 2)} of paid leave each month. Sundays are not counted. Days waiting for a decision count too.`),
+  longer: (policy) => (policy?.bankStartMonth
+    ? 'Longer leave: more than 2 working days. It uses the same leave balance, is sent to the CEO and the administrators, and stays pending until an administrator decides it here.'
+    : 'Longer leave: a formal application for leave beyond the regular allowance. It is sent to the CEO and the administrators, and stays pending until an administrator decides it here.')
 };
+
+export const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

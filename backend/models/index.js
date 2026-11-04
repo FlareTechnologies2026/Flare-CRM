@@ -16,6 +16,7 @@ const EmailTemplate = require('./EmailTemplate');
 const Settings = require('./Settings');
 const Expense = require('./Expense');
 const Leave = require('./Leave');
+const LeaveLedger = require('./LeaveLedger');
 const CredentialFolder = require('./CredentialFolder');
 const Credential = require('./Credential');
 const Investor = require('./Investor');
@@ -52,6 +53,7 @@ module.exports = {
   Settings,
   Expense,
   Leave,
+  LeaveLedger,
   CredentialFolder,
   Credential,
   Investor,

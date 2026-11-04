@@ -6,12 +6,12 @@ import { dayWord, errorMessage, formatWhen } from './leaveUtils';
 
 // Leave policy (superadmin). Everyone else sees the rules in plain words on the apply form instead.
 const PolicyPanel = ({ policy, onSaved }) => {
-  const [form, setForm] = useState({ regularAllowanceDays: '', regularPendingExpiryHours: '', ceoRecipient: '' });
+  const [form, setForm] = useState({ regularAllowanceDays: '', regularPendingExpiryHours: '', ceoRecipient: '', bankStartMonth: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (policy) setForm({ regularAllowanceDays: String(policy.regularAllowanceDays), regularPendingExpiryHours: String(policy.regularPendingExpiryHours), ceoRecipient: policy.ceoRecipient || '' });
+    if (policy) setForm({ regularAllowanceDays: String(policy.regularAllowanceDays), regularPendingExpiryHours: String(policy.regularPendingExpiryHours), ceoRecipient: policy.ceoRecipient || '', bankStartMonth: policy.bankStartMonth || '' });
   }, [policy]);
 
   const set = (key) => (e) => { setError(''); setForm((f) => ({ ...f, [key]: e.target.value })); };
@@ -24,7 +24,12 @@ const PolicyPanel = ({ policy, onSaved }) => {
     if (!valid || saving) return;
     setSaving(true);
     try {
-      await leaveAPI.updatePolicy({ regularAllowanceDays: days, regularPendingExpiryHours: hours, ceoRecipient: form.ceoRecipient.trim() });
+      await leaveAPI.updatePolicy({
+        regularAllowanceDays: days,
+        regularPendingExpiryHours: hours,
+        ceoRecipient: form.ceoRecipient.trim(),
+        ...(form.bankStartMonth && form.bankStartMonth !== policy.bankStartMonth ? { bankStartMonth: form.bankStartMonth } : {})
+      });
       toast.success('Leave policy saved');
       onSaved();
     } catch (err) {
@@ -44,9 +49,18 @@ const PolicyPanel = ({ policy, onSaved }) => {
       <CardBody>
         <form onSubmit={save} className="space-y-4 max-w-xl">
           <div>
-            <label htmlFor="policy-allowance" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Regular leave: paid days per month</label>
+            <label htmlFor="policy-allowance" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Leave earned per month (days)</label>
             <input id="policy-allowance" type="number" min="0" max="31" className="input" value={form.regularAllowanceDays} onChange={set('regularAllowanceDays')} aria-describedby="policy-allowance-help" />
-            <p id="policy-allowance-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">Counted per calendar month (India time). Pending and approved days both count; rejected, cancelled and expired days are released. Currently {dayWord(policy.regularAllowanceDays)}.</p>
+            <p id="policy-allowance-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">Added to each person's leave balance every calendar month (India time); unused days carry over and never expire. Pending and approved days both count; rejected, cancelled and expired days are released. Currently {dayWord(policy.regularAllowanceDays)}. A change applies to months not yet credited; past credits stay as they were.</p>
+          </div>
+          <div>
+            <label htmlFor="policy-bank" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Leave balance starts in (month)</label>
+            <input id="policy-bank" type="month" className="input" value={form.bankStartMonth} onChange={set('bankStartMonth')} aria-describedby="policy-bank-help" />
+            <p id="policy-bank-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {policy.bankStartMonth
+                ? `The cumulative leave balance has been on since ${policy.bankStartMonth}. This cannot be changed once leave has been credited.`
+                : 'Empty: the old rule applies (a fixed number of days per month, nothing carried over). Choose the current month to switch on the carry-over balance. Nobody is credited for earlier months.'}
+            </p>
           </div>
           <div>
             <label htmlFor="policy-expiry" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Regular leave: expire undecided requests after (hours)</label>

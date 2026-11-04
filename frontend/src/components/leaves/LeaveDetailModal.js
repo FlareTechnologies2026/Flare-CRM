@@ -1,7 +1,23 @@
 import React from 'react';
+import toast from 'react-hot-toast';
 import Modal from '../common/Modal';
 import StatusChip from './StatusChip';
-import { HISTORY_LABEL, TYPE_LABEL, dayWord, formatRange, formatWhen, personName } from './leaveUtils';
+import { leaveAPI } from '../../services/api';
+import { CATEGORY_LABEL, HISTORY_LABEL, REASON_LABEL, TYPE_LABEL, dayWord, errorMessage, formatRange, formatSize, formatWhen, personName } from './leaveUtils';
+
+const download = async (leave, doc) => {
+  try {
+    const res = await leaveAPI.downloadDocument(leave._id, doc._id);
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = doc.filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    toast.error(errorMessage(e, 'Could not download this document'));
+  }
+};
 
 // Timeline of what happened to a request, oldest first. The server builds it (and rebuilds it for older records).
 export const LeaveTimeline = ({ history }) => (
@@ -37,7 +53,22 @@ const LeaveDetailModal = ({ leave, showApplicant, onClose, onCancel, onReview, o
           <Row label="Working days">{dayWord(leave.days)}</Row>
           <Row label="Status"><StatusChip status={leave.status} /></Row>
           {showApplicant && <Row label="Applicant">{personName(leave.user)}</Row>}
+          {leave.category && <Row label="Category">{CATEGORY_LABEL[leave.category]}</Row>}
+          {leave.reasonCategory && <Row label="Reason type">{REASON_LABEL[leave.reasonCategory]}</Row>}
         </dl>
+        {leave.documents && leave.documents.length > 0 && (
+          <div>
+            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Supporting documents</p>
+            <ul className="space-y-1">
+              {leave.documents.map((d) => (
+                <li key={d._id} className="flex items-center justify-between gap-3 text-sm text-gray-900 dark:text-white">
+                  <span className="truncate">{d.filename} <span className="text-xs text-gray-500 dark:text-gray-400">({formatSize(d.size)})</span></span>
+                  <button type="button" className="btn btn-ghost !py-1 !px-2 text-xs" onClick={() => download(leave, d)} aria-label={`Download ${d.filename}`}>Download</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Reason</p>
           <p className="mt-0.5 text-sm text-gray-900 dark:text-white whitespace-pre-wrap break-words">{leave.reason}</p>

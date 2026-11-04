@@ -185,7 +185,7 @@ const Leave = () => {
           </button>
           <button type="button" onClick={() => setApplyType('longer')} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:border-primary-700 dark:hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
             <span className="block text-sm font-semibold text-gray-900 dark:text-white">Apply for longer leave</span>
-            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.longer}</span>
+            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.longer(policy)}</span>
           </button>
         </div>
       )}
@@ -238,6 +238,7 @@ const Leave = () => {
         leaveType={applyType || 'monthly_paid'}
         policy={policy}
         onClose={() => setApplyType(null)}
+        onSwitchToLonger={() => setApplyType('longer')}
         onDone={() => { changed(); setTab('mine'); setPage(1); setFilters(emptyFilters); }}
       />
 

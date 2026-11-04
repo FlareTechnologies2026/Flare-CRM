@@ -3,11 +3,16 @@ import { Card } from '../common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../common/Table';
 import Badge from '../common/Badge';
 import StatusChip from './StatusChip';
-import { TYPE_LABEL, dayWord, formatRange, monthLabel, personName, waitingFor } from './leaveUtils';
+import { CATEGORY_LABEL, TYPE_LABEL, dayWord, formatRange, monthLabel, personName, waitingFor } from './leaveUtils';
 
-const TypeTag = ({ type }) => (type === 'longer'
-  ? <Badge variant="purple" size="sm">Longer leave</Badge>
-  : <span className="text-sm text-gray-700 dark:text-gray-300">{TYPE_LABEL[type]}</span>);
+const TypeTag = ({ type, category }) => (
+  <>
+    {type === 'longer'
+      ? <Badge variant="purple" size="sm">Longer leave</Badge>
+      : <span className="text-sm text-gray-700 dark:text-gray-300">{TYPE_LABEL[type]}</span>}
+    {category && <span className="ml-1.5 text-xs text-gray-500 dark:text-gray-400">· {CATEGORY_LABEL[category]}</span>}
+  </>
+);
 
 const Allowance = ({ a }) => (a ? <span className="block text-xs text-gray-500 dark:text-gray-400">{monthLabel(a.month)}: {a.remaining} of {a.allowance} left</span> : null);
 
@@ -49,7 +54,7 @@ const LeaveList = ({ rows, pagination, loading, error, showApplicant, queue, emp
             {rows.map((leave) => (
               <TableRow key={leave._id} onClick={() => onOpen(leave)}>
                 {showApplicant && <TableCell><span className="font-medium">{personName(leave.user)}</span></TableCell>}
-                <TableCell><TypeTag type={leave.leaveType} /></TableCell>
+                <TableCell><TypeTag type={leave.leaveType} category={leave.category} /></TableCell>
                 <TableCell>{formatRange(leave)}</TableCell>
                 <TableCell>{leave.days}</TableCell>
                 <TableCell className={`max-w-[260px] !whitespace-normal text-gray-600 dark:text-gray-400`}>
@@ -75,7 +80,7 @@ const LeaveList = ({ rows, pagination, loading, error, showApplicant, queue, emp
               <div>
                 {showApplicant && <p className="font-medium text-gray-900 dark:text-white">{personName(leave.user)}</p>}
                 <p className="text-sm text-gray-900 dark:text-white">{formatRange(leave)} · {dayWord(leave.days)}</p>
-                <div className="mt-0.5"><TypeTag type={leave.leaveType} /></div>
+                <div className="mt-0.5"><TypeTag type={leave.leaveType} category={leave.category} /></div>
               </div>
               <StatusChip status={leave.status} />
             </div>
