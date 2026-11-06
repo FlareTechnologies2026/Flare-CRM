@@ -9,7 +9,7 @@ const { supportsText } = require('../services/agreements/fonts');
 const { initialsOf } = require('../services/agreements');
 
 const NOW = new Date('2026-11-06T06:00:00Z');
-const profile = { legalName: 'Example Holdings Private Limited', cin: 'U12345DL2020PTC123456', registeredOffice: '1 Test Street, New Delhi', founderName: 'Test Founder', founderDesignation: 'Founder', referencePrefix: 'EX', verified: true };
+const profile = { legalName: 'Example Holdings Private Limited', cin: 'U12345DL2020PTC123456', registeredOffice: '1 Test Street, New Delhi', letterheadLocation: 'Testville, India', founderName: 'Test Founder', founderDesignation: 'Founder', referencePrefix: 'EX', verified: true };
 
 const valid = (over = {}) => {
   const b = {
@@ -119,11 +119,12 @@ test('format rules: PAN, GSTIN (and its PAN and state code), CIN, LLPIN, Udyam, 
   assert.ok(fields(msme).includes('vendor.udyam'));
 });
 
-test('proprietorship and individual get a default signatory designation; individuals need no contact person', () => {
+test('a proprietorship gets a default signatory designation; an individual signs as themselves, with no designation or contact person', () => {
   const p = valid({ vendor: { type: 'proprietorship', signatoryDesignation: '', registrationNo: '' } });
   assert.equal(normaliseInput(p).input.vendor.signatoryDesignation, 'Proprietor');
   const i = valid({ vendor: { type: 'individual', signatoryDesignation: '', contactPerson: '', registrationNo: '' } });
-  assert.equal(normaliseInput(i).input.vendor.signatoryDesignation, 'Self');
+  assert.equal(normaliseInput(i).input.vendor.signatoryDesignation, '');
+  assert.equal(normaliseInput(i).input.vendor.signatoryName, normaliseInput(i).input.vendor.name);
   assert.ok(!fields(i).includes('vendor.contactPerson'));
 });
 

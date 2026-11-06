@@ -186,6 +186,7 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
   }
 
   function signature(b) {
+    if (b.company.date !== undefined) { signatureFlare(b); return; }
     const colW = (CW - 30) / 2;
     const cols = [
       { x: ML, head: `For ${b.company.name}`, name: b.company.signer, role: b.company.designation },
@@ -223,21 +224,75 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
       });
     });
     y += 44 + maxHead * LINE + 8 + (maxName + maxRole) * LINE + 4 + 2 * 22 + 8;
-    if (b.witnesses) {
-      drawLine('Witnesses', ML, y, 'B', BODY, C.crimson);
-      y += 18;
-      cols.forEach((c, i) => {
-        let yy = y;
-        drawLine(`Witness ${i + 1}`, c.x, yy, 'B', 9.5);
+    if (b.witnesses) witnessLines(cols, colW);
+    mark(top, y);
+    y += 8;
+  }
+
+  // Two witness columns (Name, Signature, Address), drawn under the signatures.
+  function witnessLines(cols, colW) {
+    drawLine('Witnesses', ML, y, 'B', BODY, C.crimson);
+    y += 18;
+    cols.forEach((c, i) => {
+      let yy = y;
+      drawLine(`Witness ${i + 1}`, c.x, yy, 'B', 9.5);
+      yy += 16;
+      ['Name', 'Signature', 'Address'].forEach((lab) => {
+        drawLine(`${lab}:`, c.x, yy, 'R', 9.5);
+        doc.save().moveTo(c.x + widthOf(`${lab}: `) + 8, yy + 10).lineTo(c.x + colW, yy + 10).lineWidth(0.5).stroke(C.border).restore();
         yy += 16;
-        ['Name', 'Signature', 'Address'].forEach((lab) => {
-          drawLine(`${lab}:`, c.x, yy, 'R', 9.5);
-          doc.save().moveTo(c.x + widthOf(`${lab}: `) + 8, yy + 10).lineTo(c.x + colW, yy + 10).lineWidth(0.5).stroke(C.border).restore();
-          yy += 16;
-        });
       });
-      y += 66;
-    }
+    });
+    y += 66;
+  }
+
+  // Signature block of template v2 (both formats). The Company column has no signing space or line: its heading, the
+  // founder's name and designation, then the agreement date and the place, printed. The vendor column keeps its
+  // signature space and line, name, designation and blank date and place lines. Columns are top-aligned; nothing is
+  // pushed down to line the two up, and the whole block moves to the next page when it does not fit.
+  function signatureFlare(b) {
+    const colW = (CW - 30) / 2;
+    const cols = [
+      { x: ML, head: `For ${b.company.name}`, name: b.company.signer, role: b.company.designation },
+      { x: ML + colW + 30, head: b.vendor.heading || `For ${b.vendor.name}`, name: b.vendor.signer, role: b.vendor.designation }
+    ];
+    const lines = (text) => (text ? wrap(text, colW, 'R', BODY) : []);
+    const heads = cols.map((c) => wrap(c.head, colW, 'B', BODY));
+    const names = cols.map((c) => lines(c.name));
+    const roles = cols.map((c) => lines(c.role));
+    const dates = lines(`Date: ${b.company.date}`);
+    const places = lines(`Place: ${b.company.place}`);
+    const companyH = (heads[0].length + names[0].length + roles[0].length) * LINE + 8 + (dates.length + places.length) * LINE + 4;
+    const vendorH = heads[1].length * LINE + 44 + 8 + (names[1].length + roles[1].length) * LINE + 4 + 2 * 22;
+    const colH = Math.max(companyH, vendorH);
+    const stampLines = b.stamp ? wrap(b.stamp, CW, 'I', 9.5) : [];
+    const witnessH = b.witnesses ? 18 + 2 * 66 : 0;
+    ensure(28 + stampLines.length * 13 + colH + 12 + witnessH + 6);
+    const top = y;
+    drawLine('Signatures', ML, y, 'B', 12, C.crimson);
+    y += 22;
+    stampLines.forEach((ln) => { drawLine(ln, ML, y, 'I', 9.5, C.muted); y += 13; });
+    y += 6;
+    // Company column
+    let yy = y;
+    [...heads[0].map((t) => [t, 'B']), ...names[0].map((t) => [t, 'R']), ...roles[0].map((t) => [t, 'R'])].forEach(([t, f]) => { drawLine(t, cols[0].x, yy, f, BODY); yy += LINE; });
+    yy += 8;
+    [...dates, ...places].forEach((t) => { drawLine(t, cols[0].x, yy, 'R', BODY); yy += LINE; });
+    // Vendor column
+    yy = y;
+    heads[1].forEach((t) => { drawLine(t, cols[1].x, yy, 'B', BODY); yy += LINE; });
+    yy += 44;
+    doc.save().moveTo(cols[1].x, yy).lineTo(cols[1].x + colW, yy).lineWidth(0.8).stroke(C.charcoal).restore();
+    yy += 8;
+    [...names[1], ...roles[1]].forEach((t) => { drawLine(t, cols[1].x, yy, 'R', BODY); yy += LINE; });
+    yy += 4;
+    ['Date', 'Place'].forEach((lab) => {
+      drawLine(`${lab}:`, cols[1].x, yy, 'R', BODY);
+      doc.save().moveTo(cols[1].x + widthOf(`${lab}: `) + 4, yy + 11).lineTo(cols[1].x + colW, yy + 11).lineWidth(0.5).stroke(C.border).restore();
+      yy += 22;
+    });
+    y += colH + 8;
+    if (b.witnesses) witnessLines(cols, colW);
     mark(top, y);
     y += 8;
   }

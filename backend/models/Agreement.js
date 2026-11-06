@@ -15,6 +15,9 @@ const agreementSchema = new Schema({
   supersedes: imm({ type: Schema.Types.ObjectId, ref: 'Agreement', default: null }),
   status: { type: String, enum: ['generated', 'void'], default: 'generated' },
   templateVersion: imm({ type: String, required: true }),
+  // Which document format was generated (derived by the server from the vendor type). Records made before the short
+  // format existed have no value and are treated as the full ('enterprise') format.
+  agreementFormat: imm({ type: String, enum: ['individual', 'enterprise'] }),
   input: imm({ type: Schema.Types.Mixed, required: true }),
   company: imm({ type: Schema.Types.Mixed, required: true }),
   // Denormalised for the register list

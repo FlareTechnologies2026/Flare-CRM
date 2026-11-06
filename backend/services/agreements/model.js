@@ -1,8 +1,10 @@
 // buildDocumentModel(): a pure function from (normalised input, company profile, reference) to the ordered blocks that
 // the renderer draws. It resolves optional clauses, numbering, payment wording, amounts in words and dates. The result
-// is plain JSON, stored on the record as `document`, so the printed agreement can always be reproduced.
+// is plain JSON. Nothing of it is stored: an agreement is rebuilt from its record (input, company details, template
+// version) whenever it is viewed or downloaded.
 const templates = require('./templates');
 const { DocBuilder } = require('./numbering');
+const { formatOf } = require('./input');
 
 // The company details a snapshot keeps and the header/footer read.
 const COMPANY_FIELDS = ['legalName', 'brandName', 'cin', 'registeredOffice', 'letterheadLocation', 'website', 'founderName', 'founderDesignation', 'noticesEmail'];
@@ -18,10 +20,12 @@ function buildDocumentModel({ input, company, reference, templateVersion }) {
   const template = templateVersion ? templates.get(templateVersion) : templates.latest();
   if (!template) throw new Error('Unknown template version');
   const B = new DocBuilder();
-  template.build(B, { input, company, reference });
+  const format = formatOf(input);
+  template.build(B, { input, company, reference, format });
   const { blocks, placeholders } = B.finish();
   return {
     templateVersion: template.version,
+    format,
     placeholders,
     meta: {
       title: input.agreement.title,

@@ -281,20 +281,31 @@ test('a released template version cannot change without a new version number', (
 });
 
 test('an old agreement is rebuilt with the template version it was made with, even when a newer one exists', async () => {
-  const first = await make(base());
-  const fakeV2 = { version: 'v2', legalReview: { status: 'pending' }, build: (B) => { B.add({ t: 'title', text: 'Changed template' }); } };
-  templates.TEMPLATES.v2 = fakeV2;
+  const { input } = normaliseInput(base());
+  const rebuild = async (templateVersion) => {
+    const model = buildDocumentModel({ input, company, reference: 'EX/VA/AW/2026/001', templateVersion });
+    return { model, text: textOf(extract((await renderPdf(model, { draft: false })).buffer)) };
+  };
+  const first = await rebuild('v1');
+  templates.TEMPLATES.v99 = { version: 'v99', legalReview: { status: 'pending' }, build: (B) => { B.add({ t: 'title', text: 'Changed template' }); } };
   try {
-    const { input } = normaliseInput(base());
-    const model = buildDocumentModel({ input, company, reference: 'EX/VA/AW/2026/001', templateVersion: 'v1' });
-    const again = await renderPdf(model, { draft: false });
-    assert.equal(textOf(extract(again.buffer)), first.text);
-    assert.equal(model.templateVersion, 'v1');
-    const newer = buildDocumentModel({ input, company, reference: 'X', templateVersion: 'v2' });
-    assert.equal(newer.templateVersion, 'v2');
+    const again = await rebuild('v1');
+    assert.equal(again.text, first.text);
+    assert.equal(again.model.templateVersion, 'v1');
+    assert.equal((await rebuild('v99')).model.templateVersion, 'v99');
+    assert.equal(buildDocumentModel({ input, company, reference: 'X' }).templateVersion, templates.LATEST);
   } finally {
-    delete templates.TEMPLATES.v2;
+    delete templates.TEMPLATES.v99;
   }
+});
+
+// Golden hash: a saved v1 agreement must keep rebuilding to exactly these bytes. If this fails after a renderer or
+// model change, old agreements would print differently: fix the change, never the hash.
+test('a v1 agreement still rebuilds to byte-identical output', async () => {
+  const { input } = normaliseInput(base());
+  const model = buildDocumentModel({ input, company, reference: 'EX/VA/AW/2026/001', templateVersion: 'v1' });
+  const out = await renderPdf(model, { draft: false, created: new Date('2026-11-06T00:00:00Z') });
+  assert.equal(crypto.createHash('sha256').update(out.buffer).digest('hex'), 'b6f58356542681f9ff78b3ed05c038708b8dc41b8844177cdeb1b8a8175ae172');
 });
 
 test('hostile text is stored as typed (no HTML mangling) and cannot reorder the printed line', async () => {

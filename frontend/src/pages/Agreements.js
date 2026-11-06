@@ -10,6 +10,7 @@ import GenerateAgreementModal, { LegalReviewBanner } from '../components/agreeme
 import ViewAgreementModal from '../components/agreements/ViewAgreementModal';
 import VoidAgreementModal from '../components/agreements/VoidAgreementModal';
 import CompanyProfilePanel from '../components/agreements/CompanyProfilePanel';
+import FormatBadge from '../components/agreements/FormatBadge';
 import { can, downloadBlob, errorMessage } from '../components/agreements/agreementUtils';
 
 const PAGE_SIZE = 20;
@@ -125,7 +126,7 @@ const Agreements = () => {
               {list.rows.map((a) => (
                 <TableRow key={a._id}>
                   <TableCell className="font-medium">{a.referenceNumber}{a.version > 1 && <span className="ml-1 text-xs text-gray-500">v{a.version}</span>}</TableCell>
-                  <TableCell className="max-w-[16rem] truncate" >{a.vendorName}</TableCell>
+                  <TableCell><span className="flex items-center gap-2"><span className="max-w-[14rem] truncate">{a.vendorName}</span><FormatBadge format={a.agreementFormat} /></span></TableCell>
                   <TableCell>{day(a.effectiveDate)}</TableCell>
                   <TableCell>{a.amountSummary}</TableCell>
                   <TableCell>{ARRANGEMENT[a.paymentArrangement] || a.paymentArrangement}</TableCell>

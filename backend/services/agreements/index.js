@@ -27,6 +27,8 @@ function config(profile) {
     profile: profileStatus(profile),
     currency: 'INR',
     vendorTypes: input.VENDOR_TYPES,
+    // Core section counts (without optional clauses) of the latest template, for the hint under the vendor type
+    formats: Object.fromEntries(input.AGREEMENT_FORMATS.map((f) => [f, { sections: templates.latest().coreSectionCount(f) }])),
     engagementTypes: input.ENGAGEMENT_TYPES,
     termTypes: input.TERM_TYPES,
     renewalTypes: input.RENEWAL_TYPES,
@@ -106,6 +108,7 @@ async function generate({ raw, supersedes, user, now = new Date() }) {
     version: previous ? previous.version + 1 : 1,
     supersedes: previous ? previous._id : null,
     templateVersion: model.templateVersion,
+    agreementFormat: model.format,
     input: ev.input,
     company,
     vendorName: ev.input.vendor.name,
@@ -126,7 +129,7 @@ async function list({ page = 1, limit = 20, search, status }) {
     q.$or = [{ vendorName: re }, { referenceNumber: re }];
   }
   const [data, total] = await Promise.all([
-    Agreement.find(q).select('referenceNumber version supersedes status vendorName effectiveDate amountSummary paymentArrangement createdBy createdAt voidedAt')
+    Agreement.find(q).select('referenceNumber version supersedes status agreementFormat vendorName effectiveDate amountSummary paymentArrangement createdBy createdAt voidedAt')
       .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('createdBy', 'firstName lastName').lean(),
     Agreement.countDocuments(q)
   ]);

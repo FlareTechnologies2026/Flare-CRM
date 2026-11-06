@@ -80,7 +80,8 @@ test('a valid agreement is saved as a small record, with no PDF and no clause te
   assert.match(a.referenceNumber, /^EX\/VA\/AW\/\d{4}\/001$/);
   assert.equal(a.status, 'generated');
   assert.equal(a.version, 1);
-  assert.equal(a.templateVersion, 'v1');
+  assert.equal(a.templateVersion, 'v2');
+  assert.equal(a.agreementFormat, 'enterprise');
   assert.equal(a.vendorName, 'Acme Widgets Pvt Ltd');
   assert.equal(a.amountSummary, '₹1,25,000.00');
   assert.equal(a.paymentArrangement, 'one-time');
@@ -91,7 +92,7 @@ test('a valid agreement is saved as a small record, with no PDF and no clause te
   assert.equal(await H.StoredFile.countDocuments(), filesBefore, 'no file was stored');
 
   const rec = await H.Agreement.findById(a._id).lean();
-  assert.deepEqual(Object.keys(rec).sort(), ['__v', '_id', 'amountSummary', 'company', 'createdAt', 'createdBy', 'effectiveDate', 'input', 'paymentArrangement', 'referenceNumber', 'status', 'supersedes', 'templateVersion', 'vendorName', 'version']);
+  assert.deepEqual(Object.keys(rec).sort(), ['__v', '_id', 'agreementFormat', 'amountSummary', 'company', 'createdAt', 'createdBy', 'effectiveDate', 'input', 'paymentArrangement', 'referenceNumber', 'status', 'supersedes', 'templateVersion', 'vendorName', 'version']);
   const bytes = H.mongoose.mongo.BSON.calculateObjectSize(rec);
   console.log(`stored size of one agreement: ${(bytes / 1024).toFixed(1)} KB (no PDF)`);
   assert.ok(bytes < 12 * 1024, `record is ${bytes} bytes`);
@@ -307,7 +308,8 @@ test('config says what the form offers, the legal-review status, and carries no 
   const r = await app.api('GET', '/agreements/config', u.viewer);
   assert.equal(r.status, 200);
   const c = r.body.data;
-  assert.equal(c.templateVersion, 'v1');
+  assert.equal(c.templateVersion, 'v2');
+  assert.deepEqual(c.formats, { individual: { sections: 10 }, enterprise: { sections: 19 } });
   assert.equal(c.legalReview.status, 'pending');
   assert.equal(c.currency, 'INR');
   assert.deepEqual(c.paymentStructures, ['one-time', 'recurring', 'milestone']);
@@ -408,4 +410,64 @@ test('preview is limited to one render at a time per user', async () => {
   const rs = await Promise.all([1, 2, 3].map(() => app.api('POST', '/agreements/preview', u.creator, body())));
   assert.ok(rs.some((r) => r.status === 200));
   assert.ok(rs.every((r) => r.status === 200 || r.status === 429));
+});
+
+// ---------------------------------------------------------------- document formats (template v2)
+const individualVendor = { name: 'Ravi Kumar', type: 'individual', address: { line1: '4 Lake View', city: 'Pune', state: 'Maharashtra', pin: '411001' }, contactPerson: 'LEAKCONTACT', email: 'ravi@person.test', pan: 'ABCPK1234F', gstRegistered: false, gstin: '', registrationNo: '', signatoryName: 'LEAKSIGNER', signatoryDesignation: 'LEAKROLE' };
+
+test('an individual vendor gets the short format; the server decides, the client cannot force a format, and the record keeps it', async () => {
+  const r = await generate({ vendor: individualVendor, payment: { gstTreatment: 'not_applicable' } }, u.creator, { agreementFormat: 'enterprise' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const a = r.body.data;
+  assert.equal(a.agreementFormat, 'individual');
+  assert.equal(a.templateVersion, 'v2');
+  assert.equal(a.input.vendor.signatoryName, 'Ravi Kumar');
+  assert.ok(!JSON.stringify(a.input).includes('LEAK'), 'inapplicable fields are not stored');
+
+  const forced = await generate({ payment: { gstTreatment: 'exclusive' } }, u.creator, { agreementFormat: 'individual' });
+  assert.equal(forced.status, 201);
+  assert.equal(forced.body.data.agreementFormat, 'enterprise', 'a company stays on the full format whatever the body says');
+
+  const pdf = await app.api('GET', `/agreements/${a._id}/pdf`, u.viewer, undefined, { raw: true });
+  const again = await app.api('GET', `/agreements/${a._id}/pdf`, u.viewer, undefined, { raw: true });
+  assert.ok(pdf.buffer.equals(again.buffer), 'rebuilt byte for byte');
+  const text = pdfText(pdf.buffer);
+  assert.ok(text.includes('Ravi Kumar') && text.includes('Place: New Delhi') && !text.includes('LEAK'));
+  assert.ok(!/Indemnity|Governing law|Notices/i.test(text.replace(/notices@example\.test/g, '')));
+
+  const rec = await H.Agreement.findById(a._id);
+  await assert.rejects(() => H.Agreement.updateOne({ _id: rec._id }, { agreementFormat: 'enterprise' }), /cannot be edited/);
+});
+
+test('the register and the detail carry the format, an old record without one reads as the full format, and preview stores nothing', async () => {
+  const list = await app.api('GET', '/agreements?limit=50', u.viewer);
+  const formats = Object.fromEntries(list.body.data.map((x) => [x.vendorName, x.agreementFormat]));
+  assert.equal(formats['Ravi Kumar'], 'individual');
+  assert.equal(formats['Acme Widgets Pvt Ltd'], 'enterprise');
+  const one = list.body.data.find((x) => x.vendorName === 'Ravi Kumar');
+  assert.equal((await app.api('GET', `/agreements/${one._id}`, u.viewer)).body.data.agreementFormat, 'individual');
+
+  // a record made before the field existed has no value (and is rebuilt as before)
+  const old = await H.Agreement.collection.findOne({ vendorName: 'Rebuilt Ltd' });
+  await H.Agreement.collection.updateOne({ _id: old._id }, { $unset: { agreementFormat: 1 }, $set: { templateVersion: 'v1' } });
+  const oldDetail = (await app.api('GET', `/agreements/${old._id}`, u.viewer)).body.data;
+  assert.equal(oldDetail.agreementFormat, undefined);
+  const oldPdf = await app.api('GET', `/agreements/${old._id}/pdf`, u.viewer, undefined, { raw: true });
+  assert.equal(oldPdf.status, 200);
+  assert.ok(pdfText(oldPdf.buffer).includes('Vendor obligations and relationship'.toUpperCase()));
+
+  const before = await counts();
+  const pv = await app.api('POST', '/agreements/preview', u.creator, body({ vendor: individualVendor, payment: { gstTreatment: 'not_applicable' } }));
+  assert.equal(pv.status, 200);
+  assert.deepEqual(await counts(), before);
+});
+
+test('an individual vendor outside India is refused, and the form hint counts come from the server', async () => {
+  const before = await counts();
+  const r = await generate({ vendor: { ...individualVendor, address: { ...individualVendor.address, country: 'Nepal' } }, payment: { gstTreatment: 'not_applicable' } });
+  assert.equal(r.status, 400);
+  assert.ok(r.body.errors.some((e) => e.field === 'vendor.address.country'));
+  assert.deepEqual(await counts(), before);
+  const cfg = (await app.api('GET', '/agreements/config', u.viewer)).body.data;
+  assert.equal(cfg.formats.individual.sections, 10);
 });

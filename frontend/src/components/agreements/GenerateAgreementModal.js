@@ -159,7 +159,7 @@ const GenerateAgreementModal = ({ isOpen, onClose, onCreated, config, canEditPro
           </div>
           <div className="grid gap-4 lg:grid-cols-[45fr_55fr]">
             <div id="panel-details" role="tabpanel" aria-labelledby="tab-details" className={`${tab === 'details' ? '' : 'hidden'} max-h-[66vh] overflow-y-auto pr-1 lg:block`}>
-              <AgreementForm form={form} onChange={setForm} errors={errors} touched={touched} onTouch={touch} showAll={showAll} open={open} setOpen={setOpen} />
+              <AgreementForm formats={config?.formats} form={form} onChange={setForm} errors={errors} touched={touched} onTouch={touch} showAll={showAll} open={open} setOpen={setOpen} />
             </div>
             <div id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" className={`${tab === 'preview' ? '' : 'hidden'} lg:block`}>
               <div className="space-y-2 lg:sticky lg:top-0">

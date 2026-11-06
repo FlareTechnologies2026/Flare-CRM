@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Modal from '../common/Modal';
 import Badge from '../common/Badge';
 import PdfPreview from './PdfPreview';
+import FormatBadge from './FormatBadge';
 import { agreementAPI } from '../../services/api';
 import { downloadBlob, errorMessage } from './agreementUtils';
 
@@ -30,6 +31,7 @@ const ViewAgreementModal = ({ agreement, onClose }) => {
         {agreement && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <span>{agreement.vendorName}</span>
+            <FormatBadge format={agreement.agreementFormat} />
             {agreement.status === 'void' && <Badge variant="danger" size="sm">Void</Badge>}
           </p>
         )}

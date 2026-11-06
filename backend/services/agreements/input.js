@@ -24,6 +24,11 @@ const FREQUENCIES = ['monthly', 'quarterly', 'other'];
 const BASES = ['unspecified', 'preceding', 'same', 'advance'];
 const GST_TREATMENTS = ['inclusive', 'exclusive', 'not_applicable'];
 
+// The document format follows from the vendor type alone and is never taken from the client: an individual gets the
+// shorter agreement, every other vendor type the full one.
+const AGREEMENT_FORMATS = ['individual', 'enterprise'];
+const formatOf = (input) => (input.vendor.type === 'individual' ? 'individual' : 'enterprise');
+
 const RE = {
   pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/,
   gstin: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
@@ -75,6 +80,7 @@ function normaliseInput(raw) {
   const rec = p0.recurring || {};
 
   const vendorType = oneOf(v0.type, VENDOR_TYPES);
+  const individual = vendorType === 'individual';
   const gstRegistered = bool(v0.gstRegistered);
   const engagementType = oneOf(a0.engagementType, ENGAGEMENT_TYPES);
   const effectiveDate = cleanLine(a0.effectiveDate);
@@ -83,17 +89,19 @@ function normaliseInput(raw) {
     name: cleanLine(v0.name),
     type: vendorType,
     address: { line1: cleanLine(ad.line1), line2: cleanLine(ad.line2), city: cleanLine(ad.city), state: cleanLine(ad.state), pin: cleanLine(ad.pin).replace(/\s/g, ''), country: cleanLine(ad.country) || 'India' },
-    contactPerson: cleanLine(v0.contactPerson),
+    contactPerson: individual ? '' : cleanLine(v0.contactPerson),
     email: cleanLine(v0.email).toLowerCase(),
     phone: cleanLine(v0.phone),
     pan: upper(v0.pan),
     gstRegistered,
     gstin: gstRegistered ? upper(v0.gstin) : '',
     registrationNo: ['company', 'llp'].includes(vendorType) ? upper(v0.registrationNo) : '',
-    msme: bool(v0.msme),
-    udyam: bool(v0.msme) ? upper(v0.udyam) : '',
-    signatoryName: cleanLine(v0.signatoryName),
-    signatoryDesignation: cleanLine(v0.signatoryDesignation) || (vendorType === 'proprietorship' ? 'Proprietor' : vendorType === 'individual' ? 'Self' : '')
+    // Fields that do not apply to an individual are dropped here, before validation and before anything is stored.
+    // An individual signs for themselves: the signatory is the vendor's own name and there is no designation.
+    msme: individual ? false : bool(v0.msme),
+    udyam: !individual && bool(v0.msme) ? upper(v0.udyam) : '',
+    signatoryName: individual ? cleanLine(v0.name) : cleanLine(v0.signatoryName),
+    signatoryDesignation: individual ? '' : (cleanLine(v0.signatoryDesignation) || (vendorType === 'proprietorship' ? 'Proprietor' : ''))
   };
 
   const termType = oneOf(a0.termType, TERM_TYPES);
@@ -110,13 +118,13 @@ function normaliseInput(raw) {
     renewalNoticeDays: termType === 'fixed' && renewalType === 'auto' ? intOf(a0.renewalNoticeDays) : null,
     placeOfExecution: cleanLine(a0.placeOfExecution),
     terminationNoticeDays: intOf(a0.terminationNoticeDays) ?? 30,
-    subcontracting: bool(a0.subcontracting),
+    subcontracting: individual ? false : bool(a0.subcontracting),
     personalData: bool(a0.personalData),
     nonSolicitation: bool(a0.nonSolicitation),
     witnesses: bool(a0.witnesses),
     stampPaper: bool(a0.stampPaper),
-    liabilityCapType: a0.liabilityCapType === 'custom' ? 'custom' : 'default',
-    liabilityCapPaise: a0.liabilityCapType === 'custom' ? toPaise(a0.liabilityCap, 'agreement.liabilityCap', problems) : null
+    liabilityCapType: !individual && a0.liabilityCapType === 'custom' ? 'custom' : 'default',
+    liabilityCapPaise: !individual && a0.liabilityCapType === 'custom' ? toPaise(a0.liabilityCap, 'agreement.liabilityCap', problems) : null
   };
 
   const goods = ['goods', 'both'].includes(engagementType);
@@ -218,6 +226,7 @@ function checkInput(input, { profile, now = new Date() } = {}) {
   need(v.address.state, 'vendor.address.state', 'State');
   if (!v.address.pin) add('vendor.address.pin', 'PIN code is required');
   else if (v.address.country.toLowerCase() === 'india' && !RE.pin.test(v.address.pin)) add('vendor.address.pin', 'PIN code must be 6 digits');
+  if (v.type === 'individual' && v.address.country.toLowerCase() !== 'india') add('vendor.address.country', 'The address of an individual vendor must be in India');
   if (v.type && v.type !== 'individual') need(v.contactPerson, 'vendor.contactPerson', 'Contact person');
   if (!v.email) add('vendor.email', 'Email is required');
   else if (!RE.email.test(v.email)) add('vendor.email', 'Enter a valid email address');
@@ -241,8 +250,10 @@ function checkInput(input, { profile, now = new Date() } = {}) {
     if (!v.udyam) add('vendor.udyam', 'Udyam registration number is required');
     else if (!RE.udyam.test(v.udyam)) add('vendor.udyam', 'Udyam number must look like UDYAM-XX-00-0000000');
   }
-  need(v.signatoryName, 'vendor.signatoryName', 'Vendor signatory name');
-  need(v.signatoryDesignation, 'vendor.signatoryDesignation', 'Vendor signatory designation');
+  if (v.type !== 'individual') {
+    need(v.signatoryName, 'vendor.signatoryName', 'Vendor signatory name');
+    need(v.signatoryDesignation, 'vendor.signatoryDesignation', 'Vendor signatory designation');
+  }
 
   // Agreement
   need(a.title, 'agreement.title', 'Agreement title');
@@ -252,6 +263,8 @@ function checkInput(input, { profile, now = new Date() } = {}) {
   else if (a.effectiveDate < todayKey(now)) warnings.push({ field: 'agreement.effectiveDate', message: 'The effective date is in the past' });
   if (a.commencementDate && !isDateKey(a.commencementDate)) add('agreement.commencementDate', 'Enter a valid commencement date');
   else if (isDateKey(a.commencementDate) && isDateKey(a.effectiveDate) && a.commencementDate < a.effectiveDate) add('agreement.commencementDate', 'Commencement cannot be before the effective date');
+  // The Company side of the signature block prints this place, falling back to the letterhead location in the company details.
+  if (!a.placeOfExecution && profile && !profile.letterheadLocation) add('agreement.placeOfExecution', 'Enter the place of signing. Or ask a superadmin to set the letterhead location in the company details');
   need(a.termType, 'agreement.termType', 'Term type');
   if (a.termType === 'fixed') {
     if (!a.durationMonths && !a.endDate) add('agreement.durationMonths', 'Enter a duration in months or an end date');
@@ -349,4 +362,4 @@ function checkInput(input, { profile, now = new Date() } = {}) {
   return { issues, warnings };
 }
 
-module.exports = { profileComplete, normaliseInput, checkInput, termEnd, maxPaymentDaysFromAcceptance, LIMITS, VENDOR_TYPES, ENGAGEMENT_TYPES, TERM_TYPES, RENEWAL_TYPES, PAYMENT_STRUCTURES, FREQUENCIES, BASES, GST_TREATMENTS };
+module.exports = { AGREEMENT_FORMATS, formatOf, profileComplete, normaliseInput, checkInput, termEnd, maxPaymentDaysFromAcceptance, LIMITS, VENDOR_TYPES, ENGAGEMENT_TYPES, TERM_TYPES, RENEWAL_TYPES, PAYMENT_STRUCTURES, FREQUENCIES, BASES, GST_TREATMENTS };

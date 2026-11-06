@@ -6,7 +6,7 @@ const idOf = (path) => `f-${path.replace(/\./g, '-')}`;
 const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 
 const TITLE_DEFAULTS = { services: 'Vendor Services Agreement', goods: 'Vendor Supply Agreement', both: 'Vendor Services and Supply Agreement' };
-const DESIGNATION_DEFAULTS = { proprietorship: 'Proprietor', individual: 'Self' };
+const DESIGNATION_DEFAULTS = { proprietorship: 'Proprietor' };
 
 const Field = ({ id, label, required, help, error, children, className = '' }) => (
   <div className={className}>
@@ -46,7 +46,7 @@ export const SECTION_OF = (field) => {
 
 // The five grouped sections of the Generate Agreement form. It only collects values: every rule (what is required, formats,
 // dates, money, limits) is decided by the server and arrives as `errors`, keyed by field.
-const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open, setOpen }) => {
+const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open, setOpen, formats }) => {
   const err = (path) => ((showAll || touched.has(path)) ? errors[path] : undefined);
   const val = (path) => get(form, path) ?? '';
   const set = (path, value) => onChange(setPath(form, path, value));
@@ -85,6 +85,9 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
   const row = (children) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div>;
 
   const vendorType = form.vendor.type;
+  // An individual gets the short agreement. The server decides that and drops the fields that do not apply to an
+  // individual; the form only hides them (their values stay here, so switching the type back restores them).
+  const individual = vendorType === 'individual';
   const engagement = form.agreement.engagementType;
   const services = engagement === 'services' || engagement === 'both';
   const goods = engagement === 'goods' || engagement === 'both';
@@ -118,8 +121,13 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
   return (
     <div className="space-y-3">
       <Section id="sec-vendor" title="1. Vendor details" open={open.vendor} onToggle={() => toggleSection('vendor')}>
-        {text('vendor.name', 'Vendor legal or registered name', { required: true, max: 200, help: 'As on its PAN or registration documents.' })}
         {select('vendor.type', 'Vendor type', [['', 'Choose…'], ...Object.entries(VENDOR_TYPE_LABELS)], { required: true, onPick: pickVendorType })}
+        {formats?.individual && formats?.enterprise && (
+          <p id="vendor-type-hint" className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Individual vendors get a shorter agreement ({formats.individual.sections} core sections instead of {formats.enterprise.sections}).
+          </p>
+        )}
+        {text('vendor.name', 'Vendor legal or registered name', { required: true, max: 200, help: 'As on its PAN or registration documents.' })}
         {text('vendor.address.line1', 'Address line 1', { required: true, max: 200 })}
         {text('vendor.address.line2', 'Address line 2', { max: 200 })}
         {row(<>
@@ -128,7 +136,7 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
           {text('vendor.address.pin', 'PIN code', { required: true, max: 12, inputMode: 'numeric' })}
           {text('vendor.address.country', 'Country', { max: 60 })}
         </>)}
-        {vendorType && vendorType !== 'individual' && text('vendor.contactPerson', 'Contact person', { required: true, max: 120 })}
+        {vendorType && !individual && text('vendor.contactPerson', 'Contact person', { required: true, max: 120 })}
         {row(<>
           {text('vendor.email', 'Email', { required: true, type: 'email', max: 200 })}
           {text('vendor.phone', 'Phone', { max: 30, type: 'tel' })}
@@ -137,9 +145,9 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
         {toggle('vendor.gstRegistered', 'The vendor is registered for GST', { onPick: pickGst })}
         {form.vendor.gstRegistered && text('vendor.gstin', 'GSTIN', { required: true, max: 20, help: 'The 15-character GST number.' })}
         {(vendorType === 'company' || vendorType === 'llp') && text('vendor.registrationNo', vendorType === 'llp' ? 'LLPIN' : 'CIN', { required: true, max: 30, help: vendorType === 'llp' ? 'Example: AAB-1234' : 'The 21-character company identification number.' })}
-        {toggle('vendor.msme', 'The vendor is a micro or small enterprise registered under Udyam', { help: 'Payment timing is then checked against the 45-day limit.' })}
-        {form.vendor.msme && text('vendor.udyam', 'Udyam registration number', { required: true, max: 30, placeholder: 'UDYAM-XX-00-0000000' })}
-        {row(<>
+        {!individual && toggle('vendor.msme', 'The vendor is a micro or small enterprise registered under Udyam', { help: 'Payment timing is then checked against the 45-day limit.' })}
+        {!individual && form.vendor.msme && text('vendor.udyam', 'Udyam registration number', { required: true, max: 30, placeholder: 'UDYAM-XX-00-0000000' })}
+        {!individual && row(<>
           {text('vendor.signatoryName', 'Vendor signatory name', { required: true, max: 120, help: 'The person who signs for the vendor.' })}
           {text('vendor.signatoryDesignation', 'Vendor signatory designation', { required: true, max: 120 })}
         </>)}
@@ -163,9 +171,9 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
             {form.agreement.renewalType === 'auto' && days('agreement.renewalNoticeDays', 'Days of notice to stop renewal', { required: true })}
           </>
         )}
-        {text('agreement.placeOfExecution', 'Place of signing', { max: 100 })}
+        {text('agreement.placeOfExecution', 'Place of signing', { max: 100, help: 'Printed on the Company’s side of the signature block. If left empty, the letterhead location from the company details is used.' })}
         {days('agreement.terminationNoticeDays', 'Notice days to end the agreement for any reason', { help: 'Either side may end it with this much written notice.' })}
-        {toggle('agreement.subcontracting', 'The vendor may use subcontractors', { help: 'Off means the Company’s written consent is needed first.' })}
+        {!individual && toggle('agreement.subcontracting', 'The vendor may use subcontractors', { help: 'Off means the Company’s written consent is needed first.' })}
         {toggle('agreement.personalData', 'The vendor will handle personal data', { help: 'Adds the data-processing schedule and its fields.' })}
       </Section>
 
@@ -274,8 +282,8 @@ const AgreementForm = ({ form, onChange, errors, touched, onTouch, showAll, open
         {toggle('agreement.nonSolicitation', 'Add a non-solicitation clause', { help: 'Covers the term plus a short period. Ask counsel before using it.' })}
         {toggle('agreement.witnesses', 'Add witness lines to the signature page')}
         {toggle('agreement.stampPaper', 'Add a line saying it is to be signed on stamp paper', { help: 'No stamp-duty amount is printed. Check the rules of the State where it is signed.' })}
-        {select('agreement.liabilityCapType', 'Limit on each side’s liability', [['default', 'Fees paid or payable in the 12 months before the claim'], ['custom', 'A fixed amount']])}
-        {form.agreement.liabilityCapType === 'custom' && text('agreement.liabilityCap', 'Liability limit (₹)', { required: true, inputMode: 'decimal' })}
+        {!individual && select('agreement.liabilityCapType', 'Limit on each side’s liability', [['default', 'Fees paid or payable in the 12 months before the claim'], ['custom', 'A fixed amount']])}
+        {!individual && form.agreement.liabilityCapType === 'custom' && text('agreement.liabilityCap', 'Liability limit (₹)', { required: true, inputMode: 'decimal' })}
         {area('scope.specialTerms', 'Special terms (Schedule D)', { rows: 4, max: 4000, help: 'Needs legal review. They apply with the clauses and prevail over one only if they say so and name it.' })}
       </Section>
     </div>
