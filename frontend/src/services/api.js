@@ -395,4 +395,17 @@ export const adminAPI = {
   getStats: () => api.get('/admin/stats')
 };
 
+// Agreements: the PDF is fetched with the user's token (an <iframe> or link cannot send it), so it comes back as a blob.
+export const agreementAPI = {
+  getConfig: () => api.get('/agreements/config'),
+  getProfile: () => api.get('/agreements/company-profile'),
+  updateProfile: (data) => api.put('/agreements/company-profile', data),
+  getAll: (params) => api.get('/agreements', { params }),
+  getOne: (id) => api.get(`/agreements/${id}`),
+  preview: (data, signal) => api.post('/agreements/preview', data, { signal }),
+  create: (data) => api.post('/agreements', data),
+  getPdf: (id) => api.get(`/agreements/${id}/pdf`, { responseType: 'blob' }),
+  void: (id, reason) => api.post(`/agreements/${id}/void`, { reason })
+};
+
 export default api;

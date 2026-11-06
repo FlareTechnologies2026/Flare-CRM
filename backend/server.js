@@ -109,6 +109,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/leaves', leaveRoutes);
+app.use('/api/agreements', require('./routes/agreements'));
 app.use('/api/contact', contactRoutes);
 app.use('/api/broadcasts', broadcastRoutes);
 app.use('/api/calendar', calendarRoutes);

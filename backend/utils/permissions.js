@@ -16,7 +16,8 @@ const PERMISSIONS = [
   'users.view', 'users.create', 'users.edit', 'users.delete',
   'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
   'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
-  'kpis.view_all', 'kpis.manage'
+  'kpis.view_all', 'kpis.manage',
+  'agreements.view', 'agreements.create', 'agreements.delete'
 ];
 
 // Permissions of the removed Projects feature. They are no longer grantable, but some users and roles in the database

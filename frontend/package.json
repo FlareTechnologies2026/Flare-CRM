@@ -13,6 +13,7 @@
     "chart.js": "^4.4.1",
     "date-fns": "^2.30.0",
     "framer-motion": "^12.23.26",
+    "pdfjs-dist": "4.4.168",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.2.0",

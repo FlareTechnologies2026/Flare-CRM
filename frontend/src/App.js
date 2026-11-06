@@ -30,6 +30,7 @@ import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Expenses from './pages/Expenses';
 import Leave from './pages/Leave';
+import Agreements from './pages/Agreements';
 import Broadcasts from './pages/Broadcasts';
 import Calendar from './pages/Calendar';
 import Kpis from './pages/Kpis';
@@ -49,6 +50,7 @@ const PAGE_PERMISSION = {
   invoices: 'invoices.view',
   expenses: 'expenses.view',
   leave: 'leaves.view',
+  agreements: 'agreements.view',
   broadcasts: 'broadcasts.view',
   calendar: 'calendar.view',
   kpis: null, // any signed-in user sees their own KPIs; the Team and Library tabs check their own permissions
@@ -123,6 +125,10 @@ function App() {
 
           <Route path="expenses" element={
             <ProtectedRoute page="expenses"><Expenses /></ProtectedRoute>
+          } />
+
+          <Route path="agreements" element={
+            <ProtectedRoute page="agreements"><Agreements /></ProtectedRoute>
           } />
 
           <Route path="leads" element={

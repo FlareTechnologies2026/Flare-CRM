@@ -16,6 +16,7 @@ export const ALL_PERMISSION_GROUPS = [
   { group: 'Broadcasts', icon: '📣', perms: ['broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'] },
   { group: 'Calendar', icon: '📅', perms: ['calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'] },
   { group: 'KPIs', icon: '🎯', perms: ['kpis.view_all', 'kpis.manage'] },
+  { group: 'Agreements', icon: '📄', perms: ['agreements.view', 'agreements.create', 'agreements.delete'] },
   { group: 'Reports', icon: '📊', perms: ['reports.view', 'reports.export'] },
   { group: 'Team', icon: '👥', perms: ['team.view', 'team.manage'] },
   { group: 'Settings', icon: '⚙️', perms: ['settings.view', 'settings.manage'] },

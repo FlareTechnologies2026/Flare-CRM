@@ -20,6 +20,7 @@ import {
   MegaphoneIcon,
   CalendarIcon,
   PresentationChartLineIcon,
+  DocumentCheckIcon,
 } from '@heroicons/react/24/outline';
 import { useJobRoles } from '../../context/JobRolesContext';
 
@@ -39,6 +40,7 @@ const ALL_NAV_ITEMS = [
   { name: 'Calendar', href: '/calendar', icon: CalendarIcon, permission: 'calendar.view' },
   { name: 'Broadcasts', href: '/broadcasts', icon: MegaphoneIcon, permission: 'broadcasts.view' },
   { name: 'Leave', href: '/leave', icon: CalendarDaysIcon, permission: 'leaves.view' },
+  { name: 'Agreements', href: '/agreements', icon: DocumentCheckIcon, permission: 'agreements.view' },
   { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
   { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },
 ];
