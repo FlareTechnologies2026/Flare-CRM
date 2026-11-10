@@ -28,8 +28,11 @@ const LAYOUT = {
   footer: { top: 764, bottom: H }
 };
 
-const BODY = 10.5;
-const LINE = 14;
+const BODY_STD = 10.5;
+const LINE_STD = 14;
+// The short (individual) agreement is set slightly tighter so that it stays within 5 pages.
+const BODY_COMPACT = 10;
+const LINE_COMPACT = 12.8;
 const INDENT = { 1: 34, 2: 58, 3: 80 };
 
 const isPlaceholderPair = (s) => s.includes(PH_OPEN);
@@ -45,6 +48,8 @@ const shown = (s) => s.split(PH_OPEN).join('[').split(PH_CLOSE).join(']');
 
 async function renderPdf(model, { draft = false, created = null } = {}) {
   const meta = model.meta;
+  const BODY = model.compact ? BODY_COMPACT : BODY_STD;
+  const LINE = model.compact ? LINE_COMPACT : LINE_STD;
   const doc = new PDFDocument({
     size: 'A4',
     margin: 0,
@@ -252,6 +257,8 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
   // pushed down to line the two up, and the whole block moves to the next page when it does not fit.
   function signatureFlare(b) {
     const colW = (CW - 30) / 2;
+    const SIGN = model.compact ? 40 : 44; // height of the vendor's signing space
+    const ROW = model.compact ? 19 : 22; // Date and Place rows
     const cols = [
       { x: ML, head: `For ${b.company.name}`, name: b.company.signer, role: b.company.designation },
       { x: ML + colW + 30, head: b.vendor.heading || `For ${b.vendor.name}`, name: b.vendor.signer, role: b.vendor.designation }
@@ -263,7 +270,7 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
     const dates = lines(`Date: ${b.company.date}`);
     const places = lines(`Place: ${b.company.place}`);
     const companyH = (heads[0].length + names[0].length + roles[0].length) * LINE + 8 + (dates.length + places.length) * LINE + 4;
-    const vendorH = heads[1].length * LINE + 44 + 8 + (names[1].length + roles[1].length) * LINE + 4 + 2 * 22;
+    const vendorH = heads[1].length * LINE + SIGN + 8 + (names[1].length + roles[1].length) * LINE + 4 + 2 * ROW;
     const colH = Math.max(companyH, vendorH);
     const stampLines = b.stamp ? wrap(b.stamp, CW, 'I', 9.5) : [];
     const witnessH = b.witnesses ? 18 + 2 * 66 : 0;
@@ -281,7 +288,7 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
     // Vendor column
     yy = y;
     heads[1].forEach((t) => { drawLine(t, cols[1].x, yy, 'B', BODY); yy += LINE; });
-    yy += 44;
+    yy += SIGN;
     doc.save().moveTo(cols[1].x, yy).lineTo(cols[1].x + colW, yy).lineWidth(0.8).stroke(C.charcoal).restore();
     yy += 8;
     [...names[1], ...roles[1]].forEach((t) => { drawLine(t, cols[1].x, yy, 'R', BODY); yy += LINE; });
@@ -289,7 +296,7 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
     ['Date', 'Place'].forEach((lab) => {
       drawLine(`${lab}:`, cols[1].x, yy, 'R', BODY);
       doc.save().moveTo(cols[1].x + widthOf(`${lab}: `) + 4, yy + 11).lineTo(cols[1].x + colW, yy + 11).lineWidth(0.5).stroke(C.border).restore();
-      yy += 22;
+      yy += ROW;
     });
     y += colH + 8;
     if (b.witnesses) witnessLines(cols, colW);
@@ -346,14 +353,14 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
         const lvl = b.level;
         const x = lvl === 1 ? ML : ML + INDENT[lvl - 1];
         const indent = INDENT[lvl] - (lvl === 1 ? 0 : INDENT[lvl - 1]);
-        paragraph(b.text, { x, indent, label: b.label, labelFont: 'R', gap: lvl === 1 ? 5 : 3 });
+        paragraph(b.text, { x, indent, label: b.label, labelFont: 'R', gap: lvl === 1 ? (model.compact ? 4 : 5) : (model.compact ? 2 : 3) });
         break;
       }
       case 'para':
         paragraph(b.text, { gap: 6 });
         break;
       case 'schedule': {
-        if (b.text.startsWith('Schedule A')) newPage();
+        if (b.text.startsWith('Schedule A') && !b.inline) newPage();
         else { y += 8; ensure(LINE * 5); }
         drawLine(b.text, ML, y, 'B', 14, C.crimson);
         mark(y, y + 20);
@@ -364,7 +371,7 @@ async function renderPdf(model, { draft = false, created = null } = {}) {
         table(b);
         break;
       case 'signature':
-        y += 10;
+        y += model.compact ? 4 : 10;
         signature(b);
         break;
       default:

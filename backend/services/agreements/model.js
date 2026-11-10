@@ -26,6 +26,8 @@ function buildDocumentModel({ input, company, reference, templateVersion }) {
   return {
     templateVersion: template.version,
     format,
+    // the short individual agreement is set slightly tighter (template v2 only; v1 never is)
+    compact: template.version !== 'v1' && format === 'individual',
     placeholders,
     meta: {
       title: input.agreement.title,

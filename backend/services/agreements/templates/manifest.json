@@ -4,7 +4,7 @@
     "vendor/payment.js": "0b874d2de8de3faf4ec90e061257d09424892e0ce54402c1efc2f27c01b2113e"
   },
   "v2": {
-    "vendor/v2.js": "be86c1c38ae8ca0bc2506e500bc55c81e313b19ea96f66e254b74f676a581598",
-    "vendor/payment.v2.js": "4697ecf678d5872faa0b72cba77acc95bdffd863fe785a054f2ded44c3e6e4be"
+    "vendor/v2.js": "547e9258bee64dd9fde92399b2170da6962f43e782856bb63c6e42b3894ec323",
+    "vendor/payment.v2.js": "2268e6e5cd7708d2a7b911ef70e34bf2e1d241088a2affcff780e5d5a8d565cc"
   }
 }

@@ -165,7 +165,7 @@ test('the individual agreement says who the vendor is without referring to an or
   assert.match(t, /The Vendor confirms that the Vendor is at least 18 years old\./);
   assert.match(t, /independent service provider, and not as an employee, partner or agent of the Company, and is responsible for the Vendor's own taxes and registrations/);
   assert.match(t, /shall perform this Agreement personally and shall not subcontract any part of it without the Company's prior written consent/);
-  assert.match(t, /the Deliverables are the Vendor's own original work, apart from third-party material disclosed under clause 7\.3,/);
+  assert.match(t, /The Vendor confirms that the Deliverables are the Vendor's own original work, apart from that disclosed material, and that they do not infringe the rights of any other person\./);
   assert.match(t, /The parties shall discuss the rest in good faith\./);
   assert.ok(!/date of birth/i.test(t));
 });
@@ -258,7 +258,7 @@ test('defined terms: every capitalised term used is defined and every defined te
 // ---------------------------------------------------------------- notice mechanics
 test('the individual termination clause carries the notice mechanics, with a registered-office fallback', () => {
   const r = modelText(buildDocumentModel({ input: evaluate(individualRaw()).input, company, reference: 'X' }));
-  assert.match(r, /A notice under clause 8, including a notice of a breach, must be in writing\. A notice to the Company shall be sent by email to notices@example\.test, and a notice to the Vendor shall be sent by email to ravi@person\.test\./);
+  assert.match(r, /A notice under clause 8, including a notice of a breach, must be in writing\. A notice to the Company shall be sent by email to notices@example\.test, and to the Vendor by email to ravi@person\.test\./);
   assert.match(r, /takes effect on the day the email is sent, unless it names a later date/);
   const fallback = modelText(buildDocumentModel({ input: evaluate(individualRaw()).input, company: { ...company, noticesEmail: '' }, reference: 'X' }));
   assert.match(fallback, /in writing to the Company's registered office at 1 Test Street, Test Nagar, New Delhi, Delhi - 110001, and it takes effect when it is delivered there/);
@@ -278,6 +278,22 @@ test('the enterprise agreement in v2 is v1 word for word, apart from the signatu
     const raw = enterpriseRaw();
     raw.vendor.type = type;
     assert.deepEqual(strip(modelOf(raw, 'v2')), strip(modelOf(raw, 'v1')), type);
+  }
+});
+
+test('a typical individual agreement is at most 5 pages, for each payment structure and engagement type', async () => {
+  for (const structure of ['one-time', 'recurring', 'milestone']) {
+    for (const engagementType of ['services', 'goods', 'both']) {
+      const raw = individualRaw();
+      raw.agreement.engagementType = engagementType;
+      Object.assign(raw.scope, { goodsItems: '5 chairs', goodsDelivery: 'HQ' });
+      if (engagementType === 'goods') raw.scope.deliverables = [];
+      if (structure === 'recurring') raw.payment = { structure, recurring: { amount: '5000', frequency: 'monthly', basis: 'preceding', timingType: 'window', fromDay: 1, toDay: 6, proRata: true }, gstTreatment: 'not_applicable' };
+      if (structure === 'milestone') raw.payment = { structure, milestones: [{ title: 'Design', amount: '4000', dueDate: '2026-12-20' }, { title: 'Build', amount: '6000', dueDate: '2027-02-01' }], milestoneDays: 15, gstTreatment: 'not_applicable' };
+      const r = await make(raw);
+      assert.deepEqual(r.ev.issues, []);
+      assert.ok(r.out.pages <= 5, `${structure} ${engagementType}: ${r.out.pages} pages`);
+    }
   }
 });
 

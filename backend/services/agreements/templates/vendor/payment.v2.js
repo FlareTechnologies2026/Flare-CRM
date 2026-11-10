@@ -92,8 +92,13 @@ function paymentTerms(input, ctx) {
   const items = [];
   items.push(GST_TEXT[p.gstTreatment] || ctx.v('', 'GST treatment'));
   if (p.invoiceRequired) items.push('The Vendor shall issue a valid tax invoice for each payment, and shall quote its GSTIN on it where the Vendor is registered under GST.');
-  items.push('The Company may deduct tax at source from any payment where applicable tax laws require it, and shall give the Vendor the details of each deduction so that the Vendor can claim credit for it. A payment made after such a deduction discharges the Company\'s obligation to that extent.');
-  items.push('The Company shall pay by bank transfer to the account that the Vendor has notified to the Company in writing. No bank details are recorded in this Agreement.');
+  // The individual format states the same two points more briefly.
+  items.push(ctx.format === 'individual'
+    ? 'The Company may deduct tax at source from any payment where the law requires it, and shall give the Vendor the details of each deduction. A payment made after such a deduction discharges the Company\'s obligation to that extent.'
+    : 'The Company may deduct tax at source from any payment where applicable tax laws require it, and shall give the Vendor the details of each deduction so that the Vendor can claim credit for it. A payment made after such a deduction discharges the Company\'s obligation to that extent.');
+  items.push(ctx.format === 'individual'
+    ? 'The Company shall pay by bank transfer to the account that the Vendor has notified to the Company in writing.'
+    : 'The Company shall pay by bank transfer to the account that the Vendor has notified to the Company in writing. No bank details are recorded in this Agreement.');
   // The individual format has no dispute resolution section, so it must not point to one.
   items.push(ctx.format === 'individual'
     ? 'If the Company disputes an invoice in good faith, it shall tell the Vendor in writing within 10 days of receiving it, giving its reasons, and shall pay the undisputed part on time. The parties shall discuss the rest in good faith.'

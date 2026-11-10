@@ -103,22 +103,34 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   B.add({ t: 'para', text: 'The Company and the Vendor are each a "party" and together the "parties".' });
   // individual: capacity (a minor cannot make an enforceable agreement)
   if (indiv) B.add({ t: 'para', text: 'The Vendor confirms that the Vendor is at least 18 years old.' });
-  B.add({ t: 'heading', text: 'Background' });
-  B.add({ t: 'clause', level: 1, label: '(A)', text: `The Company wishes to engage the Vendor to provide the ${S} described in Schedule A.` });
-  B.add({ t: 'clause', level: 1, label: '(B)', text: 'The Vendor has told the Company that it has the skills, resources and authority to provide them.' });
-  B.add({ t: 'clause', level: 1, label: '(C)', text: 'The parties have agreed to the terms set out below.' });
+  if (indiv) {
+    // individual: one short recital instead of the three Background clauses
+    B.add({ t: 'para', text: `The Company wishes to engage the Vendor to provide the ${S} described in Schedule A, and the parties have agreed the terms set out below.` });
+  } else {
+    B.add({ t: 'heading', text: 'Background' });
+    B.add({ t: 'clause', level: 1, label: '(A)', text: `The Company wishes to engage the Vendor to provide the ${S} described in Schedule A.` });
+    B.add({ t: 'clause', level: 1, label: '(B)', text: 'The Vendor has told the Company that it has the skills, resources and authority to provide them.' });
+    B.add({ t: 'clause', level: 1, label: '(C)', text: 'The parties have agreed to the terms set out below.' });
+  }
 
   // ---------------------------------------------------------------- definitions
   B.section('definitions', titleOf('definitions'));
   B.clause('In this Agreement:', {
-    subs: [
+    subs: indiv ? [
+      // individual: a shorter list; Fee, Confidential Information and Term are defined where they first appear
       '"Agreement" means this agreement, including its Schedules.',
       ...(hasServices ? ['"Services" means the services described in Schedule A.'] : []),
       ...(hasGoods ? ['"Goods" means the goods described in Schedule A.'] : []),
-      // individual: "Goods" is not a defined term in a services-only agreement, so it is not mentioned there
-      indiv && !hasGoods
-        ? '"Deliverables" means everything that the Vendor is to deliver to the Company under Schedule A.'
-        : '"Deliverables" means everything that the Vendor is to deliver to the Company under Schedule A, including any Goods.',
+      hasGoods
+        ? '"Deliverables" means everything that the Vendor is to deliver to the Company under Schedule A, including any Goods.'
+        : '"Deliverables" means everything that the Vendor is to deliver to the Company under Schedule A.',
+      '"Personal Data" means any information about an identifiable individual, and has the meaning given to it by applicable data protection laws.',
+      `"Effective Date" means ${ag.effectiveDate ? formatDate(ag.effectiveDate) : v('', 'effective date')}, and "Commencement Date" means ${ag.commencementDate ? formatDate(ag.commencementDate) : v('', 'commencement date')}.`
+    ] : [
+      '"Agreement" means this agreement, including its Schedules.',
+      ...(hasServices ? ['"Services" means the services described in Schedule A.'] : []),
+      ...(hasGoods ? ['"Goods" means the goods described in Schedule A.'] : []),
+      '"Deliverables" means everything that the Vendor is to deliver to the Company under Schedule A, including any Goods.',
       `"Fee" has the meaning given in clause ${ref('fees')}.`,
       `"Confidential Information" has the meaning given in clause ${ref('conf')}.`,
       '"Personal Data" means any information about an identifiable individual, and has the meaning given to it by applicable data protection laws.',
@@ -126,10 +138,11 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
       `"Term" has the meaning given in clause ${ref('term')}.`
     ]
   });
-  B.clause('Headings are for convenience only. "Including" means including without limitation. A reference to a law includes that law as amended or re-enacted from time to time. "Written" and "in writing" include email.');
-  if (indiv && !specialPresent) {
-    B.clause('The Schedules form part of this Agreement. If a Schedule conflicts with the clauses, the clauses prevail.');
+  if (indiv) {
+    // individual: interpretation and the Schedules in one clause
+    B.clause(`Headings are for convenience only. "Including" means including without limitation. "Written" and "in writing" include email. The Schedules form part of this Agreement. If a Schedule conflicts with the clauses, the clauses prevail${specialPresent ? `, except that Schedule ${specialLetter} prevails over a clause only where it says so expressly and names that clause` : ''}.`);
   } else {
+    B.clause('Headings are for convenience only. "Including" means including without limitation. A reference to a law includes that law as amended or re-enacted from time to time. "Written" and "in writing" include email.');
     B.clause(`The Schedules form part of this Agreement. If a Schedule conflicts with the clauses, the clauses prevail, except that Schedule ${specialLetter} prevails over a clause only where it says so expressly and names that clause.`);
   }
 
@@ -137,24 +150,35 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   B.section('engagement', titleOf('engagement'));
   B.clause(`The Company engages the Vendor, and the Vendor agrees, to provide the ${S} described in Schedule A on the terms of this Agreement. This engagement is not exclusive for either party.${indiv ? ' The Vendor is engaged as an independent service provider, and not as an employee, partner or agent of the Company, and is responsible for the Vendor\'s own taxes and registrations.' : ''}`);
   if (indiv) B.clause('The Vendor shall perform this Agreement personally and shall not subcontract any part of it without the Company\'s prior written consent.');
-  B.clause('The Vendor shall:', {
-    subs: [
-      'perform its obligations in line with Schedule A and the timelines in it;',
-      'keep the Company informed of progress, and tell the Company promptly of anything likely to cause delay;',
-      'follow the Company\'s reasonable written instructions that are consistent with this Agreement; and',
-      indiv ? 'have, and keep, the tools, licences and approvals that it needs.' : 'have, and keep, the people, tools, licences and approvals that it needs.'
-    ]
-  });
-  B.clause('The Company shall:', {
-    subs: [
-      'give the Vendor the information and access that the parties have agreed in writing the Vendor needs;',
-      'respond in good time to the Vendor\'s reasonable requests for decisions or approvals; and',
-      `pay the Fee as set out in clause ${ref('fees')}.`
-    ]
-  });
+  if (indiv) {
+    B.clause('The Vendor shall perform in line with Schedule A and its timelines, keep the Company informed of progress and delays, and follow the Company\'s reasonable written instructions that are consistent with this Agreement.');
+    B.clause(`The Company shall give the Vendor the information and access that the parties have agreed in writing the Vendor needs, respond in good time to the Vendor's reasonable requests, and pay the Fee as set out in clause ${ref('fees')}.`);
+  } else {
+    B.clause('The Vendor shall:', {
+      subs: [
+        'perform its obligations in line with Schedule A and the timelines in it;',
+        'keep the Company informed of progress, and tell the Company promptly of anything likely to cause delay;',
+        'follow the Company\'s reasonable written instructions that are consistent with this Agreement; and',
+        'have, and keep, the people, tools, licences and approvals that it needs.'
+      ]
+    });
+    B.clause('The Company shall:', {
+      subs: [
+        'give the Vendor the information and access that the parties have agreed in writing the Vendor needs;',
+        'respond in good time to the Vendor\'s reasonable requests for decisions or approvals; and',
+        `pay the Fee as set out in clause ${ref('fees')}.`
+      ]
+    });
+  }
   B.clause('Acceptance.', {
     id: 'acceptance',
-    subs: [
+    subs: indiv ? [
+      `The Vendor shall tell the Company in writing when a Deliverable is complete. Within ${v(sc.acceptanceDays, 'acceptance days')} days of receiving that notice, the Company shall either accept the Deliverable in writing or tell the Vendor in writing in what way it does not meet Schedule A.`,
+      'The Vendor shall correct a rejected Deliverable at no extra charge and submit it again, and this clause then applies to it again.',
+      sc.deemedAcceptance
+        ? 'If the Company does not respond within that period, the Deliverable is treated as accepted when the period ends.'
+        : 'A Deliverable is accepted only when the Company accepts it in writing.'
+    ] : [
       'The Vendor shall tell the Company in writing when a Deliverable is complete.',
       `Within ${v(sc.acceptanceDays, 'acceptance days')} days of receiving it, the Company shall either accept the Deliverable in writing or tell the Vendor in writing in what way it does not meet Schedule A.`,
       'The Vendor shall correct a rejected Deliverable at no extra charge and submit it again, and this clause then applies again to the corrected Deliverable.',
@@ -163,8 +187,18 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
         : 'A Deliverable is accepted only when the Company accepts it in writing.'
     ]
   });
-  B.clause('Changes to the scope, the Deliverables, the timelines or the Fee are made only by a written agreement between the parties. Each change must state its effect on the price and on the timeline. Until a change is agreed, the Vendor shall continue to perform this Agreement as it stands.');
-  if (hasGoods) {
+  B.clause(indiv
+    ? 'Changes to the scope, the Deliverables, the timelines or the Fee are made only by a written agreement between the parties that states its effect on the price and the timeline.'
+    : 'Changes to the scope, the Deliverables, the timelines or the Fee are made only by a written agreement between the parties. Each change must state its effect on the price and on the timeline. Until a change is agreed, the Vendor shall continue to perform this Agreement as it stands.');
+  if (hasGoods && indiv) {
+    B.clause('Goods.', {
+      subs: [
+        `Delivery. The Vendor shall deliver the Goods to ${v(sc.goodsDelivery, 'delivery location')} by the dates in Schedule A.`,
+        'Inspection and rejection. The Company may inspect the Goods within the acceptance period in clause ' + ref('acceptance') + ' and reject Goods that are defective, damaged or not as described. The Vendor shall then replace or repair them at its own cost or, if the Company asks, refund what the Company paid.',
+        'Risk and title. Risk in the Goods stays with the Vendor until the Company accepts them. Title passes to the Company on acceptance or on payment, whichever is earlier.'
+      ]
+    });
+  } else if (hasGoods) {
     B.clause('Goods.', {
       subs: [
         `Delivery. The Vendor shall deliver the Goods to ${v(sc.goodsDelivery, 'delivery location')} by the dates in Schedule A. Timely delivery matters to the Company.`,
@@ -216,6 +250,12 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
 
   // ---------------------------------------------------------------- confidentiality
   B.section('conf', titleOf('conf'));
+  if (indiv) {
+    B.clause('"Confidential Information" means all information that is not public, in any form and whether or not marked as confidential, that the Company or its clients disclose to the Vendor or that the Vendor learns in connection with this Agreement. It includes the terms of this Agreement.');
+    B.clause('The Vendor shall use Confidential Information only to perform this Agreement, shall protect it with at least reasonable care, and shall not disclose it except to its professional advisers, or to a subcontractor the Company has approved in writing, who need to know it and are bound by equal duties of confidence, or where the law, a court or an authority requires it.');
+    B.clause('This clause does not apply to information that is or becomes public other than through a breach of this Agreement, that the Vendor already lawfully knew without a duty of confidence, or that the Vendor lawfully receives from a third party who owes no duty of confidence. These exclusions never apply to Personal Data.');
+    B.clause('When this Agreement ends, or when the Company asks, the Vendor shall promptly return or securely delete all Confidential Information. The duties in this clause continue during the Term and for 3 years after it ends and, for trade secrets and Personal Data, for as long as the information remains secret or the data is held.');
+  } else {
   B.clause('"Confidential Information" means all information that is not public, in any form (written, oral or electronic) and whether or not marked as confidential, that the Company or its clients disclose to the Vendor or that the Vendor learns in connection with this Agreement. It includes the Company\'s business, client, commercial, financial, operational, technical and personal information, and the terms of this Agreement.');
   B.clause('The Vendor shall use Confidential Information only to perform this Agreement and shall not disclose it to anyone except as clause ' + ref('conf_permitted') + ' allows.');
   B.clause('The Vendor shall protect Confidential Information with at least the care it uses for its own confidential information, and never less than reasonable care.');
@@ -239,9 +279,17 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   B.clause('The Vendor shall not rely on the exclusions in the previous clause for Personal Data.');
   B.clause('When this Agreement ends, or when the Company asks, the Vendor shall promptly return or securely delete all Confidential Information and confirm in writing that it has done so.');
   B.clause('The duties in this clause continue during the Term and for 3 years after it ends. For trade secrets and Personal Data they continue for as long as the information remains secret or the data is held.');
+  }
 
   // ---------------------------------------------------------------- data protection
   B.section('data', titleOf('data'));
+  if (indiv) {
+    B.clause('To the extent the Vendor handles Personal Data in connection with this Agreement, it shall process that Personal Data only on the Company\'s documented instructions and only to provide the ' + S + ', shall comply with the data protection laws in force from time to time, and shall not transfer it outside India or allow any other person to handle it without the Company\'s prior written consent.');
+    B.clause(`The Vendor shall use reasonable security safeguards to protect Personal Data against loss, misuse and unauthorised access or disclosure, and shall limit access to those who need it${ag.personalData ? `, including the measures in Schedule ${dataLetter}.` : '.'}`);
+    B.clause('The Vendor shall tell the Company in writing without undue delay, and in any case within 48 hours of becoming aware, of any actual or suspected security incident affecting Personal Data, and shall help the Company to investigate and to notify the authorities and affected individuals where the law requires.');
+    B.clause('When this Agreement ends, or when the Personal Data is no longer needed, the Vendor shall delete or return it, unless the law requires the Vendor to keep it, and shall help the Company, within a reasonable time, to respond to requests from individuals about their Personal Data.');
+    if (ag.personalData) B.clause(`The details of the processing are in Schedule ${dataLetter}.`);
+  } else {
   B.clause('To the extent the Vendor handles Personal Data in connection with this Agreement, it shall process that Personal Data only on the Company\'s documented instructions and only to provide the ' + S + '.');
   B.clause('Each party shall comply with the data protection laws in force from time to time. These are, today, the Information Technology Act, 2000 and the rules made under it and, from the date its provisions come into force, the Digital Personal Data Protection Act, 2023 and the rules made under it.');
   B.clause(`The Vendor shall use reasonable security safeguards to protect Personal Data against loss, misuse, unauthorised access, disclosure, alteration and destruction, and shall limit access to ${indiv ? 'those' : 'personnel'} who need it${ag.personalData ? `, including the measures in Schedule ${dataLetter}.` : '.'}`);
@@ -251,19 +299,24 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   B.clause('When this Agreement ends, or when the Personal Data is no longer needed, the Vendor shall delete or return it, unless the law requires the Vendor to keep it, in which case the Vendor shall keep it confidential and use it for no other purpose.');
   B.clause('The Vendor shall not transfer, store or give access to Personal Data outside India without the Company\'s prior written consent.');
   if (ag.personalData) B.clause(`The details of the processing are in Schedule ${dataLetter}.`);
+  }
 
   // ---------------------------------------------------------------- intellectual property
   B.section('ip', titleOf('ip'));
+  if (indiv) {
+    B.clause('All intellectual property rights in the Deliverables that the Vendor creates specifically for the Company under this Agreement ("Company Deliverables") belong to the Company. On payment of the Fee for them, the Vendor assigns to the Company all of its rights in them. Until payment, the Vendor grants the Company a non-exclusive licence to use them for its business.');
+    B.clause('The Vendor keeps its own intellectual property that existed before this Agreement, and its general tools and methods ("Vendor Materials"). Where Vendor Materials are built into a Deliverable, or are needed to use it, the Vendor grants the Company a perpetual, irrevocable, worldwide, non-exclusive, royalty-free licence to use, copy and modify them as part of the Deliverables for the Company\'s business.');
+    // the own-work confirmation sits here because the warranties section is not in this format
+    B.clause('The Vendor shall tell the Company in writing before it uses any third-party or open-source material in a Deliverable and shall comply with its licence. The Vendor confirms that the Deliverables are the Vendor\'s own original work, apart from that disclosed material, and that they do not infringe the rights of any other person.', { id: 'ip_thirdparty' });
+    B.clause('The Vendor shall not use the Company\'s or its clients\' materials, names or logos except to perform this Agreement. To the extent the law allows, the Vendor waives any moral rights in the Company Deliverables, or consents to acts that would otherwise infringe them. The Vendor shall deliver the source files and working materials for the Company Deliverables where Schedule A requires, and shall sign any document reasonably needed to give effect to this clause.');
+  } else {
   B.clause('All intellectual property rights in the Deliverables that the Vendor creates specifically for the Company under this Agreement ("Company Deliverables") belong to the Company. On payment of the Fee for them, the Vendor assigns to the Company all of its rights in them. Until payment, the Vendor grants the Company a non-exclusive licence to use them for its business.');
   B.clause('The Vendor keeps its own intellectual property that existed before this Agreement, and its general tools and methods ("Vendor Materials"). Where Vendor Materials are built into a Deliverable, or are needed to use it, the Vendor grants the Company a perpetual, irrevocable, worldwide, non-exclusive, royalty-free licence to use, copy and modify them as part of the Deliverables for the Company\'s business.');
-  B.clause('The Vendor shall tell the Company in writing before it uses any third-party or open-source material in a Deliverable, shall make sure its licence allows the Company\'s intended use, and shall comply with that licence.', { id: 'ip_thirdparty' });
-  // individual: original work (the warranties section is not in this format)
-  if (indiv) B.clause(`The Vendor confirms that the Deliverables are the Vendor's own original work, apart from third-party material disclosed under clause ${ref('ip_thirdparty')}, and that they do not infringe the rights of any other person.`);
+  B.clause('The Vendor shall tell the Company in writing before it uses any third-party or open-source material in a Deliverable, shall make sure its licence allows the Company\'s intended use, and shall comply with that licence.');
   B.clause('The Vendor shall not use the Company\'s or its clients\' materials, names or logos except to perform this Agreement. This Agreement gives the Vendor no other right in them.');
-  B.clause(indiv
-    ? 'To the extent the law allows, the Vendor waives any moral rights in the Company Deliverables, or consents to acts that would otherwise infringe them.'
-    : 'To the extent the law allows, the Vendor waives, and shall make sure its personnel waive, any moral rights in the Company Deliverables, or consents to acts that would otherwise infringe them.');
+  B.clause('To the extent the law allows, the Vendor waives, and shall make sure its personnel waive, any moral rights in the Company Deliverables, or consents to acts that would otherwise infringe them.');
   B.clause('The Vendor shall deliver the source files and working materials for the Company Deliverables where Schedule A requires, and shall sign any document reasonably needed to give effect to this clause.');
+  }
 
   // ---------------------------------------------------------------- enterprise only: reps, laws, indemnity, liability
   if (has('reps')) {
@@ -335,7 +388,7 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
     const toCompany = company.noticesEmail
       ? `by email to ${company.noticesEmail}`
       : `in writing to the Company's registered office at ${v(company.registeredOffice, 'registered office')}, and it takes effect when it is delivered there`;
-    B.clause(`A notice under clause ${ref('termination')}, including a notice of a breach, must be in writing. A notice to the Company shall be sent ${toCompany}, and a notice to the Vendor shall be sent by email to ${v(vd.email, 'vendor email')}. A notice sent by email takes effect on the day the email is sent, unless it names a later date, and has no effect if the sender receives a message that it could not be delivered.`);
+    B.clause(`A notice under clause ${ref('termination')}, including a notice of a breach, must be in writing. A notice to the Company shall be sent ${toCompany}, and to the Vendor by email to ${v(vd.email, 'vendor email')}. A notice sent by email takes effect on the day the email is sent, unless it names a later date, and has no effect if it is returned undelivered.`);
   }
 
   // ---------------------------------------------------------------- consequences
@@ -388,6 +441,12 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
 
   // ---------------------------------------------------------------- general
   B.section('general', titleOf('general'));
+  if (indiv) {
+    B.clause('Entire agreement. This Agreement is the whole agreement between the parties about its subject and replaces earlier dealings. It can be changed only in writing signed by both parties.');
+    B.clause('Assignment. Neither party may assign this Agreement or its rights without the other\'s written consent.');
+    B.clause('Severability and waiver. If a part of this Agreement is invalid or cannot be enforced, the rest continues in force. A delay or failure to enforce a right is not a waiver of it, and a waiver is effective only in writing.');
+    B.clause('Counterparts. Signed counterparts, including electronic copies, are as valid as an original.');
+  } else {
   B.clause('Entire agreement. This Agreement is the whole agreement between the parties about its subject and replaces everything said or written before it.');
   B.clause('Amendment. This Agreement can be changed only in writing signed by both parties.');
   B.clause('Assignment. Neither party may assign or transfer its rights or duties under this Agreement without the other\'s prior written consent.');
@@ -395,6 +454,7 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   B.clause('Waiver. A delay or failure to enforce a right is not a waiver of it. A waiver is effective only if it is in writing.');
   B.clause('Counterparts. This Agreement may be signed in counterparts, and a signed copy sent electronically is as valid as an original.');
   B.clause('Third parties. No one other than the parties has a right to enforce this Agreement.');
+  }
 
   // ---------------------------------------------------------------- signature
   // The Company side has no signing space: its name, designation, the agreement date and the place are printed.
@@ -417,7 +477,8 @@ function build(B, { input, company, reference, format = 'enterprise' }) {
   });
 
   // ---------------------------------------------------------------- schedules
-  B.add({ t: 'schedule', text: 'Schedule A - Scope, deliverables and timelines' });
+  // individual: Schedule A follows the signatures on the same page when it fits, to keep the agreement short
+  B.add({ t: 'schedule', text: 'Schedule A - Scope, deliverables and timelines', ...(indiv ? { inline: true } : {}) });
   B.add({ t: 'para', text: v(sc.scope, 'scope of work') });
   if (sc.serviceLocation) B.add({ t: 'para', text: `Location or mode of delivery: ${sc.serviceLocation}` });
   if (sc.sla) B.add({ t: 'para', text: `Service levels and performance expectations: ${sc.sla}` });
