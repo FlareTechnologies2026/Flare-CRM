@@ -14,7 +14,8 @@ import { BILLING_ENABLED } from '../config/features';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState(0);
-  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs'];
+  const { isSuperAdmin } = useAuth();
+  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs', ...(isSuperAdmin ? ['MCP Access'] : [])];
 
   return (
     <div className="space-y-6">
@@ -52,6 +53,7 @@ const Settings = () => {
             </div>
           </Tab.Panel>
           <Tab.Panel><AuditLogsPanel /></Tab.Panel>
+          {isSuperAdmin && <Tab.Panel><McpAccessPanel /></Tab.Panel>}
         </Tab.Panels>
       </Tab.Group>
     </div>
@@ -907,5 +909,171 @@ const AuditLogsPanel = () => {
     </Card>
   );
 };
+
+const MCP_SCOPES = [
+  ['core', 'Leads, clients, boards, dashboard'],
+  ['investors', 'Investors'],
+  ['agreements', 'Agreements'],
+  ['files', 'File uploads'],
+  ['exports', 'Reports and exports']
+];
+
+// Superadmin only. Keys are shown once, when issued; the server keeps only a hash.
+const McpAccessPanel = () => {
+  const [creds, setCreds] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ userId: '', label: '', scopes: ['core'], expiresInDays: 90 });
+  const [saving, setSaving] = useState(false);
+  const [newKey, setNewKey] = useState(null);
+
+  const load = async () => {
+    try {
+      const [c, u, a] = await Promise.all([adminAPI.getMcpCredentials(), adminAPI.getUsers({ limit: 200 }), adminAPI.getMcpActivity()]);
+      setCreds(c.data.data || []);
+      setUsers((u.data.data || []).filter((x) => x.role !== 'superadmin' && x.isActive && !x.isServiceAccount));
+      setActivity(a.data.data || []);
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Could not load MCP access');
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  const toggleScope = (s) => setForm((f) => ({ ...f, scopes: f.scopes.includes(s) ? f.scopes.filter((x) => x !== s) : [...f.scopes, s] }));
+
+  const issue = async (e) => {
+    e.preventDefault();
+    if (!form.userId || !form.label.trim() || form.scopes.length === 0) { toast.error('Choose a person, give the key a label and pick at least one area'); return; }
+    setSaving(true);
+    try {
+      const res = await adminAPI.issueMcpCredential({ ...form, label: form.label.trim(), expiresInDays: Number(form.expiresInDays) });
+      setNewKey(res.data.data);
+      setForm({ userId: '', label: '', scopes: ['core'], expiresInDays: 90 });
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not issue the key');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revoke = async (c) => {
+    if (!window.confirm(`Revoke "${c.label}"? Anything using this key stops working immediately.`)) return;
+    try { await adminAPI.revokeMcpCredential(c.id); toast.success('Key revoked'); load(); }
+    catch (err) { toast.error(err.response?.data?.message || 'Could not revoke the key'); }
+  };
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(newKey.key); toast.success('Copied'); } catch { toast.error('Copy failed: select the key and copy it by hand'); }
+  };
+
+  if (loading) return <div className="text-gray-500">Loading...</div>;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader><h2 className="text-lg font-semibold">Issue an MCP key</h2></CardHeader>
+        <CardBody>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            A key lets one person's assistant work in the CRM as that person, with that person's own permissions. It can never delete anything,
+            and never reach users, settings, credentials or broadcasts. Superadmin accounts cannot hold a key.
+          </p>
+          <form onSubmit={issue} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label className="block text-sm">Person
+                <select className="input mt-1" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
+                  <option value="">Choose...</option>
+                  {users.map((u) => <option key={u._id} value={u._id}>{u.firstName} {u.lastName} ({u.email})</option>)}
+                </select>
+              </label>
+              <label className="block text-sm">Label
+                <input className="input mt-1" maxLength={80} placeholder="e.g. Asha's laptop" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+              </label>
+              <label className="block text-sm">Expires in (days, max 90)
+                <input className="input mt-1" type="number" min={1} max={90} value={form.expiresInDays} onChange={(e) => setForm({ ...form, expiresInDays: e.target.value })} />
+              </label>
+            </div>
+            <div>
+              <div className="text-sm mb-1">Areas this key may use</div>
+              <div className="flex flex-wrap gap-4">
+                {MCP_SCOPES.map(([id, label]) => (
+                  <label key={id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.scopes.includes(id)} onChange={() => toggleScope(id)} /> {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Issuing...' : 'Issue key'}</button>
+          </form>
+        </CardBody>
+      </Card>
+
+      {newKey && (
+        <Modal isOpen onClose={() => setNewKey(null)} title="Copy this key now">
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600 dark:text-gray-300">This is the only time the key is shown. Save it in the place you were told to (never in chat, email or the repository). If it is lost, revoke it and issue a new one.</p>
+            <code className="block break-all p-3 rounded bg-gray-100 dark:bg-gray-800 text-xs">{newKey.key}</code>
+            <div className="flex gap-2 justify-end">
+              <button className="btn btn-secondary" onClick={copy}>Copy</button>
+              <button className="btn btn-primary" onClick={() => setNewKey(null)}>I have saved it</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <Card>
+        <CardHeader><h2 className="text-lg font-semibold">Issued keys</h2></CardHeader>
+        <CardBody>
+          <Table>
+            <TableHead>
+              <TableRow><TableHeader>Person</TableHeader><TableHeader>Label</TableHeader><TableHeader>Key</TableHeader><TableHeader>Areas</TableHeader><TableHeader>Expires</TableHeader><TableHeader>Last used</TableHeader><TableHeader>Status</TableHeader><TableHeader></TableHeader></TableRow>
+            </TableHead>
+            <TableBody>
+              {creds.length === 0 && <TableRow><TableCell colSpan={8}>No keys issued yet</TableCell></TableRow>}
+              {creds.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell>{c.user ? `${c.user.firstName} ${c.user.lastName}` : 'Removed user'}</TableCell>
+                  <TableCell>{c.label}</TableCell>
+                  <TableCell><code>flr_mcp_{c.prefix}…</code></TableCell>
+                  <TableCell>{c.scopes.join(', ')}</TableCell>
+                  <TableCell>{formatDate(c.expiresAt)}</TableCell>
+                  <TableCell>{c.lastUsedAt ? formatDate(c.lastUsedAt) : 'Never'}</TableCell>
+                  <TableCell>{c.status}</TableCell>
+                  <TableCell>{c.status === 'active' && <button className="text-red-600 text-sm" onClick={() => revoke(c)}>Revoke</button>}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader><h2 className="text-lg font-semibold">Recent MCP activity</h2></CardHeader>
+        <CardBody>
+          <Table>
+            <TableHead><TableRow><TableHeader>When</TableHeader><TableHeader>Person</TableHeader><TableHeader>Event</TableHeader><TableHeader>Request</TableHeader><TableHeader>Status</TableHeader><TableHeader>Reason</TableHeader></TableRow></TableHead>
+            <TableBody>
+              {activity.length === 0 && <TableRow><TableCell colSpan={6}>No activity yet</TableCell></TableRow>}
+              {activity.map((a) => (
+                <TableRow key={a._id}>
+                  <TableCell>{formatDate(a.createdAt)}</TableCell>
+                  <TableCell>{a.user ? `${a.user.firstName} ${a.user.lastName}` : (a.keyPrefix ? `key ${a.keyPrefix}…` : '-')}</TableCell>
+                  <TableCell>{a.event}</TableCell>
+                  <TableCell>{a.method} {a.path}</TableCell>
+                  <TableCell>{a.status}</TableCell>
+                  <TableCell>{a.reason || ''}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardBody>
+      </Card>
+    </div>
+  );
+};
+
 
 export default Settings;

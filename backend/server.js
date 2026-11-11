@@ -128,6 +128,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// MCP door: separate login, allowlist and audit. Off unless MCP_ENABLED=true (answers 503).
+app.use('/api/mcp/v1', require('./mcp').router);
+
 // API 404 — handle unknown /api/* before falling through to static
 app.use('/api', notFound);
 

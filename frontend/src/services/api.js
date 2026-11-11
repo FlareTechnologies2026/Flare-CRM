@@ -378,6 +378,10 @@ export const jobRoleAPI = {
 };
 
 export const adminAPI = {
+  getMcpCredentials: () => api.get('/admin/mcp-credentials'),
+  issueMcpCredential: (data) => api.post('/admin/mcp-credentials', data),
+  revokeMcpCredential: (id) => api.post(`/admin/mcp-credentials/${id}/revoke`),
+  getMcpActivity: () => api.get('/admin/mcp-credentials/activity'),
   getUsers: (params) => api.get('/admin/users', { params }),
   updateUserRole: (id, data) => api.put(`/admin/users/${id}/role`, data),
   resetPermissions: (id) => api.put(`/admin/users/${id}/reset-permissions`),
