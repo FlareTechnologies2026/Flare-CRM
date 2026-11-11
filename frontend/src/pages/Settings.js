@@ -1039,8 +1039,8 @@ const McpAccessPanel = () => {
                   <TableCell>{c.label}</TableCell>
                   <TableCell><code>flr_mcp_{c.prefix}…</code></TableCell>
                   <TableCell>{c.scopes.join(', ')}</TableCell>
-                  <TableCell>{formatDate(c.expiresAt)}</TableCell>
-                  <TableCell>{c.lastUsedAt ? formatDate(c.lastUsedAt) : 'Never'}</TableCell>
+                  <TableCell>{formatDate(c.expiresAt, 'MMM d, yyyy')}</TableCell>
+                  <TableCell>{c.lastUsedAt ? formatDate(c.lastUsedAt, 'MMM d, yyyy') : 'Never'}</TableCell>
                   <TableCell>{c.status}</TableCell>
                   <TableCell>{c.status === 'active' && <button className="text-red-600 text-sm" onClick={() => revoke(c)}>Revoke</button>}</TableCell>
                 </TableRow>
@@ -1059,7 +1059,7 @@ const McpAccessPanel = () => {
               {activity.length === 0 && <TableRow><TableCell colSpan={6}>No activity yet</TableCell></TableRow>}
               {activity.map((a) => (
                 <TableRow key={a._id}>
-                  <TableCell>{formatDate(a.createdAt)}</TableCell>
+                  <TableCell>{formatDate(a.createdAt, 'MMM d, yyyy HH:mm')}</TableCell>
                   <TableCell>{a.user ? `${a.user.firstName} ${a.user.lastName}` : (a.keyPrefix ? `key ${a.keyPrefix}…` : '-')}</TableCell>
                   <TableCell>{a.event}</TableCell>
                   <TableCell>{a.method} {a.path}</TableCell>
