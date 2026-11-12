@@ -13,6 +13,12 @@ function validateEnv(env = process.env) {
   else if (env.JWT_SECRET.length < MIN_JWT_SECRET_LENGTH) problems.push(`JWT_SECRET is shorter than ${MIN_JWT_SECRET_LENGTH} characters`);
   else if (env.JWT_SECRET === JWT_PLACEHOLDER) problems.push('JWT_SECRET is still the placeholder from .env.example');
   if (!env.FRONTEND_URL) problems.push('FRONTEND_URL is missing');
+  // The MCP door has its own signing secret. Only checked when the door is switched on.
+  if (env.MCP_ENABLED === 'true') {
+    if (!env.MCP_JWT_SECRET) problems.push('MCP_JWT_SECRET is missing while MCP_ENABLED=true');
+    else if (env.MCP_JWT_SECRET.length < MIN_JWT_SECRET_LENGTH) problems.push(`MCP_JWT_SECRET is shorter than ${MIN_JWT_SECRET_LENGTH} characters`);
+    else if (env.MCP_JWT_SECRET === env.JWT_SECRET) problems.push('MCP_JWT_SECRET must differ from JWT_SECRET');
+  }
   return problems;
 }
 

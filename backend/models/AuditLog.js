@@ -54,6 +54,9 @@ auditLogSchema.index({ createdAt: -1 });
 // Static method to log action
 auditLogSchema.statics.log = async function(data) {
   try {
+    // Entries written while serving an MCP request are marked, so the audit trail shows who acted through MCP.
+    const via = require('../utils/requestContext').get();
+    if (via) data = { ...data, metadata: { ...(data.metadata || {}), via: via.via, mcpCredentialId: via.credentialId } };
     return await this.create(data);
   } catch (error) {
     console.error('Audit log error:', error);

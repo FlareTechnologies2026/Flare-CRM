@@ -3,6 +3,10 @@ const User = require('../models/User');
 
 // Protect routes - require authentication
 exports.protect = async (req, res, next) => {
+  // Requests that came through the MCP door (/api/mcp/v1) were already authenticated there, with a separate secret,
+  // per-request credential and owner checks. req.mcp is only ever set by that door, never from client input.
+  if (req.mcp && req.user) return next();
+
   let token;
 
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {

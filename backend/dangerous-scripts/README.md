@@ -14,6 +14,7 @@ Every script:
 | `reset:expense-balances` | `reset-expense-balances.js` | One time: marks every unsettled expense as settled. Do not re-run. |
 | `backfill:kpi-sources` | `backfill-kpi-sources.js` | Creates missing `CardCompletion` rows for completed cards. Safe to re-run. |
 | `migrate:lead-stages` | `migrate-lead-stages.js` | One time, run by a person with a backup: renames lead stages `qualified` to `contacted` and `proposal` to `proposal_sent` (writes only the `stage` field; safe to re-run). `--backfill-keys` fills missing `phoneKey` / `linkedinKey`; `--rollback` reverses the rename. Dry run prints stage counts and read-only data-quality counts. Unlike the others it is **meant to be pointed at the real database**, so it does not require localhost; it still refuses `NODE_ENV=production`. See the procedure in the file header. |
+| `bootstrap:staging-admin` | `create-staging-superadmin.js` | One time, staging only: creates the first superadmin in an empty database. Refuses unless the database name contains `staging`, and if any superadmin exists. Needs `STAGING_ADMIN_EMAIL`; password is typed into a hidden prompt. See `docs/mcp.md`. |
 | `report:orphan-files` | `report-orphan-files.js` | Read only: lists stored files nothing references. Works against any database, never writes. |
 | `report:retired-project-data` | `report-retired-project-data.js` | Read only: counts users, roles, cards, boards and other records that still carry data from the removed Projects feature. |
 

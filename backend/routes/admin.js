@@ -72,6 +72,14 @@ router.route('/settings')
 router.post('/init-settings', checkPermission('settings.manage'), initializeSettings);
 
 // Audit logs
+// MCP keys (superadmin only). Issuing returns the key once; only its hash is stored.
+const mcpCreds = require('../controllers/mcpCredentialController');
+const mcpValidators = require('../validators/mcp');
+router.get('/mcp-credentials/activity', superadminOnly, mcpCreds.activity);
+router.get('/mcp-credentials', superadminOnly, mcpCreds.list);
+router.post('/mcp-credentials', superadminOnly, validate(mcpValidators.issueKey), mcpCreds.issue);
+router.post('/mcp-credentials/:id/revoke', superadminOnly, validate(mcpValidators.idParam, 'params'), mcpCreds.revoke);
+
 router.get('/audit-logs', checkPermission('settings.view'), getAuditLogs);
 router.get('/audit-logs/:id', checkPermission('settings.view'), getAuditLogDetails);
 
