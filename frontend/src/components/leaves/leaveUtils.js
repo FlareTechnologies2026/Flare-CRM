@@ -1,8 +1,9 @@
 // Shared helpers for the Leave screens. Day counts and allowance maths come from the server (preview); nothing here
 // recalculates them. Dates are IST calendar dates ('YYYY-MM-DD').
 export const TYPE_LABEL = { monthly_paid: 'Regular leave', longer: 'Longer leave' };
-// Sick / Paid are labels only: both come out of the same leave balance.
-export const CATEGORY_LABEL = { sick: 'Sick leave', paid: 'Paid leave' };
+// From the category rules start month: paid sick leave has a balance for each month, unpaid leave has none. `paid` only
+// appears on older records (before the shared Sick / Paid label stopped being offered).
+export const CATEGORY_LABEL = { sick: 'Paid sick leave', unpaid: 'Unpaid leave (loss of pay)', paid: 'Paid leave (before the new policy)' };
 export const REASON_LABEL = { serious_health: 'Serious health', emergency: 'Emergency', personal_planned: 'Personal / planned', other: 'Other' };
 
 // Status -> label, Badge variant and a text symbol (never colour alone)
@@ -53,11 +54,17 @@ export const HISTORY_LABEL = {
   deleted: 'Record deleted'
 };
 
+const catOn = (policy) => !!(policy?.bankStartMonth && policy?.categoryRulesStartMonth);
+
 export const RULES = {
-  regular: (policy) => (policy?.bankStartMonth
+  regular: (policy) => (catOn(policy)
+    ? `Regular leave: 1 or 2 working days. Paid sick leave is ${dayWord(policy.sickMonthlyDays ?? 2)} a month for your own illness or medical need, and unused days do not carry forward. Any other leave is unpaid (loss of pay). Sundays and company holidays are not counted.`
+    : policy?.bankStartMonth
     ? `Regular leave: 1 or 2 working days. You earn ${dayWord(policy?.regularAllowanceDays ?? 2)} of leave every month and unused days carry over. Sundays are not counted. Days waiting for a decision count too.`
     : `Regular leave: up to ${dayWord(policy?.regularAllowanceDays ?? 2)} of paid leave each month. Sundays are not counted. Days waiting for a decision count too.`),
-  longer: (policy) => (policy?.bankStartMonth
+  longer: (policy) => (catOn(policy)
+    ? 'Longer leave: more than 2 working days. Paid sick days come out of the month they fall in; any other leave is unpaid. It is sent to the CEO and the administrators, and stays pending until an administrator decides it here.'
+    : policy?.bankStartMonth
     ? 'Longer leave: more than 2 working days. It uses the same leave balance, is sent to the CEO and the administrators, and stays pending until an administrator decides it here.'
     : 'Longer leave: a formal application for leave beyond the regular allowance. It is sent to the CEO and the administrators, and stays pending until an administrator decides it here.')
 };

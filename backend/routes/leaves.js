@@ -18,6 +18,7 @@ router.post('/preview', checkPermission('leaves.create'), validate(schemas.previ
 router.route('/policy')
   .get(checkPermission('leaves.view'), c.getPolicy)
   .put(superadminOnly, validate(schemas.updateLeavePolicy), c.updatePolicy);
+router.get('/holidays', checkPermission('leaves.view'), validate(schemas.leaveHolidaysQuery, 'query'), c.getHolidays);
 router.get('/bank/statement', checkPermission('leaves.view'), validate(schemas.leaveBankStatementQuery, 'query'), c.getBankStatement);
 router.get('/bank/reconciliation', superadminOnly, validate(schemas.leaveReconciliationQuery, 'query'), c.getBankReconciliation);
 router.post('/bank/adjustments', superadminOnly, validate(schemas.leaveAdjustment), c.addBankAdjustment);

@@ -26,7 +26,10 @@ const MONTHLY_PAID_ALLOWANCE = 2;
 // that rule lives. (There is no company-holiday concept in the CRM.)
 const { addDays, daysBetween, monthKeyOf, weekdayOf } = require('./istDate');
 
-const isWorkingDay = (key) => weekdayOf(key) !== 0;
+// A working day is Monday to Saturday that is not a paid company holiday (services/holidays.js). A holiday that falls on a
+// Sunday is excluded once, as a Sunday. This is the single predicate every day count and the month-end window use.
+const holidays = require('../services/holidays');
+const isWorkingDay = (key) => weekdayOf(key) !== 0 && !holidays.isHoliday(key);
 
 // Working days per month ('YYYY-MM') for the inclusive range, months with no working day left out.
 // Returns { days, monthDays: [{ month, days }] }.

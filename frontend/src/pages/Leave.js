@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { leaveAPI } from '../services/api';
 import LeaveSummary from '../components/leaves/LeaveSummary';
+import HolidayCalendar from '../components/leaves/HolidayCalendar';
 import LeaveList from '../components/leaves/LeaveList';
 import LeaveDetailModal from '../components/leaves/LeaveDetailModal';
 import ApplyLeaveModal from '../components/leaves/ApplyLeaveModal';
@@ -172,25 +173,23 @@ const Leave = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leave</h1>
-        <p className="text-gray-500 dark:text-gray-400">Request leave and follow its decision</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leave</h1>
+          <p className="text-gray-500 dark:text-gray-400">Request leave and follow its decision</p>
+        </div>
+        {canCreate && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setApplyType('monthly_paid')} className="btn btn-primary" title={RULES.regular(policy)}>Request regular leave</button>
+            <button type="button" onClick={() => setApplyType('longer')} className="btn btn-secondary" title={RULES.longer(policy)}>Apply for longer leave</button>
+          </div>
+        )}
       </div>
 
-      {canCreate && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <button type="button" onClick={() => setApplyType('monthly_paid')} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:border-primary-700 dark:hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-white">Request regular leave</span>
-            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.regular(policy)}</span>
-          </button>
-          <button type="button" onClick={() => setApplyType('longer')} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:border-primary-700 dark:hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-white">Apply for longer leave</span>
-            <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{RULES.longer(policy)}</span>
-          </button>
-        </div>
-      )}
-
-      <LeaveSummary summary={summary.data} loading={summary.loading} error={summary.error} onRetry={loadSummary} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <div className="xl:col-span-3"><LeaveSummary summary={summary.data} loading={summary.loading} error={summary.error} onRetry={loadSummary} /></div>
+        <div className="xl:col-span-2"><HolidayCalendar /></div>
+      </div>
 
       <div>
         <div role="tablist" aria-label="Leave sections" className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700 mb-4">

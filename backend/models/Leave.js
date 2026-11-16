@@ -41,8 +41,10 @@ const leaveSchema = new mongoose.Schema({
     enum: ['Pending', 'Approved', 'Rejected', 'Expired', 'Cancelled'],
     default: 'Pending'
   },
-  // Added with the leave bank. All absent on older rows. `category` is a label only (one shared balance either way).
-  category: { type: String, enum: ['sick', 'paid'] },
+  // Added with the leave bank; all absent on older rows. Before the category rules start month (LeavePolicy) `category` is a label
+  // only. From then on 'sick' is charged to that month's paid sick balance and 'unpaid' to nothing; 'paid' only ever appears on
+  // older rows (shown as "Paid leave (before the new policy)").
+  category: { type: String, enum: ['sick', 'paid', 'unpaid'] },
   reasonCategory: { type: String, enum: ['serious_health', 'emergency', 'personal_planned', 'other'] },
   // True only for longer leave created while the bank was active; older longer leave stays free of charge.
   chargedToBank: { type: Boolean, default: false },

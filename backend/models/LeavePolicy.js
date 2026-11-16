@@ -9,6 +9,9 @@ const leavePolicySchema = new mongoose.Schema({
   ceoRecipient: { type: String, lowercase: true, trim: true },
   // 'YYYY-MM'. While unset the old per-month cap applies; once set, the cumulative leave bank governs (services/leaveBank.js).
   bankStartMonth: { type: String, match: /^\d{4}-(0[1-9]|1[0-2])$/ },
+  // 'YYYY-MM'. From this month on, paid sick leave (resets monthly) and unpaid leave replace the shared bank. Needs bankStartMonth.
+  categoryRulesStartMonth: { type: String, match: /^\d{4}-(0[1-9]|1[0-2])$/ },
+  sickMonthlyDays: { type: Number },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 

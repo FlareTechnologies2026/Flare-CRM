@@ -13,6 +13,8 @@ const MAX_FILES = 3;
 const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchToLonger }) => {
   const longer = leaveType === 'longer';
   const bankOn = !!policy?.bankStartMonth;
+  // From the category rules start month: paid sick leave (resets monthly) or unpaid leave, replacing "Sick / Paid".
+  const catOn = bankOn && !!policy?.categoryRulesStartMonth;
   const [form, setForm] = useState(empty);
   const [files, setFiles] = useState([]);
   const [preview, setPreview] = useState(null);
@@ -31,7 +33,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
     setChecking(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await leaveAPI.preview({ leaveType, startDate: form.startDate, endDate: form.endDate, ...(longer && form.reasonCategory ? { reasonCategory: form.reasonCategory } : {}) });
+        const res = await leaveAPI.preview({ leaveType, startDate: form.startDate, endDate: form.endDate, ...(catOn && form.category ? { category: form.category } : {}), ...(longer && form.reasonCategory ? { reasonCategory: form.reasonCategory } : {}) });
         if (mine === seq.current) setPreview(res.data.data);
       } catch (e) {
         if (mine === seq.current) setPreview({ errors: [{ code: 'PREVIEW', message: errorMessage(e, 'Could not check these dates') }], ok: false });
@@ -40,7 +42,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [isOpen, leaveType, longer, form.startDate, form.endDate, form.reasonCategory]);
+  }, [isOpen, leaveType, longer, catOn, form.startDate, form.endDate, form.reasonCategory, form.category]);
 
   const set = (key) => (e) => { setSubmitError(''); setForm((f) => ({ ...f, [key]: e.target.value })); };
   const reasonLen = form.reason.trim().length;
@@ -108,13 +110,18 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
           <fieldset>
             <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type of leave <span className="text-red-500" aria-hidden="true">*</span></legend>
             <div className="flex gap-4">
-              {[['sick', 'Sick leave'], ['paid', 'Paid leave']].map(([value, label]) => (
+              {(catOn ? [['sick', 'Paid sick leave'], ['unpaid', 'Unpaid leave (loss of pay)']] : [['sick', 'Sick leave'], ['paid', 'Paid leave']]).map(([value, label]) => (
                 <label key={value} className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
                   <input type="radio" name="leave-category" value={value} checked={form.category === value} onChange={set('category')} /> {label}
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Sick and paid leave both come from the same leave balance.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {!catOn && 'Sick and paid leave both come from the same leave balance.'}
+              {catOn && form.category === 'sick' && `Paid sick leave is ${dayWord(policy.sickMonthlyDays ?? 2)} a month, for your own illness or medical need. Unused days do not carry forward.`}
+              {catOn && form.category === 'unpaid' && 'No balance is used; this leave is unpaid (loss of pay).'}
+              {catOn && !form.category && 'Paid sick leave uses your monthly sick days. Any other leave is unpaid (loss of pay).'}
+            </p>
           </fieldset>
         )}
 
@@ -133,17 +140,27 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
           {checking && <p className="text-gray-500 dark:text-gray-400">Checking these dates…</p>}
           {!checking && preview && preview.days > 0 && (
             <p className="text-gray-900 dark:text-white">
-              <strong>{dayWord(preview.days)}</strong> of leave (Sundays are not counted).
-              {!longer && preview.ok && preview.allowance && preview.allowance.map((a) => (
+              <strong>{dayWord(preview.days)}</strong> of leave (Sundays and company holidays are not counted).
+              {(!longer || catOn) && !(catOn && form.category !== 'sick') && preview.ok && preview.allowance && preview.allowance.map((a) => (
                 <span key={a.month} className="block text-gray-600 dark:text-gray-400">
                   {monthLabel(a.month)}: {a.used} approved, {a.reserved} waiting, this request {dayWord(a.requested)}, {Math.max(0, a.afterRemaining)} left afterwards.
                 </span>
               ))}
             </p>
           )}
-          {!checking && preview && preview.bank && preview.bank.active && preview.days > 0 && (
-            <p className="text-gray-600 dark:text-gray-400">Leave balance: {dayWord(preview.bank.available)} available, {dayWord(preview.bank.availableAfter)} after this request.</p>
+          {!checking && preview && catOn && preview.unpaid && preview.days > 0 && (
+            <p className="text-gray-600 dark:text-gray-400">{preview.unpaid.message}</p>
           )}
+          {!checking && preview && preview.bank && preview.bank.active && preview.days > 0 && !(catOn && preview.unpaid) && (
+            <p className="text-gray-600 dark:text-gray-400">
+              {catOn
+                ? `Paid sick leave left this month: ${dayWord(preview.bank.available)}${form.category === 'sick' ? `, ${dayWord(preview.bank.availableAfter)} after this request` : ''}.`
+                : `Leave balance: ${dayWord(preview.bank.available)} available, ${dayWord(preview.bank.availableAfter)} after this request.`}
+            </p>
+          )}
+          {!checking && preview && preview.warnings && preview.warnings.map((w) => (
+            <p key={w.code} className="text-amber-700 dark:text-amber-400"><span aria-hidden="true">! </span>{w.message}</p>
+          ))}
           {!checking && preview && preview.errors && preview.errors.map((er) => (
             <p key={er.code + er.message} className="text-red-700 dark:text-red-400" role="alert"><span aria-hidden="true">✕ </span>{er.message}</p>
           ))}
