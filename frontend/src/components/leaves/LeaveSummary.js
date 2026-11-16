@@ -1,32 +1,48 @@
 import React from 'react';
 import { Card, CardBody } from '../common/Card';
-import { dayWord, monthLabel } from './leaveUtils';
+import { dayWord, formatKey, monthLabel } from './leaveUtils';
 
-// This month's regular-leave allowance for the signed-in person, plus what is waiting. One strip, not a wall of cards.
+// "Your leave": this month's balance for the signed-in person, plus what is waiting. From the paid sick leave rules on it is the
+// monthly paid sick balance (it resets, nothing carries); before that it is the leave balance it has always been.
 const LeaveSummary = ({ summary, loading, error, onRetry }) => {
   if (loading && !summary) return <Card><CardBody className="!p-4"><p className="text-sm text-gray-500" role="status">Loading your leave…</p></CardBody></Card>;
   if (error) return <Card><CardBody className="!p-4"><p className="text-sm text-red-600 dark:text-red-400" role="alert">{error} <button type="button" className="underline" onClick={onRetry}>Retry</button></p></CardBody></Card>;
   if (!summary) return null;
   const { month, mine, review } = summary;
+  const sick = month.sick;
   const bankOn = !!month.bankActive;
   const total = month.allowance;
   const pct = (n) => (total > 0 ? Math.min(100, (n / total) * 100) : 0);
   const waiting = mine.Pending || 0;
 
+  const heading = sick ? 'Paid sick leave' : bankOn ? 'Your leave balance' : 'Regular leave';
+
   return (
-    <Card>
-      <CardBody className="!p-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="md:w-1/2">
-          <p className="text-sm font-medium text-gray-900 dark:text-white">{bankOn ? `Your leave balance in ${monthLabel(month.month)}` : `Regular leave in ${monthLabel(month.month)}`}</p>
+    <Card className="h-full">
+      <CardBody className="!p-4 space-y-4">
+        <div>
+          <p className="text-sm font-medium text-gray-900 dark:text-white">
+            {heading} <span className="font-normal text-gray-500 dark:text-gray-400">in {monthLabel(month.month)}</span>
+          </p>
+          {sick && (
+            <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{sick.remaining} of {dayWord(sick.monthlyDays)} left</p>
+          )}
           <div
             className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
             role="img"
-            aria-label={`${month.usedApproved} approved, ${month.reserved} waiting for a decision, ${month.remaining} left of ${dayWord(total)}`}
+            aria-label={`${month.usedApproved} used, ${month.reserved} waiting for a decision, ${month.remaining} left of ${dayWord(total)}`}
           >
             <div className="bg-emerald-500" style={{ width: `${pct(month.usedApproved)}%` }} />
             <div className="bg-amber-400" style={{ width: `${pct(month.reserved)}%` }} />
           </div>
-          {bankOn ? (
+          {sick ? (
+            <>
+              <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
+                {sick.used} used · {sick.reserved} waiting for a decision · resets on {formatKey(sick.resetsOn)}
+              </p>
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">Unused days don't carry forward. Any other leave is unpaid (loss of pay).</p>
+            </>
+          ) : bankOn ? (
             <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
               <strong className="text-gray-900 dark:text-white">{dayWord(month.remaining)} available</strong> · {month.carriedForward} carried forward · {month.creditedThisMonth} earned this month · {month.usedApproved} approved · {month.reserved} waiting for a decision
             </p>

@@ -11,11 +11,12 @@ const LeaveLedger = require('../models/LeaveLedger');
 const { withLock } = require('./expenseBudgets');
 const leaveBank = require('./leaveBank');
 const leaveDocuments = require('./leaveDocuments');
+const holidays = require('./holidays');
 const { workingDaySplit } = require('../utils/leaveDays');
 const { todayKey, daysBetween, monthKeyOf, keyToStoredDate, storedDateToKey } = require('../utils/istDate');
 
 const LONGER_LEAVE_CEO_EMAIL = 'ceo@flaretechnologies.in'; // default only; the superadmin can change it in the leave policy
-const POLICY_DEFAULTS = Object.freeze({ bankStartMonth: null, regularAllowanceDays: 2, regularPendingExpiryHours: 72, ceoRecipient: LONGER_LEAVE_CEO_EMAIL });
+const POLICY_DEFAULTS = Object.freeze({ bankStartMonth: null, categoryRulesStartMonth: null, sickMonthlyDays: 2, regularAllowanceDays: 2, regularPendingExpiryHours: 72, ceoRecipient: LONGER_LEAVE_CEO_EMAIL });
 const MAX_RANGE_DAYS = { monthly_paid: 31, longer: 366 };
 const LEAVE_TYPE_LABELS = { monthly_paid: 'Regular leave', longer: 'Longer leave' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -41,7 +42,9 @@ const validPolicy = {
   regularAllowanceDays: (v) => Number.isInteger(v) && v >= 0 && v <= 31,
   regularPendingExpiryHours: (v) => Number.isInteger(v) && v >= 1 && v <= 720,
   ceoRecipient: (v) => typeof v === 'string' && EMAIL_RE.test(v),
-  bankStartMonth: (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
+  bankStartMonth: (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v),
+  categoryRulesStartMonth: (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v),
+  sickMonthlyDays: (v) => Number.isInteger(v) && v >= 0 && v <= 31
 };
 
 // The effective policy: saved values that pass validation, the code defaults for the rest.
@@ -68,9 +71,19 @@ async function setPolicy(patch, user, now = new Date()) {
       throw fail('The leave bank start month cannot be changed once leave has been credited.', 409, 'BANK_START_LOCKED');
     }
   }
+  if (set.categoryRulesStartMonth !== undefined) {
+    const bank = set.bankStartMonth !== undefined ? set.bankStartMonth : before.bankStartMonth;
+    if (!bank) throw fail('The leave bank must be active before the paid sick and unpaid leave rules can start.', 409, 'BANK_NOT_ACTIVE');
+    if (set.categoryRulesStartMonth > monthKeyOf(todayKey(now))) throw fail('The paid sick and unpaid leave rules cannot start in a future month.', 400, 'CATEGORY_START_IN_FUTURE');
+    if (set.categoryRulesStartMonth < bank) throw fail('The rules cannot start before the leave bank start month.', 400, 'CATEGORY_START_BEFORE_BANK');
+    // Once a paid sick credit exists the start month is fixed, so credits can never be back-filled or shifted.
+    if (set.categoryRulesStartMonth !== before.categoryRulesStartMonth && await LeaveLedger.exists({ category: 'sick' })) {
+      throw fail('The start month of the paid sick and unpaid leave rules cannot be changed once paid sick leave has been credited.', 409, 'CATEGORY_START_LOCKED');
+    }
+  }
   await LeavePolicy.updateOne({ _id: 'leave' }, { $set: { ...set, updatedBy: user._id } }, { upsert: true });
   const after = await getPolicy();
-  const pick = (p) => ({ bankStartMonth: p.bankStartMonth, regularAllowanceDays: p.regularAllowanceDays, regularPendingExpiryHours: p.regularPendingExpiryHours, ceoRecipient: p.ceoRecipient });
+  const pick = (p) => ({ bankStartMonth: p.bankStartMonth, categoryRulesStartMonth: p.categoryRulesStartMonth, sickMonthlyDays: p.sickMonthlyDays, regularAllowanceDays: p.regularAllowanceDays, regularPendingExpiryHours: p.regularPendingExpiryHours, ceoRecipient: p.ceoRecipient });
   return { before: pick(before), after: pick(after), policy: after };
 }
 
@@ -97,7 +110,20 @@ async function monthUsage(userId, month, policy, { excludeId } = {}) {
 }
 
 // The month's balance in the old shape: the cumulative bank once bankStartMonth is set, the per-month cap before that.
-const usageFor = (userId, month, policy, now) => (policy.bankStartMonth ? leaveBank.bankUsage({ userId, month, policy, now }) : monthUsage(userId, month, policy));
+// From the category rules start month on it is the month's paid sick balance (no carry-over); the same keys, plus `sick`.
+async function usageFor(userId, month, policy, now) {
+  if (!policy.bankStartMonth) return monthUsage(userId, month, policy);
+  const cut = leaveBank.categoryStart(policy);
+  if (cut && month >= cut) {
+    const s = await leaveBank.sickUsage({ userId, month, policy, now });
+    return {
+      month, allowance: s.monthlyDays, used: s.used, reserved: s.reserved, remaining: s.remaining,
+      carriedForward: 0, creditedThisMonth: s.monthlyDays, bankActive: true,
+      sick: { monthlyDays: s.monthlyDays, used: s.used, reserved: s.reserved, remaining: s.remaining, resetsOn: s.resetsOn }
+    };
+  }
+  return leaveBank.bankUsage({ userId, month, policy, now });
+}
 
 // First month in which `monthDays` would take the person over the allowance, as { error, usage } (or null).
 async function allowanceProblem(userId, monthDays, policy, opts) {
@@ -125,14 +151,18 @@ function checkRange({ leaveType, startKey, endKey, now = new Date() }) {
   const today = todayKey(now);
   if (endKey < startKey) errors.push({ code: 'END_BEFORE_START', message: 'The end date cannot be before the start date.' });
   if (startKey < today) errors.push({ code: 'START_IN_PAST', message: 'The start date cannot be in the past.' });
-  if (endKey < startKey) return { errors, days: 0, monthDays: [] };
+  if (endKey < startKey) return { errors, days: 0, monthDays: [], warnings: [] };
   if (daysBetween(startKey, endKey) + 1 > MAX_RANGE_DAYS[leaveType]) {
     errors.push({ code: 'RANGE_TOO_LONG', message: `A ${LEAVE_TYPE_LABELS[leaveType].toLowerCase()} request can cover at most ${MAX_RANGE_DAYS[leaveType]} days.` });
-    return { errors, days: 0, monthDays: [] };
+    return { errors, days: 0, monthDays: [], warnings: [] };
   }
   const { days, monthDays } = workingDaySplit(startKey, endKey);
-  if (days < 1) errors.push({ code: 'NO_WORKING_DAY', message: 'The request must include at least one working day (Sundays are off).' });
-  return { errors, days, monthDays };
+  if (days < 1) errors.push({ code: 'NO_WORKING_DAY', message: 'The request must include at least one working day (Sundays and company holidays are not counted).' });
+  // Not an error: holidays after the calendar's last day are simply not known yet, so those days count as working days.
+  const warnings = holidays.extendsBeyondCoverage(startKey, endKey)
+    ? [{ code: 'BEYOND_HOLIDAY_CALENDAR', message: `This range goes past ${humanKey(holidays.coverage.to)}, the last day the company holiday calendar covers. Holidays after that date are not counted yet.` }]
+    : [];
+  return { errors, days, monthDays, warnings };
 }
 
 async function findOverlaps(userId, startKey, endKey, excludeId) {
@@ -142,20 +172,26 @@ async function findOverlaps(userId, startKey, endKey, excludeId) {
 }
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const humanDate = (date) => { const k = storedDateToKey(date); return `${Number(k.slice(8, 10))} ${SHORT_MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`; };
+const humanKey = (k) => `${Number(k.slice(8, 10))} ${SHORT_MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
+const humanDate = (date) => humanKey(storedDateToKey(date));
 const overlapMessage = (o) => `This overlaps your ${LEAVE_TYPE_LABELS[o.leaveType].toLowerCase()} (${o.status.toLowerCase()}) from ${humanDate(o.startDate)} to ${humanDate(o.endDate)}.`;
 
 // Everything the apply form needs before submitting. Read-only; the same checks createLeave enforces.
 const USE_LONGER_MESSAGE = `Leave of more than ${leaveBank.REGULAR_MAX_DAYS} working days must be applied for as longer leave.`;
 const NO_DOCUMENTATION = Object.freeze({ required: false, inWindow: false, windowDays: [], reason: null });
 
-async function preview({ user, leaveType, startKey, endKey, reasonCategory, now = new Date() }) {
+const CATEGORY_REFUSED = 'Paid leave is no longer offered. Choose paid sick leave, or unpaid leave (loss of pay).';
+
+async function preview({ user, leaveType, startKey, endKey, reasonCategory, category, now = new Date() }) {
   const policy = await getPolicy();
   const bankOn = !!policy.bankStartMonth;
+  const catOn = !!leaveBank.categoryStart(policy);
   const calc = checkRange({ leaveType, startKey, endKey, now });
   const errors = [...calc.errors];
   let allowance = [];
   let overlaps = [];
+  let sick = null;
+  let unpaid = null;
   let bank = { active: false };
   const routing = { chargeableDays: calc.days, regularMaxDays: leaveBank.REGULAR_MAX_DAYS, requiredType: bankOn && calc.days > leaveBank.REGULAR_MAX_DAYS ? 'longer' : null };
   const documentation = bankOn && !calc.errors.length ? leaveBank.documentationFor({ leaveType, startKey, endKey, reasonCategory }) : { ...NO_DOCUMENTATION };
@@ -165,6 +201,36 @@ async function preview({ user, leaveType, startKey, endKey, reasonCategory, now 
     if (bankOn) {
       if (leaveType === 'monthly_paid' && routing.requiredType === 'longer') {
         errors.push({ code: 'USE_LONGER_LEAVE', message: USE_LONGER_MESSAGE });
+      } else if (catOn) {
+        // Paid sick leave (a balance for each month, no carry-over) or unpaid leave (no balance at all).
+        const current = monthKeyOf(todayKey(now));
+        if (category === 'paid') {
+          errors.push({ code: 'CATEGORY_NOT_ALLOWED', message: CATEGORY_REFUSED });
+        } else if (category === 'unpaid') {
+          unpaid = { noBalanceUsed: true, message: 'No balance is used; this leave is unpaid.' };
+        } else {
+          // sick, or not chosen yet: show the sick figures; only a chosen sick request is checked against them
+          const check = category === 'sick'
+            ? await leaveBank.checkSickRequest({ userId: user._id, monthDays: calc.monthDays, policy, now })
+            : { error: null, parts: [], before: [], after: [] };
+          const timeline = check.timeline || await leaveBank.getSickTimeline({ userId: user._id, policy, now, through: calc.monthDays.length ? calc.monthDays[calc.monthDays.length - 1].month : current });
+          if (check.error) errors.push(check.error);
+          if (timeline.eligible) {
+            sick = leaveBank.sickBlock(timeline, check, current);
+            const after = category === 'sick' ? sick.projection.find((p) => p.month === current) : null;
+            bank = {
+              active: true, month: current, carriedForward: 0, creditedThisMonth: sick.monthlyDays, used: sick.used, reserved: sick.reserved,
+              available: sick.remaining, availableAfter: after ? Math.max(0, after.closingAfter) : sick.remaining,
+              projection: sick.projection.map((p) => ({ month: p.month, carriedForward: 0, credit: p.credit, used: p.used, reserved: p.reserved, requested: p.requested, closingAfter: p.closingAfter }))
+            };
+            allowance = sick.projection.map((p) => ({
+              month: p.month, allowance: p.credit, used: p.used, reserved: p.reserved,
+              remaining: Math.max(0, p.credit - p.used - p.reserved), requested: p.requested, afterRemaining: p.closingAfter
+            }));
+          } else {
+            bank = { active: true, available: 0, projection: [] };
+          }
+        }
       } else {
         const check = await leaveBank.checkBankRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
         if (check.error) errors.push(check.error);
@@ -185,7 +251,11 @@ async function preview({ user, leaveType, startKey, endKey, reasonCategory, now 
       if (problem) errors.push(problem.error);
     }
   }
-  return { leaveType, startDate: startKey, endDate: endKey, days: calc.days, monthDays: calc.monthDays, allowance, bank, routing, documentation, overlaps: overlaps.map(presentOverlap), errors, ok: errors.length === 0 };
+  return {
+    leaveType, startDate: startKey, endDate: endKey, days: calc.days, monthDays: calc.monthDays, allowance, bank, routing, documentation,
+    ...(catOn ? { sick, unpaid } : {}),
+    warnings: calc.warnings, overlaps: overlaps.map(presentOverlap), errors, ok: errors.length === 0
+  };
 }
 
 const presentOverlap = (o) => ({ _id: o._id, leaveType: o.leaveType, status: o.status, startDate: storedDateToKey(o.startDate), endDate: storedDateToKey(o.endDate) });
@@ -317,7 +387,8 @@ async function getBalance({ userId, month, now = new Date() }) {
   // and carriedForward / creditedThisMonth explain where they came from.
   return {
     month: usage.month, allowance: usage.allowance, usedApproved: usage.used, reserved: usage.reserved, remaining: usage.remaining,
-    ...(usage.bankActive ? { bankActive: true, carriedForward: usage.carriedForward, creditedThisMonth: usage.creditedThisMonth } : {})
+    ...(usage.bankActive ? { bankActive: true, carriedForward: usage.carriedForward, creditedThisMonth: usage.creditedThisMonth } : {}),
+    ...(usage.sick ? { sick: usage.sick } : {})
   };
 }
 
@@ -347,12 +418,17 @@ async function createLeave({ user, leaveType, startKey, endKey, reason, category
   if (calc.errors.length) throw fail(calc.errors[0].message, 400, calc.errors[0].code);
   const policy = await getPolicy();
   const bankOn = !!policy.bankStartMonth;
+  const catOn = !!leaveBank.categoryStart(policy);
+
+  // Unpaid leave exists only once the category rules are on; a label only ever has meaning on the bank.
+  if (category === 'unpaid' && !catOn) throw fail('Unpaid leave cannot be requested yet. Choose Sick leave or Paid leave.', 400, 'CATEGORY_NOT_ALLOWED');
 
   // Rules that only exist once the bank is on; before that, applications behave exactly as they always did.
   let documentation = { ...NO_DOCUMENTATION };
   if (bankOn) {
     if (leaveType === 'monthly_paid' && calc.days > leaveBank.REGULAR_MAX_DAYS) throw fail(USE_LONGER_MESSAGE, 400, 'USE_LONGER_LEAVE');
-    if (!category) throw fail('Choose Sick leave or Paid leave.', 400, 'CATEGORY_REQUIRED');
+    if (!category) throw fail(catOn ? 'Choose paid sick leave, or unpaid leave (loss of pay).' : 'Choose Sick leave or Paid leave.', 400, 'CATEGORY_REQUIRED');
+    if (catOn && category === 'paid') throw fail(CATEGORY_REFUSED, 400, 'CATEGORY_NOT_ALLOWED');
     if (leaveType === 'longer' && !reasonCategory) throw fail('Choose the reason type for this longer leave.', 400, 'REASON_CATEGORY_REQUIRED');
     documentation = leaveBank.documentationFor({ leaveType, startKey, endKey, reasonCategory });
   }
@@ -365,7 +441,13 @@ async function createLeave({ user, leaveType, startKey, endKey, reason, category
     return await withUserLock(user._id, async () => {
       const overlaps = await findOverlaps(user._id, startKey, endKey);
       if (overlaps.length) throw fail(overlapMessage(overlaps[0]), 409, 'LEAVE_OVERLAP');
-      if (bankOn) {
+      if (bankOn && catOn) {
+        // paid sick leave is checked against each month's own balance; unpaid leave uses no balance
+        if (category === 'sick') {
+          const check = await leaveBank.checkSickRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
+          if (check.error) throw fail(check.error.message, 400, check.error.code);
+        }
+      } else if (bankOn) {
         const check = await leaveBank.checkBankRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
         if (check.error) throw fail(check.error.message, 400, check.error.code);
       } else if (leaveType === 'monthly_paid') {
@@ -382,7 +464,7 @@ async function createLeave({ user, leaveType, startKey, endKey, reason, category
         reason,
         ...(category ? { category } : {}),
         ...(leaveType === 'longer' && reasonCategory ? { reasonCategory } : {}),
-        chargedToBank: bankOn && leaveType === 'longer',
+        chargedToBank: bankOn && !catOn && leaveType === 'longer',
         ...(bankOn ? { monthEndWindow: documentation.inWindow, documentationRequired: documentation.required } : {}),
         ...(stored.length ? { documents: stored } : {}),
         status: 'Pending',
@@ -438,6 +520,12 @@ async function decide({ id, actor, status, comment, now = new Date() }) {
         // re-check the whole bank under the lock: an adjustment or another booking may have changed it since submission
         if (leave.leaveType === 'monthly_paid' || leave.chargedToBank === true) {
           const check = await leaveBank.checkBankRequest({ userId: leave.user, monthDays: rowMonthDays(leave), policy, now, excludeId: leave._id });
+          if (check.error) throw fail(`Cannot approve. ${check.error.message}`, 400, check.error.code);
+        }
+        // from the cutover on, a sick request is also checked against its own month's paid sick balance (using the leave's own
+        // category, so unpaid leave and older paid / unlabelled rows are never charged to it)
+        if (leaveBank.categoryStart(policy) && leave.category === 'sick') {
+          const check = await leaveBank.checkSickRequest({ userId: leave.user, monthDays: rowMonthDays(leave), policy, now, excludeId: leave._id });
           if (check.error) throw fail(`Cannot approve. ${check.error.message}`, 400, check.error.code);
         }
       } else if (leave.leaveType === 'monthly_paid') {
@@ -541,13 +629,13 @@ async function bankStatement({ userId, now = new Date() }) {
   return leaveBank.statement({ userId, policy, now });
 }
 
-async function bankReconciliation({ startMonth, now = new Date() }) {
+async function bankReconciliation({ startMonth, cutoverMonth, now = new Date() }) {
   const policy = await getPolicy();
-  return leaveBank.reconcile({ startMonth, policy, now });
+  return leaveBank.reconcile({ startMonth, cutoverMonth, policy, now });
 }
 
 // Superadmin correction of someone's bank (positive or negative). Appends one ledger row; a repeated requestId is a no-op.
-async function addAdjustment({ actor, userId, days, month, reason, requestId, now = new Date() }) {
+async function addAdjustment({ actor, userId, days, month, category, reason, requestId, now = new Date() }) {
   const policy = await getPolicy();
   if (!policy.bankStartMonth) throw fail('The leave bank is not active yet.', 409, 'BANK_NOT_ACTIVE');
   const target = await User.findById(userId).select('createdAt isActive isServiceAccount').lean();
@@ -555,6 +643,30 @@ async function addAdjustment({ actor, userId, days, month, reason, requestId, no
   const current = monthKeyOf(todayKey(now));
   const m = month || current;
   if (m > current || m < policy.bankStartMonth) throw fail('Choose a month from the bank start month up to this month.', 400, 'INVALID_MONTH');
+  const cut = leaveBank.categoryStart(policy);
+
+  // From the cutover on there is only the monthly paid sick balance, so an adjustment must say so and changes that month only.
+  if (cut) {
+    if (category !== 'sick') throw fail('Adjustments now apply to paid sick leave only. Send category "sick" and the month it is for.', 400, 'CATEGORY_REQUIRED');
+    if (m < cut) throw fail(`Paid sick leave adjustments can be made for ${monthLabel(cut)} or later.`, 400, 'INVALID_MONTH');
+    return withUserLock(userId, async () => {
+      await leaveBank.ensureLedgerIndexes();
+      const key = `adjustment:${String(userId)}:${requestId}`;
+      const existing = await LeaveLedger.findOne({ key }).lean();
+      if (existing) return { entry: existing, duplicate: true };
+      const timeline = await leaveBank.getSickTimeline({ userId, policy, now, through: m, user: target });
+      if (!timeline.eligible) throw fail('This account does not earn paid sick leave.', 400, 'SICK_NOT_ELIGIBLE');
+      const after = timeline.rebuild({ extraCredits: [{ month: m, days }], upTo: m }).find((e) => e.month === m);
+      if (days < 0 && after && after.closing < 0) throw fail('This would take the paid sick leave balance below zero for that month.', 400, 'SICK_EXCEEDED');
+      try {
+        const entry = await LeaveLedger.create({ user: userId, kind: 'adjustment', category: 'sick', month: m, days, key, reason, createdBy: actor._id });
+        return { entry: entry.toObject(), duplicate: false };
+      } catch (err) {
+        if (!leaveBank.isDuplicate(err)) throw err;
+        return { entry: await LeaveLedger.findOne({ key }).lean(), duplicate: true };
+      }
+    });
+  }
   return withUserLock(userId, async () => {
     await leaveBank.ensureLedgerIndexes();
     const key = `adjustment:${String(userId)}:${requestId}`;

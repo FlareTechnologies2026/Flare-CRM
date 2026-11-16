@@ -4,6 +4,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const leaves = require('../services/leaves');
 const leaveNotifications = require('../services/leaveNotifications');
 const documentFiles = require('../services/documentFiles');
+const holidays = require('../services/holidays');
 
 const audit = (req, action, leaveId, description, extra = {}) => AuditLog.log({
   user: req.user._id, action, entity: 'leave', entityId: leaveId, description, ipAddress: req.ip, ...extra
@@ -42,7 +43,7 @@ const getMyBalance = asyncHandler(async (req, res) => {
 // @route   POST /api/leaves/preview
 const previewLeave = asyncHandler(async (req, res) => {
   const { leaveType, startDate, endDate, reasonCategory } = req.body;
-  res.status(200).json({ success: true, data: await leaves.preview({ user: req.user, leaveType, startKey: startDate, endKey: endDate, reasonCategory }) });
+  res.status(200).json({ success: true, data: await leaves.preview({ user: req.user, leaveType, startKey: startDate, endKey: endDate, reasonCategory, category: req.body.category }) });
 });
 
 // @desc    Apply for leave
@@ -103,6 +104,16 @@ const downloadDocument = asyncHandler(async (req, res) => {
   await documentFiles.sendEntryFile(req, res, entry);
 });
 
+// @desc    Company holidays (the calendar in data/holidays.json), for one year or all of them
+// @route   GET /api/leaves/holidays
+const getHolidays = asyncHandler(async (req, res) => {
+  const { year } = req.query;
+  res.status(200).json({
+    success: true,
+    data: { calendarVersion: holidays.calendarVersion, coverage: holidays.coverage, source: holidays.source, year: year || null, holidays: holidays.getHolidays(year) }
+  });
+});
+
 // @desc    Leave bank statement: month by month, credits and the leave that used them
 // @route   GET /api/leaves/bank/statement
 const getBankStatement = asyncHandler(async (req, res) => {
@@ -113,14 +124,14 @@ const getBankStatement = asyncHandler(async (req, res) => {
 // @desc    Dry run of a candidate bank start month for everyone (read-only, superadmin)
 // @route   GET /api/leaves/bank/reconciliation
 const getBankReconciliation = asyncHandler(async (req, res) => {
-  res.status(200).json({ success: true, data: await leaves.bankReconciliation({ startMonth: req.query.startMonth }) });
+  res.status(200).json({ success: true, data: await leaves.bankReconciliation({ startMonth: req.query.startMonth, cutoverMonth: req.query.cutoverMonth }) });
 });
 
 // @desc    Add a positive or negative adjustment to someone's leave bank (superadmin)
 // @route   POST /api/leaves/bank/adjustments
 const addBankAdjustment = asyncHandler(async (req, res) => {
-  const { userId, days, month, reason, requestId } = req.body;
-  const { entry, duplicate } = await leaves.addAdjustment({ actor: req.user, userId, days, month, reason, requestId });
+  const { userId, days, month, category, reason, requestId } = req.body;
+  const { entry, duplicate } = await leaves.addAdjustment({ actor: req.user, userId, days, month, category, reason, requestId });
   if (!duplicate) {
     await audit(req, 'create', entry._id, `Leave bank adjusted by ${days > 0 ? '+' : ''}${days} day(s)`, { metadata: { userId, days, month: entry.month, reason } });
   }
@@ -158,6 +169,6 @@ const retryNotifications = asyncHandler(async (req, res) => {
 
 module.exports = {
   getLeaves, getLeave, getSummary, getMyBalance, previewLeave, createLeave, updateLeaveStatus,
-  downloadDocument, getBankStatement, getBankReconciliation, addBankAdjustment,
+  downloadDocument, getHolidays, getBankStatement, getBankReconciliation, addBankAdjustment,
   cancelLeave, adminCancelLeave, deleteLeave, getPolicy, updatePolicy, getNotificationProblems, retryNotifications
 };
