@@ -1,0 +1,6 @@
+# Caddy terminates HTTPS (certificates are obtained and renewed automatically) and forwards to the app.
+# SITE_DOMAIN is the SSM parameter /flare-crm/<env>/SITE_DOMAIN, passed to this container by docker-compose.yml.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:5002
+}

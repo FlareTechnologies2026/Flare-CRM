@@ -6,7 +6,7 @@
 # goes live, otherwise both expire leave (the old one with its fixed 24 hours and no emails).
 #
 # Repository secrets required (the same ones the other schedulers use):
-#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   APP_URL      stable public origin of the deployed backend, e.g. https://crm.example.com
 #   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
 name: Leave tick
 

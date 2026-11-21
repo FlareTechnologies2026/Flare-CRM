@@ -23,6 +23,11 @@ An agent once ran a seed script against the production database. These rules kee
    - npm install
    - npm run dev
 
+## Deploying
+Production runs on AWS (one EC2 instance, Docker Compose, Caddy for HTTPS). A merge to `main` only runs CI. A deploy is started by hand (Actions, Deploy, Run workflow, branch `main`): it runs the tests, builds the image, pushes it to Amazon ECR and deploys it through AWS Systems Manager, using the `aws-production` GitHub environment. Rollback, logs, secrets and the one-time server setup are in `deploy/README.md`.
+
+`FRONTEND_URL` is the CORS allowlist (comma-separated origins). In production it must contain the CRM's own origin (e.g. `https://crm.example.com`) **and** the public website's origin, because the website posts its contact form to `/api/contact`.
+
 ## Boards (replaces Projects)
 Sidebar → **Boards**. Work is organised as **Boards → Lists → Cards**, like Trello. A board holds the work for one body of related work (optionally linked to a client); lists are its stages; cards are the unit of work. There is nothing above a board. The old Projects module (client grid, project codes, status lifecycle, priority, team allocation and rates, time entries, budget, project KPIs and the Project Health score) is gone.
 - **Boards home** (`/boards`): search, client filter, starred boards, your boards, all boards, archived boards. **Board** (`/boards/:id`): lists side by side (one list per screen, snapping, on a phone), drag cards between lists and drag lists to reorder (or use **Move** in the card / list menu, the keyboard alternative: Space to pick up, arrow keys, Space to drop). A card opens in a modal with its own link (`/boards/:id/cards/:cardId`).
@@ -78,7 +83,7 @@ Sidebar → **Broadcasts**. Write one email and send it to every active lead (no
 
 ### One-time setup
 1. **Resend**: the sender domain (`FROM_EMAIL`) must be verified in Resend (SPF/DKIM). `RESEND_API_KEY` must be set on the server.
-2. **Server env (Railway)**: `CRON_SECRET` (16+ random chars; scheduler is disabled without it). Optional: `RESEND_FROM_EMAIL` / `RESEND_FROM_NAME` (default to `FROM_EMAIL` / `FROM_NAME`), `APP_URL` (https origin, used for the logo in emails; defaults to the first `FRONTEND_URL`).
+2. **Server env (production: SSM parameters, see `deploy/README.md`)**: `CRON_SECRET` (16+ random chars; scheduler is disabled without it). Optional: `RESEND_FROM_EMAIL` / `RESEND_FROM_NAME` (default to `FROM_EMAIL` / `FROM_NAME`), `APP_URL` (https origin, e.g. `https://crm.example.com`, used for the logo in emails; defaults to the first `FRONTEND_URL`).
 3. **GitHub repo secrets** for `.github/workflows/broadcast-scheduler.yml` (runs every 5 min): `APP_URL` (stable production URL) and `CRON_SECRET` (same value as the server). Run the workflow once via *Actions → Run workflow* and check it goes green.
 4. Restart the backend once so Mongoose creates the new indexes (the unique `{broadcast, email}` index is the duplicate-send guard).
 5. Grant `broadcasts.*` to the right users in User Management.
