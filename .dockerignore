@@ -1,0 +1,31 @@
+# Keep the build context small and make sure nothing sensitive or dangerous can end up in the image.
+.git
+.gitignore
+.claude
+.github
+docs
+**/*.md
+**/node_modules
+**/.env*
+
+# Never in the image: tests, seed/reset scripts and one-off jobs (the cron jobs run on GitHub runners, not here)
+backend/tests
+backend/dangerous-scripts
+backend/scripts
+backend/jobs
+backend/seeds
+backend/uploads
+
+# Built inside the image
+frontend/build
+frontend/dist
+
+# Backups, archives and exports
+**/*.csv
+**/*.archive
+**/*.bson
+**/*.dump
+**/*.gz
+**/*.zip
+**/*.tar
+**/backups

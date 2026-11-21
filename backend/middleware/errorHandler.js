@@ -21,7 +21,7 @@ const errorHandler = (err, req, res, next) => {
 
   // Log method, path, and message in all environments (no full stack in production logs)
   // Unknown routes are mostly internet scanners probing for .env/.git files; skip them
-  // outside development so real errors stay visible in the Railway log stream.
+  // outside development so real errors stay visible in the container logs behind the reverse proxy (Caddy on AWS).
   const quiet = err.isRouteNotFound && process.env.NODE_ENV !== 'development';
   if (!quiet) {
     console.error(`[${req.method}] ${req.originalUrl} — ${err.message}`);

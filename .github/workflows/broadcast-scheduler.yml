@@ -2,7 +2,7 @@
 # after its time, and an interrupted send is resumed by the next tick.
 #
 # Repository secrets required:
-#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   APP_URL      stable public origin of the deployed backend, e.g. https://crm.example.com
 #   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
 name: Broadcast scheduler
 

@@ -4,7 +4,7 @@
 # Before 09:00 IST or after 12:00 IST the endpoint does nothing.
 #
 # Repository secrets required (same ones the other schedulers use):
-#   APP_URL      stable public origin of the deployed backend, e.g. https://flare-crm-production.up.railway.app
+#   APP_URL      stable public origin of the deployed backend, e.g. https://crm.example.com
 #   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
 name: Lead digests
 

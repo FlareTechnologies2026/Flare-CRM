@@ -40,9 +40,9 @@ connectDB().then(() => Promise.all([require('./services/roles').ensureSystemRole
 
 const app = express();
 
-// Railway routes through a single reverse-proxy hop. Trust exactly one hop so
+// Traffic arrives through a single reverse-proxy hop (the reverse proxy: Caddy on AWS). Trust exactly one hop so
 // express-rate-limit (and anything else reading req.ip) sees the real client IP
-// from X-Forwarded-For, not Railway's proxy IP.
+// from X-Forwarded-For, not the proxy's IP.
 app.set('trust proxy', 1);
 
 // Security middleware (applies to all requests)

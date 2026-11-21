@@ -1,0 +1,52 @@
+# Run by deploy.sh from /opt/flare-crm/release. deploy.sh exports ECR_IMAGE (repository URI), IMAGE_TAG and SITE_DOMAIN.
+# Runtime settings for the app come from /opt/flare-crm/.env, written from SSM Parameter Store at deploy time.
+name: flare-crm
+
+services:
+  app:
+    image: ${ECR_IMAGE:?ECR_IMAGE is not set}:${IMAGE_TAG:?IMAGE_TAG is not set}
+    # format: raw keeps values exactly as written ($ and quotes in secrets are not interpreted by Compose).
+    env_file:
+      - path: /opt/flare-crm/.env
+        format: raw
+    restart: unless-stopped
+    # Node is not PID 1, so signals work and "docker stop" is prompt.
+    init: true
+    # The server has 2 GB of RAM shared with Caddy and the OS: cap the app so a runaway process cannot take them down.
+    # Raise this if the instance size changes.
+    mem_limit: 1g
+    # Reachable only from the caddy container on the compose network; not published to the host.
+    expose:
+      - "5002"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    # caddy 2.11.9 (alpine). To update: docker buildx imagetools inspect caddy:<version>-alpine, then copy the Digest.
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      - app
+    # Only the domain is passed to Caddy; it does not receive the app's secrets.
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN is not set}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+# Certificates live in caddy_data, so they survive restarts and redeploys.
+volumes:
+  caddy_data:
+  caddy_config:
