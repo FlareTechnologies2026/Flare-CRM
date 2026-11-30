@@ -181,20 +181,27 @@ const Sidebar = ({ isOpen, onClose }) => {
             className="flex items-center gap-3 p-3 rounded-xl"
             style={{ background: 'rgba(255,255,255,0.04)', border: `1px solid ${theme.sidebarBorder}` }}
           >
-            <div
-              className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 font-bold text-sm"
-              style={{ background: theme.avatarBg, color: theme.avatarText }}
+            <NavLink
+              to="/profile"
+              onClick={onClose}
+              title="Your profile"
+              className="flex items-center gap-3 flex-1 min-w-0"
             >
-              {user?.firstName?.[0]}{user?.lastName?.[0] || user?.firstName?.[1] || ''}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white truncate">
-                {user?.firstName} {user?.lastName}
-              </p>
-              <p className="text-xs truncate" style={{ color: theme.accent }}>
-                {roleLabel}
-              </p>
-            </div>
+              <div
+                className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 font-bold text-sm"
+                style={{ background: theme.avatarBg, color: theme.avatarText }}
+              >
+                {user?.firstName?.[0]}{user?.lastName?.[0] || user?.firstName?.[1] || ''}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white truncate">
+                  {user?.firstName} {user?.lastName}
+                </p>
+                <p className="text-xs truncate" style={{ color: theme.accent }}>
+                  {roleLabel}
+                </p>
+              </div>
+            </NavLink>
             <button
               onClick={logout}
               title="Logout"

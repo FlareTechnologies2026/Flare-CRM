@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusIcon, ArrowUpTrayIcon, MagnifyingGlassIcon, FunnelIcon, UserGroupIcon, BanknotesIcon, BuildingOffice2Icon,
-  ExclamationTriangleIcon, ClockIcon, TrophyIcon, XMarkIcon
+  XMarkIcon
 } from '@heroicons/react/24/outline';
-import { Card, CardBody } from '../components/common/Card';
 import Modal from '../components/common/Modal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
 import ImportInvestorsModal from '../components/leads/ImportInvestorsModal';
@@ -14,7 +14,7 @@ import { CategoryBadge } from '../components/leads/CategoryBadge';
 import LeadForm, { emptyLead } from '../components/leads/LeadForm';
 import { StageBadge, FollowUpChip, FlagChip, OwnerCell } from '../components/leads/LeadUi';
 import { LEAD_CATEGORIES } from '../utils/leadCategories';
-import { LEAD_STAGES, OPEN_STAGES } from '../utils/leadStages';
+import { LEAD_STAGES } from '../utils/leadStages';
 import { LEAD_SOURCES, formatMoney, shortDate, hasPerm, personName } from '../utils/leadFormat';
 import { leadAPI, investorAPI, serviceAPI, userAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -37,7 +37,8 @@ const FOLLOW_UPS = [
 const FILTER_KEYS = ['category', 'stage', 'source', 'priority', 'entityType', 'assignedTo', 'followUp', 'flag'];
 const LIMIT = 10;
 
-const th = 'px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap';
+const th = 'px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap';
+const filterLabel = 'text-sm font-medium text-gray-800 dark:text-gray-200';
 
 const Leads = () => {
   const navigate = useNavigate();
@@ -46,7 +47,8 @@ const Leads = () => {
   const tab = searchParams.get('tab') === 'investors' ? 'investors' : 'leads';
   const view = VIEWS.some((v) => v.key === searchParams.get('view')) ? searchParams.get('view') : 'open';
   const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
-  const sort = searchParams.get('sort') || (view === 'open' ? 'followUp' : 'createdAt');
+  const defaultSort = view === 'open' ? 'followUp' : 'createdAt';
+  const sort = searchParams.get('sort') || defaultSort;
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, searchParams.get(k) || '']));
   const urlSearch = searchParams.get('search') || '';
 
@@ -70,6 +72,8 @@ const Leads = () => {
   const [services, setServices] = useState([]);
   const [team, setTeam] = useState([]);
   const [duplicates, setDuplicates] = useState(null); // { name, items } after a create
+  const [titleSlot, setTitleSlot] = useState(null); // header slot; it doesn't exist during the first render
+  useEffect(() => { setTitleSlot(document.getElementById('header-page-title')); }, []);
   const canCreate = hasPerm(user, 'leads.create');
 
   const setParams = useCallback((patch, { keepPage = false } = {}) => {
@@ -135,8 +139,11 @@ const Leads = () => {
     fetchLeads();
   };
 
-  const clearFilters = () => setParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])));
-  const activeFilters = FILTER_KEYS.filter((k) => filters[k]).length;
+  const clearFilters = () => setParams({ ...Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])), view: '', sort: '' });
+  const urlSort = searchParams.get('sort');
+  const activeFilters = FILTER_KEYS.filter((k) => filters[k]).length
+    + (view !== 'open' ? 1 : 0)
+    + (urlSort && urlSort !== defaultSort ? 1 : 0);
   const stageOptions = LEAD_STAGES.filter((s) => (view === 'open' ? s.open : view === 'won' ? s.value === 'won' : view === 'lost' ? s.value === 'lost' : true));
 
   const applyBulk = async () => {
@@ -157,20 +164,63 @@ const Leads = () => {
   };
 
   const summary = [
-    { label: 'Open leads', value: cards.open, Icon: UserGroupIcon, tone: 'text-primary-700 bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300', onClick: () => setParams({ view: 'open', followUp: '' }) },
-    { label: 'Overdue follow-ups', value: cards.overdue, Icon: ExclamationTriangleIcon, tone: 'text-red-700 bg-red-100 dark:bg-red-900/30 dark:text-red-300', onClick: () => setParams({ view: 'open', followUp: 'overdue' }) },
-    { label: 'Due today', value: cards.dueToday, Icon: ClockIcon, tone: 'text-amber-800 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300', onClick: () => setParams({ view: 'open', followUp: 'due_today' }) },
-    { label: 'Won', value: cards.won, Icon: TrophyIcon, tone: 'text-green-700 bg-green-100 dark:bg-green-900/30 dark:text-green-300', onClick: () => setParams({ view: 'won', followUp: '' }) },
+    { label: 'Open leads', value: cards.open, tone: 'text-gray-900 dark:text-white', onClick: () => setParams({ view: 'open', followUp: '' }) },
+    { label: 'Overdue follow-ups', value: cards.overdue, tone: 'text-red-700 dark:text-red-400', onClick: () => setParams({ view: 'open', followUp: 'overdue' }) },
+    { label: 'Due today', value: cards.dueToday, tone: 'text-amber-700 dark:text-amber-400', onClick: () => setParams({ view: 'open', followUp: 'due_today' }) },
+    { label: 'Won', value: cards.won, tone: 'text-green-700 dark:text-green-400', onClick: () => setParams({ view: 'won', followUp: '' }) },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leads and Investors</h1>
-          <p className="text-gray-600 dark:text-gray-400">What needs doing today, and for which lead</p>
+      {titleSlot && createPortal(
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold leading-tight truncate text-gray-900 dark:text-white">Leads and Investors</h1>
+          <p className="text-xs truncate text-gray-600 dark:text-gray-400">What needs doing today, and for which lead</p>
+        </div>,
+        titleSlot
+      )}
+
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div role="tablist" aria-label="Record type" className="inline-flex self-start lg:self-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
+          {[
+            { key: 'leads', label: 'Leads', Icon: UserGroupIcon, count: counts.leads },
+            { key: 'investors', label: 'Investors', Icon: BanknotesIcon, count: counts.investors },
+          ].map(({ key, label, Icon, count }) => (
+            <button
+              key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => switchTab(key)}
+              className={`inline-flex items-center gap-2 px-5 py-2 min-h-[44px] text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                tab === key ? 'bg-primary-700 text-white shadow-sm' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {label}
+              {count != null && <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString('en-IN')}</span>}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-3">
+
+        {tab === 'leads' ? (
+          <div className="flex-1 flex flex-wrap items-center justify-center gap-2">
+            <form onSubmit={(e) => { e.preventDefault(); setParams({ search: searchText.trim() }); }} className="flex-1 min-w-[14rem] max-w-md" role="search">
+              <label htmlFor="lead-search" className="sr-only">Search leads</label>
+              <div className="relative">
+                <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+                <input id="lead-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, email, company or phone" className="input pl-10" />
+              </div>
+            </form>
+            <button
+              type="button" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters} aria-controls="lead-filters"
+              className={`inline-flex items-center min-h-[40px] px-4 text-sm font-medium rounded-lg ${showFilters ? 'bg-primary-700 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}
+            >
+              <FunnelIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/25 rounded-full">{activeFilters}</span>}
+            </button>
+            {activeFilters > 0 && <button type="button" onClick={clearFilters} className="text-sm text-gray-700 dark:text-gray-300 underline">Clear</button>}
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
           {tab === 'leads' && canCreate && (
             <button type="button" onClick={() => setShowImportModal(true)} className="btn btn-secondary inline-flex items-center">
               <ArrowUpTrayIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Import CSV
@@ -187,24 +237,6 @@ const Leads = () => {
             </button>
           )}
         </div>
-      </div>
-
-      <div role="tablist" aria-label="Record type" className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
-        {[
-          { key: 'leads', label: 'Leads', Icon: UserGroupIcon, count: counts.leads },
-          { key: 'investors', label: 'Investors', Icon: BanknotesIcon, count: counts.investors },
-        ].map(({ key, label, Icon, count }) => (
-          <button
-            key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => switchTab(key)}
-            className={`inline-flex items-center gap-2 px-5 py-2 min-h-[44px] text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              tab === key ? 'bg-primary-700 text-white shadow-sm' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-            }`}
-          >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            {label}
-            {count != null && <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString('en-IN')}</span>}
-          </button>
-        ))}
       </div>
 
       {tab === 'investors' ? (
@@ -232,113 +264,95 @@ const Leads = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {summary.map(({ label, value, Icon, tone, onClick }) => (
-              <button key={label} type="button" onClick={onClick} className="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-                <span className={`inline-flex p-2 rounded-lg ${tone}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                <span className="block mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
-                <span className="block text-2xl font-bold text-gray-900 dark:text-white">{value == null ? <span className="inline-block h-7 w-10 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" /> : value.toLocaleString('en-IN')}</span>
-              </button>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full table-fixed border-y border-gray-200 dark:border-gray-700">
+              <caption className="sr-only">Lead summary</caption>
+              <thead>
+                <tr>
+                  {summary.map(({ label }) => (
+                    <th key={label} scope="col" className="px-3 pt-3 pb-1 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  {summary.map(({ label, value, tone, onClick }) => (
+                    <td key={label} className="px-3 pb-3">
+                      <button type="button" onClick={onClick} aria-label={`${label}: show these leads`} className={`text-xl font-bold hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${tone}`}>
+                        {value == null ? <span className="inline-block h-7 w-10 rounded bg-gray-200 dark:bg-gray-700 animate-pulse align-middle" /> : value.toLocaleString('en-IN')}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <Card>
-            <CardBody className="space-y-4">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                <div role="tablist" aria-label="Lead status" className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1 self-start">
-                  {VIEWS.map((v) => (
-                    <button
-                      key={v.key} type="button" role="tab" aria-selected={view === v.key}
-                      onClick={() => setParams({ view: v.key === 'open' ? '' : v.key, stage: '' })}
-                      className={`min-h-[40px] px-4 text-sm font-semibold rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                        view === v.key ? 'bg-white dark:bg-gray-900 text-primary-800 dark:text-primary-300 shadow-sm' : 'text-gray-700 dark:text-gray-300'
-                      }`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-                <form onSubmit={(e) => { e.preventDefault(); setParams({ search: searchText.trim() }); }} className="flex-1 min-w-[14rem] max-w-md" role="search">
-                  <label htmlFor="lead-search" className="sr-only">Search leads</label>
-                  <div className="relative">
-                    <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-                    <input id="lead-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, email, company or phone" className="input pl-10" />
-                  </div>
-                </form>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                    Sort
-                    <select value={sort} onChange={(e) => setParams({ sort: e.target.value })} className="input !w-auto !py-1.5">
-                      <option value="followUp">Follow-up (soonest)</option>
-                      <option value="createdAt">Newest</option>
-                      <option value="expectedCloseDate">Expected close</option>
-                    </select>
-                  </label>
-                  <button
-                    type="button" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}
-                    className={`inline-flex items-center min-h-[40px] px-4 text-sm font-medium rounded-lg ${showFilters ? 'bg-primary-700 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}
-                  >
-                    <FunnelIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/25 rounded-full">{activeFilters}</span>}
-                  </button>
-                  {activeFilters > 0 && <button type="button" onClick={clearFilters} className="text-sm text-gray-700 dark:text-gray-300 underline">Clear filters</button>}
-                </div>
+          {flagCounts && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Data quality filters">
+              {FLAG_ORDER.filter((f) => flagCounts[f] > 0 || filters.flag === f).map((f) => (
+                <FlagChip key={f} flag={f} count={flagCounts[f]} active={filters.flag === f} onClick={() => setParams({ flag: filters.flag === f ? '' : f })} />
+              ))}
+              {FLAG_ORDER.every((f) => !flagCounts[f]) && <p className="text-sm text-green-700 dark:text-green-400">No data-quality problems in this view.</p>}
+            </div>
+          )}
+
+          {showFilters && (
+            <div id="lead-filters" className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <label className={filterLabel}>Status
+                <select value={view} onChange={(e) => { const v = e.target.value; setParams({ view: v === 'open' ? '' : v, stage: '' }); }} className="input mt-1">
+                  {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                </select>
+              </label>
+              <label className={filterLabel}>Sort by
+                <select value={sort} onChange={(e) => setParams({ sort: e.target.value })} className="input mt-1">
+                  <option value="followUp">Follow-up (soonest)</option>
+                  <option value="createdAt">Newest</option>
+                  <option value="expectedCloseDate">Expected close</option>
+                </select>
+              </label>
+              <label className={filterLabel}>Category
+                <select value={filters.category} onChange={(e) => setParams({ category: e.target.value })} className="input mt-1">
+                  <option value="">All categories</option>
+                  {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <option value="uncategorized">Needs category</option>
+                </select>
+              </label>
+              <label className={filterLabel}>Stage
+                <select value={filters.stage} onChange={(e) => setParams({ stage: e.target.value })} className="input mt-1">
+                  <option value="">{view === 'open' ? 'All open stages' : 'All stages'}</option>
+                  {stageOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+              <label className={filterLabel}>Owner
+                <select value={filters.assignedTo} onChange={(e) => setParams({ assignedTo: e.target.value })} className="input mt-1">
+                  <option value="">Everyone</option>
+                  <option value="unassigned">Unassigned</option>
+                  {team.map((m) => <option key={m._id} value={m._id}>{personName(m)}</option>)}
+                </select>
+              </label>
+              <label className={filterLabel}>Follow-up
+                <select value={filters.followUp} onChange={(e) => setParams({ followUp: e.target.value })} className="input mt-1">
+                  {FOLLOW_UPS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </select>
+              </label>
+              <label className={filterLabel}>Source
+                <select value={filters.source} onChange={(e) => setParams({ source: e.target.value })} className="input mt-1">
+                  <option value="">All sources</option>
+                  {LEAD_SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+              <label className={filterLabel}>Priority
+                <select value={filters.priority} onChange={(e) => setParams({ priority: e.target.value })} className="input mt-1">
+                  <option value="">All priorities</option>
+                  {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
+                </select>
+              </label>
+              <div className={filterLabel}>Show
+                <div className="mt-1"><EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setParams({ entityType: v })} label="Show" /></div>
               </div>
-
-              {flagCounts && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Data quality filters">
-                  {FLAG_ORDER.filter((f) => flagCounts[f] > 0 || filters.flag === f).map((f) => (
-                    <FlagChip key={f} flag={f} count={flagCounts[f]} active={filters.flag === f} onClick={() => setParams({ flag: filters.flag === f ? '' : f })} />
-                  ))}
-                  {FLAG_ORDER.every((f) => !flagCounts[f]) && <p className="text-sm text-green-700 dark:text-green-400">No data-quality problems in this view.</p>}
-                </div>
-              )}
-
-              {showFilters && (
-                <div className="pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Category
-                    <select value={filters.category} onChange={(e) => setParams({ category: e.target.value })} className="input mt-1">
-                      <option value="">All categories</option>
-                      {LEAD_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                      <option value="uncategorized">Needs category</option>
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Stage
-                    <select value={filters.stage} onChange={(e) => setParams({ stage: e.target.value })} className="input mt-1">
-                      <option value="">{view === 'open' ? 'All open stages' : 'All stages'}</option>
-                      {stageOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Owner
-                    <select value={filters.assignedTo} onChange={(e) => setParams({ assignedTo: e.target.value })} className="input mt-1">
-                      <option value="">Everyone</option>
-                      <option value="unassigned">Unassigned</option>
-                      {team.map((m) => <option key={m._id} value={m._id}>{personName(m)}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Follow-up
-                    <select value={filters.followUp} onChange={(e) => setParams({ followUp: e.target.value })} className="input mt-1">
-                      {FOLLOW_UPS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Source
-                    <select value={filters.source} onChange={(e) => setParams({ source: e.target.value })} className="input mt-1">
-                      <option value="">All sources</option>
-                      {LEAD_SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Priority
-                    <select value={filters.priority} onChange={(e) => setParams({ priority: e.target.value })} className="input mt-1">
-                      <option value="">All priorities</option>
-                      {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
-                    </select>
-                  </label>
-                  <div className="text-sm font-medium text-gray-800 dark:text-gray-200">Show
-                    <div className="mt-1"><EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setParams({ entityType: v })} label="Show" /></div>
-                  </div>
-                </div>
-              )}
-            </CardBody>
-          </Card>
+            </div>
+          )}
 
           {selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
@@ -356,13 +370,13 @@ const Leads = () => {
             </div>
           )}
 
-          <Card>
+          <div>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <caption className="sr-only">Leads</caption>
-                <thead className="bg-gray-50 dark:bg-gray-800/50">
-                  <tr>
-                    <th scope="col" className="pl-4 pr-2 py-3 w-8">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    <th scope="col" className="pl-3 pr-2 py-2 w-8">
                       <input
                         type="checkbox" aria-label="Select all leads on this page"
                         checked={leads.length > 0 && leads.every((l) => selectedIds.includes(l._id))}
@@ -371,6 +385,7 @@ const Leads = () => {
                       />
                     </th>
                     <th scope="col" className={th}>Lead</th>
+                    <th scope="col" className={th}>Category</th>
                     <th scope="col" className={th}>Stage</th>
                     <th scope="col" className={th}>Owner</th>
                     <th scope="col" className={th}>Next follow-up</th>
@@ -379,23 +394,23 @@ const Leads = () => {
                     <th scope="col" className={th}>Source</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <tr key={i} aria-hidden="true">
-                        <td colSpan={8} className="px-4 py-4"><div className="h-8 rounded bg-gray-100 dark:bg-gray-800 animate-pulse" /></td>
+                        <td colSpan={9} className="px-3 py-3"><div className="h-8 rounded bg-gray-100 dark:bg-gray-800 animate-pulse" /></td>
                       </tr>
                     ))
                   ) : error ? (
                     <tr>
-                      <td colSpan={8} className="px-6 py-14 text-center" role="alert">
+                      <td colSpan={9} className="px-6 py-14 text-center" role="alert">
                         <p className="text-gray-900 dark:text-white font-medium mb-1">{error}</p>
                         <button type="button" onClick={fetchLeads} className="btn btn-primary mt-3">Try again</button>
                       </td>
                     </tr>
                   ) : leads.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-6 py-14 text-center">
+                      <td colSpan={9} className="px-6 py-14 text-center">
                         <UserGroupIcon className="h-12 w-12 mx-auto text-gray-300 dark:text-gray-600 mb-3" aria-hidden="true" />
                         <p className="text-gray-900 dark:text-white font-medium mb-1">
                           {activeFilters || urlSearch ? 'No leads match these filters' : view === 'won' ? 'No won leads yet' : view === 'lost' ? 'No lost leads' : 'No open leads'}
@@ -411,27 +426,27 @@ const Leads = () => {
                   ) : (
                     leads.map((lead) => (
                       <tr key={lead._id} onClick={() => navigate(`/leads/${lead._id}`)} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer">
-                        <td className="pl-4 pr-2 py-3" onClick={(e) => e.stopPropagation()}>
+                        <td className="pl-3 pr-2 py-2" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox" aria-label={`Select ${lead.fullName}`} checked={selectedIds.includes(lead._id)}
                             onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, lead._id] : prev.filter((x) => x !== lead._id)))}
                             className="h-4 w-4 rounded border-gray-400 text-primary-700 focus:ring-primary-500"
                           />
                         </td>
-                        <td className="px-4 py-3">
-                          <Link to={`/leads/${lead._id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-gray-900 dark:text-white hover:underline focus:outline-none focus-visible:underline">
+                        <td className="px-3 py-2">
+                          <Link to={`/leads/${lead._id}`} onClick={(e) => e.stopPropagation()} className="text-sm font-medium text-gray-900 dark:text-white hover:underline focus:outline-none focus-visible:underline">
                             {lead.entityType === 'company' && <BuildingOffice2Icon className="inline h-4 w-4 mr-1 -mt-0.5 text-indigo-600" aria-label="Company" />}
                             {lead.fullName}
                           </Link>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">{lead.entityType === 'company' ? lead.email : lead.company}</p>
-                          <div className="mt-1"><CategoryBadge value={lead.category} /></div>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{lead.entityType === 'company' ? lead.email : lead.company}</p>
                         </td>
-                        <td className="px-4 py-3"><StageBadge stage={lead.stage} /></td>
-                        <td className="px-4 py-3"><OwnerCell owner={lead.assignedTo} /></td>
-                        <td className="px-4 py-3"><FollowUpChip lead={lead} /></td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.proposal?.amount ? formatMoney(lead.proposal.amount, lead.proposal.currency) : <span className="text-gray-500">&mdash;</span>}</td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.expectedCloseDate ? shortDate(lead.expectedCloseDate, true) : <span className="text-gray-500">&mdash;</span>}</td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{LEAD_SOURCES.find((s) => s.value === lead.source)?.label || lead.source}</td>
+                        <td className="px-3 py-2"><CategoryBadge value={lead.category} /></td>
+                        <td className="px-3 py-2"><StageBadge stage={lead.stage} /></td>
+                        <td className="px-3 py-2"><OwnerCell owner={lead.assignedTo} /></td>
+                        <td className="px-3 py-2"><FollowUpChip lead={lead} /></td>
+                        <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.proposal?.amount ? formatMoney(lead.proposal.amount, lead.proposal.currency) : <span className="text-gray-500">&mdash;</span>}</td>
+                        <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{lead.expectedCloseDate ? shortDate(lead.expectedCloseDate, true) : <span className="text-gray-500">&mdash;</span>}</td>
+                        <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{LEAD_SOURCES.find((s) => s.value === lead.source)?.label || lead.source}</td>
                       </tr>
                     ))
                   )}
@@ -440,7 +455,7 @@ const Leads = () => {
             </div>
 
             {pagination.totalPages > 1 && (
-              <nav aria-label="Pagination" className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <nav aria-label="Pagination" className="px-3 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-gray-700 dark:text-gray-300">
                   Showing {((page - 1) * LIMIT) + 1} to {Math.min(page * LIMIT, pagination.total)} of {pagination.total.toLocaleString('en-IN')}
                 </p>
@@ -451,7 +466,7 @@ const Leads = () => {
                 </div>
               </nav>
             )}
-          </Card>
+          </div>
         </>
       )}
 
