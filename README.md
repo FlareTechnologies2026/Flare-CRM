@@ -149,4 +149,4 @@ Both pages read the KPI engine and never recalculate it, so a number is identica
 Both modules are switched off: their pages, controllers, routes, models and email/PDF code are still in the repository, but the quote/invoice APIs are not mounted (404), nothing reads or writes their collections, and the UI has no Quotes/Invoices navigation, routes, dashboard revenue figures, revenue reports, settings or permission toggles. Existing quote/invoice data is untouched. To re-enable, set `ENABLE_BILLING=true` on the server and build the frontend with `VITE_ENABLE_BILLING=true`.
 
 ### test change for new workflow
- 
+Additional chages to test automated deploy.
