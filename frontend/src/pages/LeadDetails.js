@@ -43,16 +43,16 @@ const Stepper = ({ stage }) => {
               <span className="flex items-center gap-2">
                 <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold border-2 ${
                   done ? 'bg-green-700 border-green-700 text-white'
-                    : current ? 'bg-primary-700 border-primary-700 text-white'
-                      : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400'
+                    : current ? 'bg-ink border-ink text-white shadow-pill dark:bg-white dark:border-white dark:text-ink'
+                      : 'border-ink-line bg-white/70 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400'
                 }`}>
                   {done ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : i + 1}
                 </span>
-                <span className={`text-sm ${current ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'}`}>
+                <span className={`text-sm ${current ? 'font-semibold text-ink dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>
                   {stageLabel(s)}{done && <span className="sr-only"> (done)</span>}{current && <span className="sr-only"> (current step)</span>}
                 </span>
               </span>
-              {i < steps.length - 1 && <span aria-hidden="true" className={`mx-3 h-0.5 flex-1 ${done ? 'bg-green-700' : 'bg-gray-200 dark:bg-gray-700'}`} />}
+              {i < steps.length - 1 && <span aria-hidden="true" className={`mx-3 h-0.5 flex-1 rounded-full ${done ? 'bg-green-700' : 'bg-ink-line dark:bg-white/10'}`} />}
             </li>
           );
         })}
@@ -97,9 +97,9 @@ const LeadDetails = () => {
   if (loading) {
     return (
       <div className="space-y-4" aria-busy="true" aria-label="Loading lead">
-        <div className="h-10 w-1/2 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" />
-        <div className="h-24 rounded-xl bg-gray-200 dark:bg-gray-700 animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6"><div className="lg:col-span-2 h-96 rounded-xl bg-gray-200 dark:bg-gray-700 animate-pulse" /><div className="h-96 rounded-xl bg-gray-200 dark:bg-gray-700 animate-pulse" /></div>
+        <div className="h-10 w-1/2 rounded-full bg-white/60 dark:bg-white/[0.06] animate-pulse" />
+        <div className="h-24 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6"><div className="lg:col-span-2 h-96 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" /><div className="h-96 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" /></div>
       </div>
     );
   }
@@ -188,7 +188,7 @@ const LeadDetails = () => {
 
       {/* Read-only explanation, never a silent no-op */}
       {!canEdit && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-4 py-3 text-sm text-gray-800 dark:text-gray-100">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/80 bg-white/70 px-5 py-3 text-sm text-gray-800 backdrop-blur dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-gray-100">
           <span className="flex items-center gap-2">
             <LockClosedIcon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
             {owner ? `Only ${personName(owner)} or a superadmin can edit this lead.` : 'This lead has no owner yet. Assign it before making other changes.'}
@@ -203,7 +203,7 @@ const LeadDetails = () => {
       )}
 
       {duplicates.length > 0 && (
-        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+        <div role="status" className="rounded-3xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           <p className="font-semibold">Possible duplicates</p>
           <ul className="mt-1 space-y-1">
             {duplicates.map((d) => (

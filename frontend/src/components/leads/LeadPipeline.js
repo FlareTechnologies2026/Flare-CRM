@@ -32,13 +32,14 @@ const columnJump = (event, { context: { active, collisionRect, droppableRects } 
   event.preventDefault();
   const centreX = collisionRect.left + collisionRect.width / 2;
   const centreY = collisionRect.top + collisionRect.height / 2;
-  const zones = ORDER.map((s) => droppableRects.get(zoneId(s))).filter(Boolean);
+  const zones = ORDER.map((s) => ({ stage: s, rect: droppableRects.get(zoneId(s)) })).filter((z) => z.rect);
   if (!zones.length) return undefined;
-  const dist = (r) => Math.hypot(r.left + r.width / 2 - centreX, r.top + Math.min(r.height / 2, 40) - centreY);
-  const here = zones.reduce((best, r, i) => (dist(r) < dist(zones[best]) ? i : best), 0);
-  const next = zones[Math.min(zones.length - 1, Math.max(0, here + dir))];
-  // Land below the column's header pill (or in the middle of a short Won / Lost zone)
-  return { x: next.left + next.width / 2 - collisionRect.width / 2, y: next.top + Math.max(8, Math.min(52, (next.height - collisionRect.height) / 2)) };
+  const dist = ({ rect: r }) => Math.hypot(r.left + r.width / 2 - centreX, r.top + Math.min(r.height / 2, 40) - centreY);
+  const here = zones.reduce((best, z, i) => (dist(z) < dist(zones[best]) ? i : best), 0);
+  const { stage, rect: next } = zones[Math.min(zones.length - 1, Math.max(0, here + dir))];
+  // Land just below a column's header pill, or in the middle of the short Won / Lost zones
+  const y = stage === 'won' || stage === 'lost' ? next.top + (next.height - collisionRect.height) / 2 : next.top + 52;
+  return { x: next.left + next.width / 2 - collisionRect.width / 2, y };
 };
 
 // The pill: avatar, name, follow-up; the owner's initials on the right

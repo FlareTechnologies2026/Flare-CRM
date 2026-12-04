@@ -39,7 +39,7 @@ const FOLLOW_UPS = [
 const FILTER_KEYS = ['category', 'stage', 'source', 'priority', 'entityType', 'assignedTo', 'followUp', 'flag'];
 const LIMIT = 10;
 
-const th = 'px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap';
+const th = 'px-3 py-3 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap';
 const filterLabel = 'text-sm font-medium text-gray-800 dark:text-gray-200';
 
 const Leads = () => {
@@ -187,20 +187,20 @@ const Leads = () => {
       )}
 
       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-        <div role="tablist" aria-label="Record type" className="inline-flex self-start lg:self-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1">
+        <div role="tablist" aria-label="Record type" className="pill-tabs self-start lg:self-auto">
           {[
             { key: 'leads', label: 'Leads', Icon: UserGroupIcon, count: counts.leads },
             { key: 'investors', label: 'Investors', Icon: BanknotesIcon, count: counts.investors },
           ].map(({ key, label, Icon, count }) => (
             <button
               key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => switchTab(key)}
-              className={`inline-flex items-center gap-2 px-5 py-2 min-h-[44px] text-sm font-semibold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                tab === key ? 'bg-primary-700 text-white shadow-sm' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                tab === key ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               {label}
-              {count != null && <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'}`}>{count.toLocaleString('en-IN')}</span>}
+              {count != null && <span className={`px-2 py-0.5 rounded-full text-xs ${tab === key ? 'bg-white/20 dark:bg-ink/10' : 'bg-slate-900/[0.06] dark:bg-white/10'}`}>{count.toLocaleString('en-IN')}</span>}
             </button>
           ))}
         </div>
@@ -216,11 +216,11 @@ const Leads = () => {
             </form>
             <button
               type="button" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters} aria-controls="lead-filters"
-              className={`inline-flex items-center min-h-[40px] px-4 text-sm font-medium rounded-lg ${showFilters ? 'bg-primary-700 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}
+              className={`btn !px-4 !py-2 ${showFilters ? 'btn-primary' : 'btn-secondary'}`}
             >
-              <FunnelIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/25 rounded-full">{activeFilters}</span>}
+              <FunnelIcon className="h-4 w-4" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-1 rounded-full bg-slate-900/10 px-1.5 py-0.5 text-xs dark:bg-white/20">{activeFilters}</span>}
             </button>
-            {activeFilters > 0 && <button type="button" onClick={clearFilters} className="text-sm text-gray-700 dark:text-gray-300 underline">Clear</button>}
+            {activeFilters > 0 && <button type="button" onClick={clearFilters} className="btn btn-ghost !px-3 !py-2">Clear</button>}
             <PillTabs size="sm" label="Show leads as" value={layout} onChange={(v) => setParams({ layout: v === 'pipeline' ? 'pipeline' : '' }, { keepPage: true })}
               options={[{ key: 'list', label: 'List' }, { key: 'pipeline', label: 'Pipeline' }]} />
           </div>
@@ -259,7 +259,7 @@ const Leads = () => {
       ) : (
         <>
           {duplicates && (
-            <div role="status" className="flex items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+            <div role="status" className="flex items-start justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
               <div>
                 <p className="font-semibold">{duplicates.name} was saved, but it may already be in the CRM:</p>
                 <ul className="list-disc pl-5 mt-1">
@@ -268,25 +268,25 @@ const Leads = () => {
                   ))}
                 </ul>
               </div>
-              <button type="button" onClick={() => setDuplicates(null)} aria-label="Dismiss notice" className="p-1 rounded hover:bg-amber-100 dark:hover:bg-amber-900/40"><XMarkIcon className="h-5 w-5" /></button>
+              <button type="button" onClick={() => setDuplicates(null)} aria-label="Dismiss notice" className="rounded-full p-1 hover:bg-amber-100 dark:hover:bg-amber-900/40"><XMarkIcon className="h-5 w-5" /></button>
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full table-fixed border-y border-gray-200 dark:border-gray-700">
+          <div className="glass overflow-x-auto rounded-3xl">
+            <table className="w-full table-fixed">
               <caption className="sr-only">Lead summary</caption>
               <thead>
                 <tr>
                   {summary.map(({ label }) => (
-                    <th key={label} scope="col" className="px-3 pt-3 pb-1 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{label}</th>
+                    <th key={label} scope="col" className="px-5 pb-1 pt-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   {summary.map(({ label, value, tone, onClick }) => (
-                    <td key={label} className="px-3 pb-3">
-                      <button type="button" onClick={onClick} aria-label={`${label}: show these leads`} className={`text-xl font-bold hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${tone}`}>
+                    <td key={label} className="px-5 pb-4">
+                      <button type="button" onClick={onClick} aria-label={`${label}: show these leads`} className={`text-2xl font-semibold tracking-tight hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${tone}`}>
                         {value == null ? <span className="inline-block h-7 w-10 rounded bg-gray-200 dark:bg-gray-700 animate-pulse align-middle" /> : value.toLocaleString('en-IN')}
                       </button>
                     </td>
@@ -306,7 +306,7 @@ const Leads = () => {
           )}
 
           {showFilters && (
-            <div id="lead-filters" className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div id="lead-filters" className="glass rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <label className={filterLabel}>Status
                 <select value={view} onChange={(e) => { const v = e.target.value; setParams({ view: v === 'open' ? '' : v, stage: '' }); }} className="input mt-1">
                   {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
@@ -372,7 +372,7 @@ const Leads = () => {
           )}
 
           {layout === 'list' && selectedIds.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 rounded-full border border-primary-200 bg-primary-50/90 py-2 pl-5 pr-2 text-sm backdrop-blur dark:border-primary-800 dark:bg-primary-900/20">
               <span className="font-medium text-gray-900 dark:text-white">{selectedIds.length} selected</span>
               <label className="flex items-center gap-2 text-gray-800 dark:text-gray-200">
                 Assign category
@@ -382,17 +382,17 @@ const Leads = () => {
                 </select>
               </label>
               <button type="button" disabled={!bulkCategory || bulkSaving} onClick={applyBulk} className="btn btn-primary !py-1.5">{bulkSaving ? 'Saving...' : 'Apply'}</button>
-              <button type="button" onClick={() => setSelectedIds([])} className="underline text-gray-700 dark:text-gray-300">Clear selection</button>
+              <button type="button" onClick={() => setSelectedIds([])} className="btn btn-ghost !px-3 !py-1.5">Clear selection</button>
               <span className="text-xs text-gray-600 dark:text-gray-400">Only your own and unowned leads are changed; the rest are skipped.</span>
             </div>
           )}
 
-          {layout === 'list' && <div>
+          {layout === 'list' && <div className="glass overflow-hidden rounded-3xl">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <caption className="sr-only">Leads</caption>
-                <thead>
-                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                <thead className="bg-white/40 dark:bg-white/[0.02]">
+                  <tr className="border-b border-ink-line/70 dark:border-white/[0.06]">
                     <th scope="col" className="pl-3 pr-2 py-2 w-8">
                       <input
                         type="checkbox" aria-label="Select all leads on this page"
@@ -411,11 +411,11 @@ const Leads = () => {
                     <th scope="col" className={th}>Source</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <tbody className="divide-y divide-ink-line/60 dark:divide-white/[0.05]">
                   {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <tr key={i} aria-hidden="true">
-                        <td colSpan={9} className="px-3 py-3"><div className="h-8 rounded bg-gray-100 dark:bg-gray-800 animate-pulse" /></td>
+                        <td colSpan={9} className="px-3 py-3"><div className="h-8 animate-pulse rounded-full bg-white/70 dark:bg-white/[0.05]" /></td>
                       </tr>
                     ))
                   ) : error ? (
@@ -442,7 +442,7 @@ const Leads = () => {
                     </tr>
                   ) : (
                     leads.map((lead) => (
-                      <tr key={lead._id} onClick={() => navigate(`/leads/${lead._id}`)} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer">
+                      <tr key={lead._id} onClick={() => navigate(`/leads/${lead._id}`)} className="cursor-pointer transition-colors hover:bg-white/60 dark:hover:bg-white/[0.04]">
                         <td className="pl-3 pr-2 py-2" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox" aria-label={`Select ${lead.fullName}`} checked={selectedIds.includes(lead._id)}
@@ -472,7 +472,7 @@ const Leads = () => {
             </div>
 
             {pagination.totalPages > 1 && (
-              <nav aria-label="Pagination" className="px-3 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2">
+              <nav aria-label="Pagination" className="px-4 py-3 border-t border-ink-line/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-gray-700 dark:text-gray-300">
                   Showing {((page - 1) * LIMIT) + 1} to {Math.min(page * LIMIT, pagination.total)} of {pagination.total.toLocaleString('en-IN')}
                 </p>

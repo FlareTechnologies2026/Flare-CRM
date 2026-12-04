@@ -18,7 +18,7 @@ export const StageBadge = ({ stage, size }) => {
 const CHIP = {
   overdue: { Icon: ExclamationTriangleIcon, cls: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' },
   due_today: { Icon: ClockIcon, cls: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200' },
-  upcoming: { Icon: CalendarDaysIcon, cls: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200' },
+  upcoming: { Icon: CalendarDaysIcon, cls: 'border border-white/80 bg-white/80 text-slate-700 dark:border-white/[0.06] dark:bg-white/[0.06] dark:text-slate-200' },
   missing: { Icon: PlusCircleIcon, cls: 'border border-dashed border-gray-400 text-gray-700 dark:border-gray-500 dark:text-gray-300' },
 };
 export const FollowUpChip = ({ lead, onClick, className = '' }) => {

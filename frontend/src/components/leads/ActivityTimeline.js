@@ -92,13 +92,13 @@ export const ActivityComposer = ({ lead, canEdit, onAdded }) => {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-900/30" aria-label="Log activity">
-      <div role="radiogroup" aria-label="Activity type" className="flex flex-wrap gap-1 rounded-lg bg-gray-200 dark:bg-gray-700 p-1 w-fit">
+    <form onSubmit={submit} noValidate className="space-y-4 rounded-3xl border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]" aria-label="Log activity">
+      <div role="radiogroup" aria-label="Activity type" className="flex w-fit flex-wrap gap-1 rounded-full border border-ink-line bg-white/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
         {MANUAL_TYPES.map(({ value, label, Icon }) => (
           <button
             key={value} type="button" role="radio" aria-checked={type === value} onClick={() => setType(value)}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              type === value ? 'bg-white dark:bg-gray-900 text-primary-800 dark:text-primary-300 shadow-sm' : 'text-gray-700 dark:text-gray-200'
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+              type === value ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" /> {label}
@@ -228,14 +228,14 @@ const ActivityTimeline = ({ lead, canEdit, onChanged }) => {
       {groups.map(([key, items]) => (
         <section key={key} aria-label={dayHeading(key)}>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400 mb-2">{dayHeading(key)}</h4>
-          <ol className="space-y-3 border-l-2 border-gray-200 dark:border-gray-700 ml-2">
+          <ol className="ml-2 space-y-3 border-l-2 border-dashed border-primary-200 dark:border-primary-400/20">
             {items.map((a) => {
               const manual = isManual(a.type);
               const { label, Icon } = typeInfo(a.type);
               const loggedLater = a.createdAt && a.occurredAt && new Date(a.createdAt) - new Date(a.occurredAt) > 10 * 60 * 1000;
               return (
                 <li key={a._id || `${a.type}-${a.at}`} className="pl-4 relative">
-                  <span className={`absolute -left-[13px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full ${manual ? 'bg-primary-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
+                  <span className={`absolute -left-[13px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full ${manual ? 'bg-ink text-white dark:bg-white dark:text-ink' : 'border border-ink-line bg-white text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300'}`}>
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                   <div className={manual ? '' : 'opacity-90'}>

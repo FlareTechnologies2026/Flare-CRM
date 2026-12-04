@@ -217,14 +217,14 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-800/50">
+            <thead className="bg-white/40 dark:bg-white/[0.02]">
               <tr>
                 {['Investor', 'Email', 'Type', 'Status', 'Ticket size', 'Added'].map((h) => (
                   <th key={h} className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-ink-line/70 dark:divide-white/[0.06]">
               {loading ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center">
                   <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mx-auto mb-3" />
@@ -233,7 +233,7 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
               ) : error ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center" role="alert">
                   <p className="text-gray-900 dark:text-white font-medium mb-2">Couldn't load investors</p>
-                  <button type="button" onClick={load} className="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg">Try again</button>
+                  <button type="button" onClick={load} className="btn btn-primary">Try again</button>
                 </td></tr>
               ) : items.length === 0 ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center">
@@ -241,7 +241,7 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
                   <p className="text-gray-900 dark:text-white font-medium mb-1">{hasFilters ? 'No investors match your search' : 'No investors yet'}</p>
                   <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">{hasFilters ? 'Try a different search or clear the filters.' : 'Add investors to keep them in the same place as your leads and include them in broadcasts.'}</p>
                   {canCreate && !hasFilters && (
-                    <button type="button" onClick={openCreate} className="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg">
+                    <button type="button" onClick={openCreate} className="btn btn-primary">
                       <PlusIcon className="h-4 w-4 mr-2" />Add Investor
                     </button>
                   )}
@@ -266,11 +266,11 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
           </table>
         </div>
         {pagination.totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+          <div className="flex items-center justify-between border-t border-ink-line/70 px-6 py-4 dark:border-white/[0.06]">
             <p className="text-sm text-gray-500 dark:text-gray-400">{pagination.total} investors · page {pagination.page} of {pagination.totalPages}</p>
             <div className="flex gap-2">
-              <button type="button" disabled={pagination.page === 1} onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))} className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg disabled:opacity-50">Previous</button>
-              <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))} className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg disabled:opacity-50">Next</button>
+              <button type="button" disabled={pagination.page === 1} onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))} className="btn btn-secondary !py-1.5">Previous</button>
+              <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))} className="btn btn-secondary !py-1.5">Next</button>
             </div>
           </div>
         )}
@@ -328,23 +328,23 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
               <Field name="notes" label="Notes"><textarea id="inv-notes" name="notes" rows={3} value={form.notes} onChange={set} className="input" disabled={readOnly} /></Field>
             </div>
           </div>
-          <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex items-center justify-between pt-2">
             <div>
               {editing && canDelete && (
                 <button type="button" onClick={remove} className="inline-flex items-center gap-1.5 text-sm text-red-600 hover:text-red-700"><TrashIcon className="h-4 w-4" />Delete</button>
               )}
             </div>
             <div className="flex gap-3">
-              <button type="button" onClick={() => setModal({ open: false, investor: null })} className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">{readOnly ? 'Close' : 'Cancel'}</button>
+              <button type="button" onClick={() => setModal({ open: false, investor: null })} className="btn btn-secondary">{readOnly ? 'Close' : 'Cancel'}</button>
               {!readOnly && (
-                <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-60">
+                <button type="submit" disabled={saving} className="btn btn-primary">
                   {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Investor'}
                 </button>
               )}
             </div>
           </div>
           {editing && (
-            <section aria-label="Email activity" className="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <section aria-label="Email activity" className="border-t border-ink-line/70 pt-4 dark:border-white/[0.06]">
               <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Email Activity</h4>
               <EmailActivity kind="investor" id={modal.investor._id} />
             </section>

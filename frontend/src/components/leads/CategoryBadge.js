@@ -43,7 +43,7 @@ export const CategoryRadio = ({ value, onChange, error, name = 'category', disab
               checked={selected}
               disabled={disabled}
               onChange={() => onChange(c.value)}
-              className="mt-1 h-4 w-4 border-slate-300 text-ink focus:ring-primary-500 dark:text-white"
+              className="mt-1 h-4 w-4 accent-ink dark:accent-white"
             />
             <span>
               <span className="block text-sm font-medium text-gray-900 dark:text-white">{c.label}</span>

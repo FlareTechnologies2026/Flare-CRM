@@ -152,15 +152,15 @@ const LeadDocuments = ({ leadId, documentation = [], canEdit, onChanged }) => {
       <Modal isOpen={showModal} onClose={close} title={editingDoc ? (editingDoc.kind === 'file' ? 'Edit file' : 'Edit link') : 'Add to documentation'} size="md">
         <form onSubmit={save} className="space-y-4">
           {!editingDoc && (
-            <div className="inline-flex rounded-lg border border-gray-300 dark:border-gray-600 p-0.5" role="tablist" aria-label="Add a link or upload a PDF">
+            <div className="inline-flex gap-0.5 rounded-full border border-ink-line bg-white/80 p-1 dark:border-white/10 dark:bg-white/[0.04]" role="tablist" aria-label="Add a link or upload a PDF">
               {[['link', 'Link'], ['file', 'Upload PDF']].map(([m, label]) => (
-                <button key={m} type="button" role="tab" aria-selected={mode === m} disabled={saving} onClick={() => chooseMode(m)} className={`px-3 py-1.5 min-h-[36px] text-sm rounded-md ${mode === m ? 'bg-primary-700 text-white' : 'text-gray-700 dark:text-gray-300'}`}>{label}</button>
+                <button key={m} type="button" role="tab" aria-selected={mode === m} disabled={saving} onClick={() => chooseMode(m)} className={`min-h-[36px] rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${mode === m ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300'}`}>{label}</button>
               ))}
             </div>
           )}
           {savingFile && (
             <div>
-              <label htmlFor="doc-file" className="block text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">PDF file <span className="text-red-600">*</span></label>
+              <label htmlFor="doc-file" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">PDF file <span className="text-red-600">*</span></label>
               <input id="doc-file" type="file" accept="application/pdf" onChange={pick} disabled={saving} className="input" />
               <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                 {file ? `${file.name} (${formatFileSize(file.size)})` : `PDF only, up to ${formatFileSize(usage?.maxFileBytes || DEFAULT_MAX_PDF_BYTES)}.`}
@@ -168,7 +168,7 @@ const LeadDocuments = ({ leadId, documentation = [], canEdit, onChanged }) => {
               </p>
               {saving && (
                 <div className="mt-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress">
-                  <div className="h-2 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden"><div className="h-2 bg-primary-700 transition-all" style={{ width: `${pct}%` }} /></div>
+                  <div className="h-2 overflow-hidden rounded-full bg-ink-line dark:bg-white/10"><div className="h-2 rounded-full bg-primary-500 transition-all" style={{ width: `${pct}%` }} /></div>
                   <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">Uploading... {pct}%</p>
                 </div>
               )}
@@ -189,7 +189,7 @@ const LeadDocuments = ({ leadId, documentation = [], canEdit, onChanged }) => {
             <input id="doc-desc" type="text" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} maxLength={DOC_DESCRIPTION_MAX} placeholder="e.g., Signed NDA" className="input" />
             <p className="mt-1 text-xs text-right text-gray-600 dark:text-gray-400">{form.description.length} / {DOC_DESCRIPTION_MAX}</p>
           </div>
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={close} className="btn btn-secondary">Cancel</button>
             <button type="submit" disabled={saving} className="btn btn-primary">{saving ? (savingFile ? 'Uploading...' : 'Saving...') : (savingFile ? 'Upload' : 'Save')}</button>
           </div>
