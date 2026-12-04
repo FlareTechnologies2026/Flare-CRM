@@ -12,14 +12,14 @@ const ClientKpisReport = () => {
     clientKpiAPI.overview().then((res) => setRows(res.data.data)).catch((err) => setError(err.response?.data?.message || 'Could not load client KPIs.'));
   }, []);
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>;
-  if (!rows) return <div className="h-40 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" aria-hidden="true" />;
+  if (!rows) return <div className="h-40 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />;
   if (!rows.length) return <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No client has KPIs yet. Add them on a client&apos;s page.</p>;
   const all = rows.flatMap((c) => c.kpis);
   const good = all.filter((k) => k.current && ['achieved', 'on_track'].includes(k.current.status)).length;
   return (
     <div className="space-y-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">{good} of {all.length} client KPIs are on target this period. Live; a finished period is frozen by the daily KPI job.</p>
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="glass overflow-x-auto rounded-3xl">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
             <tr><th className="px-4 py-2">Client</th><th className="px-4 py-2">KPI</th><th className="px-4 py-2">This period</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Last period</th></tr>

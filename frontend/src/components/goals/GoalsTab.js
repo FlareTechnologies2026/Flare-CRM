@@ -5,6 +5,8 @@ import { useJobRoles } from '../../context/JobRolesContext';
 import { formatIst } from '../kpis/kpiStatus';
 import GoalFormModal from './GoalFormModal';
 import { goalState, Pill, personName } from './goalMeta';
+import GoalMap from './GoalMap';
+import PillTabs from '../ui/PillTabs';
 
 // KPIs -> Goals: company goals with the team goals under them. Progress rolls up from the linked KPIs' current results.
 const Progress = ({ rollup }) => (
@@ -41,6 +43,7 @@ const GoalsTab = ({ can }) => {
   const [goals, setGoals] = useState(null);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState('map'); // 'map' | 'list'
   const { jobRoleLabel } = useJobRoles() || { jobRoleLabel: (k) => k };
 
   const load = () => {
@@ -64,7 +67,8 @@ const GoalsTab = ({ can }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-gray-500 dark:text-gray-400">Company and team goals. Link KPIs to a goal to see how it is going; owners post a check-in at least monthly.</p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <PillTabs size="sm" label="Goals view" options={[{ key: 'map', label: 'Map' }, { key: 'list', label: 'List' }]} value={view} onChange={setView} />
           <select aria-label="Show" className="input !w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="active">Active</option><option value="closed">Closed</option><option value="all">All</option>
           </select>
@@ -72,9 +76,10 @@ const GoalsTab = ({ can }) => {
         </div>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
-      {!goals && !error && <div className="h-32 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" aria-hidden="true" />}
+      {!goals && !error && <div className="h-32 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
       {goals && goals.length === 0 && <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No {status === 'all' ? '' : status} goals yet.</p>}
-      {goals && goals.length > 0 && (
+      {goals && goals.length > 0 && view === 'map' && <GoalMap goals={goals} jobRoleLabel={jobRoleLabel} />}
+      {goals && goals.length > 0 && view === 'list' && (
         <ul className="space-y-2">
           {roots.map((g) => renderTree(g, 0))}
         </ul>

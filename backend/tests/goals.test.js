@@ -58,6 +58,7 @@ test('create: validated owner, dates, KPIs and parent; KPI results roll up; ever
 
   const company = await goals.create(manager, base({ owner: ann._id, kpis: [String(posts._id)] }), NOW);
   assert.deepEqual(company.rollup, { results: 2, good: 1, below: 1, awaiting: 0, progressPct: 50 });
+  assert.deepEqual(company.kpiSummaries, [{ id: String(posts._id), name: 'Posts', results: 2, good: 1, below: 1, awaiting: 0 }]);
   assert.equal(company.kpiDetails[0].name, 'Posts');
   assert.deepEqual(company.kpiDetails[0].people.map((p) => [p.owner.firstName, p.status]).sort(), [['Ann', 'on_track'], ['Ben', 'off_track']]);
   const team = await goals.create(manager, base({ title: 'Social reach', level: 'team', jobRole: 'social_media_manager', owner: ben._id, parent: company.id }), NOW);
@@ -66,6 +67,7 @@ test('create: validated owner, dates, KPIs and parent; KPI results roll up; ever
   const seen = await goals.list(ben, {}, NOW);
   assert.deepEqual(seen.map((g) => g.title), ['Grow retainers', 'Social reach'], 'company goals first');
   assert.equal(seen[0].canManage, false);
+  assert.equal(seen[0].kpiSummaries[0].name, 'Posts', 'the list carries KPI names for the map');
   assert.equal(seen[1].canAct, true, 'the owner can act on their goal');
   assert.equal((await goals.get(ben, company.id, NOW)).children[0].title, 'Social reach');
   assert.equal(await AuditLog.countDocuments({ entity: 'kpi', action: 'create', description: /Created the goal/ }), 2);

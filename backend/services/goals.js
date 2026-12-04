@@ -51,7 +51,7 @@ function rollup(goal, byDef) {
   return { ...t, progressPct: judged ? Math.round((t.good / judged) * 100) : null };
 }
 
-function view(goal, { viewer, people, byDef, now }) {
+function view(goal, { viewer, people, byDef, now, defNames = new Map() }) {
   const due = checkInDueSince(goal, now);
   return {
     id: key(goal._id), title: goal.title, description: goal.description || '', level: goal.level, jobRole: goal.jobRole || null,
@@ -59,6 +59,8 @@ function view(goal, { viewer, people, byDef, now }) {
     startDate: goal.startDate, endDate: goal.endDate, status: goal.status, lastCheckIn: goal.lastCheckIn || null,
     closedAt: goal.closedAt || null, closingNote: goal.closingNote || null,
     kpis: (goal.kpis || []).map(key), rollup: rollup(goal, byDef),
+    // each linked KPI's name and current tally (the goals map draws them)
+    kpiSummaries: (goal.kpis || []).map((id) => ({ id: key(id), name: defNames.get(key(id)) || 'KPI', ...tally(byDef.get(key(id)) || []) })),
     checkInDue: Boolean(due), canManage: isManager(viewer), canAct: canAct(viewer, goal)
   };
 }
@@ -71,8 +73,13 @@ async function peopleFor(ids) {
 async function list(viewer, { status = 'active' } = {}, now = new Date()) {
   const filter = status === 'all' ? {} : status === 'closed' ? { status: { $in: CLOSED } } : { status: 'active' };
   const goals = await Goal.find(filter).sort({ endDate: 1 }).limit(300).lean();
-  const [people, byDef] = await Promise.all([peopleFor(goals.map((g) => g.owner)), rowsByDefinition(goals.flatMap((g) => g.kpis || []), now)]);
-  return goals.map((g) => view(g, { viewer, people, byDef, now })).sort((a, b) => (a.level === b.level ? 0 : a.level === 'company' ? -1 : 1));
+  const kpiIds = goals.flatMap((g) => g.kpis || []);
+  const [people, byDef, defs] = await Promise.all([
+    peopleFor(goals.map((g) => g.owner)), rowsByDefinition(kpiIds, now),
+    KpiDefinition.find({ _id: { $in: kpiIds } }).select('name').lean()
+  ]);
+  const defNames = new Map(defs.map((d) => [key(d._id), d.name]));
+  return goals.map((g) => view(g, { viewer, people, byDef, now, defNames })).sort((a, b) => (a.level === b.level ? 0 : a.level === 'company' ? -1 : 1));
 }
 
 async function get(viewer, id, now = new Date()) {
@@ -88,7 +95,7 @@ async function get(viewer, id, now = new Date()) {
   const people = await peopleFor([goal.owner, goal.closedBy, ...checkIns.map((c) => c.author), ...children.map((c) => c.owner)]);
   const defById = new Map(defs.map((d) => [key(d._id), d]));
   return {
-    ...view(goal, { viewer, people, byDef, now }),
+    ...view(goal, { viewer, people, byDef, now, defNames: new Map(defs.map((d) => [key(d._id), d.name])) }),
     closedBy: goal.closedBy ? userView(people.get(key(goal.closedBy))) : null,
     parentGoal: parent ? { id: key(parent._id), title: parent.title, status: parent.status } : null,
     children: children.map((c) => ({ id: key(c._id), title: c.title, status: c.status, level: c.level, owner: userView(people.get(key(c.owner))) })),

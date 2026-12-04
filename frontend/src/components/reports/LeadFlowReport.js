@@ -37,7 +37,7 @@ const Breakdown = ({ title, rows, labelMap, prevLabel }) => (
     <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
       <table className="w-full text-sm">
         <thead className="bg-gray-50 dark:bg-gray-700/50"><tr>{['', 'This period', prevLabel, 'Change'].map((h, i) => <th key={i} scope="col" className={th}>{h || <span className="sr-only">Name</span>}</th>)}</tr></thead>
-        <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800">
+        <tbody className="divide-y divide-white/70 dark:divide-white/[0.06]">
           {rows.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-gray-500">No leads in either period.</td></tr>}
           {rows.map((r) => (
             <tr key={r.key}><th scope="row" className="px-3 py-2 text-left font-normal text-gray-900 dark:text-white">{pretty(r.key, labelMap)}</th><td className={td}>{r.current}</td><td className={td}>{r.previous}</td><td className={td}>{changeText(r.current, r.previous)}</td></tr>
@@ -81,7 +81,7 @@ const LeadFlowReport = ({ state, setState }) => {
             </div>
 
             {bySource.length > 0 && (
-              <figure className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+              <figure className="glass space-y-2 rounded-3xl p-4">
                 <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">Leads created by source, {data.period.label}</figcaption>
                 <div className="h-56" role="img" aria-label={`Bar chart of leads created by source: ${bySource.map((r) => `${pretty(r.key)} ${r.current}`).join(', ')}`}>
                   <Bar data={chart} options={{

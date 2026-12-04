@@ -7,13 +7,13 @@ import toast from 'react-hot-toast';
 import { kpiAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { getTheme } from '../theme/roleThemes';
 import { useJobRoles } from '../context/JobRolesContext';
 import KpiStatusPill from '../components/kpis/KpiStatusPill';
 import KpiValue, { formatKpiValue } from '../components/kpis/KpiValue';
 import KpiBulletBar from '../components/kpis/KpiBulletBar';
 import RetrospectiveBox from '../components/kpis/RetrospectiveBox';
 import KpiEvents, { eventMarkersPlugin } from '../components/kpis/KpiEvents';
+import { accentColor } from '../components/ui/accent';
 import SourceTag from '../components/kpis/SourceTag';
 import KpiUpdateModal from '../components/kpis/KpiUpdateModal';
 import useKpiMeta from '../components/kpis/useKpiMeta';
@@ -23,7 +23,7 @@ import { backTarget } from '../utils/backLink';
 ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend);
 
 const Panel = ({ title, children, action }) => (
-  <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+  <section className="glass rounded-3xl p-5">
     {(title || action) && (
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
@@ -77,7 +77,6 @@ const KpiDetail = () => {
   const { assignmentId } = useParams();
   const { user } = useAuth();
   const { isDarkMode } = useTheme();
-  const accent = getTheme(user?.role, isDarkMode).accent;
   const isManager = user?.role === 'superadmin' || (user?.permissions || []).includes('kpis.manage');
   const { metric } = useKpiMeta();
 
@@ -118,7 +117,7 @@ const KpiDetail = () => {
       data: {
         labels: hist.map((h) => h.period.label),
         datasets: [
-          { type: 'bar', label: 'Actual', data: hist.map((h) => h.actual), backgroundColor: accent, borderRadius: 4, order: 2 },
+          { type: 'bar', label: 'Actual', data: hist.map((h) => h.actual), backgroundColor: accentColor(0.85), hoverBackgroundColor: accentColor(1), borderRadius: 10, maxBarThickness: 44, order: 2 },
           { type: 'line', label: 'Target', data: hist.map((h) => h.target), borderColor: isDarkMode ? '#e5e7eb' : '#111827', backgroundColor: isDarkMode ? '#e5e7eb' : '#111827', borderWidth: 2, pointRadius: 3, stepped: true, spanGaps: true, order: 1 },
         ],
       },
@@ -132,10 +131,10 @@ const KpiDetail = () => {
         },
       },
     };
-  }, [data, accent, isDarkMode]);
+  }, [data, isDarkMode]);
 
   if (loading && !data) {
-    return <div className="space-y-4" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800" />)}</div>;
+    return <div className="space-y-4" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}</div>;
   }
   if (error && !data) {
     return (

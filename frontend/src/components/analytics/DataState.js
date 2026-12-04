@@ -5,7 +5,7 @@ import React from 'react';
 // Renders `children` when there is data.
 const DataState = ({ loading, error, onRetry, empty, emptyMessage = 'Nothing to show.', emptyAction, rows = 4, children }) => {
   if (loading) {
-    return <div className="space-y-2" aria-hidden="true" data-testid="loading">{Array.from({ length: rows }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />)}</div>;
+    return <div className="space-y-2" aria-hidden="true" data-testid="loading">{Array.from({ length: rows }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}</div>;
   }
   if (error) {
     return (

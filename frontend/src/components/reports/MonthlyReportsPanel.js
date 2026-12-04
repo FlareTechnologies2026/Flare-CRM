@@ -89,7 +89,7 @@ const MonthlyReportsPanel = () => {
       </div>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
-      {!data && !error && <div className="h-40 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" aria-hidden="true" />}
+      {!data && !error && <div className="h-40 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
       {data && !data.month && (
         <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No monthly reports yet. The first ones appear on the 1st of next month.</p>
       )}
@@ -103,7 +103,7 @@ const MonthlyReportsPanel = () => {
         <section aria-labelledby="mr-clients">
           <h3 id="mr-clients" className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">Client reports <span className="text-sm font-normal text-gray-500">({clients.length})</span></h3>
           {clients.length === 0 ? <p className="text-sm text-gray-500 dark:text-gray-400">No client had work or meetings this month.</p> : (
-            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800">
+            <ul className="glass divide-y divide-gray-100 rounded-3xl dark:divide-gray-700">
               {clients.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
@@ -132,7 +132,7 @@ const MonthlyReportsPanel = () => {
         <section aria-labelledby="mr-employees">
           <h3 id="mr-employees" className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">Employee reports <span className="text-sm font-normal text-gray-500">({employees.length})</span></h3>
           {employees.length === 0 ? <p className="text-sm text-gray-500 dark:text-gray-400">Nobody had KPI results this month.</p> : (
-            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800">
+            <ul className="glass divide-y divide-gray-100 rounded-3xl dark:divide-gray-700">
               {employees.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">

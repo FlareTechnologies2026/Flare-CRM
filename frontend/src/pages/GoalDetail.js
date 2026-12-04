@@ -11,7 +11,7 @@ import GoalFormModal from '../components/goals/GoalFormModal';
 import { CHECK_IN, CLOSED, goalState, Pill, personName } from '../components/goals/goalMeta';
 
 const Panel = ({ title, action, children }) => (
-  <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+  <section className="glass rounded-3xl p-5">
     {(title || action) && <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>{action}</div>}
     {children}
   </section>
@@ -58,7 +58,7 @@ const GoalDetail = () => {
 
   const back = <Link to="/kpis?tab=goals" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400"><ArrowLeftIcon className="h-4 w-4" /> Goals</Link>;
   if (error) return <div className="space-y-4">{back}<p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-200">{error}</p></div>;
-  if (!g) return <div className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800" aria-hidden="true" />;
+  if (!g) return <div className="h-40 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />;
   const active = g.status === 'active';
 
   return (

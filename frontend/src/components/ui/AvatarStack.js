@@ -14,11 +14,11 @@ const AvatarStack = ({ people = [], max = 4, size = 'md' }) => {
     <div className="flex items-center">
       {shown.map((p, i) => (
         <span key={p._id || i} title={`${p.firstName || ''} ${p.lastName || ''}`.trim()}
-          className={`${dim} ${shadeOf(p)} ${i ? '-ml-2.5' : ''} inline-flex items-center justify-center rounded-full border-2 border-white font-semibold shadow-sm dark:border-[#15171d]`}>
+          className={`${dim} ${shadeOf(p)} ${i ? (size === 'sm' ? '-ml-1.5' : '-ml-2.5') : ''} inline-flex items-center justify-center rounded-full border-2 border-white font-semibold shadow-sm dark:border-[#15171d]`}>
           {initials(p)}
         </span>
       ))}
-      {more > 0 && <span className={`${dim} -ml-2.5 inline-flex items-center justify-center rounded-full border-2 border-white bg-white/90 font-semibold text-slate-600 dark:border-[#15171d] dark:bg-white/10 dark:text-slate-300`}>+{more}</span>}
+      {more > 0 && <span className={`${dim} ${size === 'sm' ? '-ml-1.5' : '-ml-2.5'} inline-flex items-center justify-center rounded-full border-2 border-white bg-white/90 font-semibold text-slate-600 dark:border-[#15171d] dark:bg-white/10 dark:text-slate-300`}>+{more}</span>}
     </div>
   );
 };

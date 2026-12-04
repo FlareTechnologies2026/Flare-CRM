@@ -29,7 +29,7 @@ const MyReportsPanel = () => {
 
   if (!reports || reports.length === 0) return null;
   return (
-    <section aria-labelledby="my-reports" className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+    <section aria-labelledby="my-reports" className="glass rounded-3xl p-5">
       <h2 id="my-reports" className="text-sm font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">My monthly reports</h2>
       <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
         {reports.map((r) => (

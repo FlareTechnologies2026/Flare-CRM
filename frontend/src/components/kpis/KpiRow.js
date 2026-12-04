@@ -25,7 +25,7 @@ const KpiRow = ({ row, onUpdate, showOwner = false, metricDescription, detailQue
   if (definition.pointInTime && row.state === 'closed' && row.closedAt) notes.push(`As of ${formatIst(row.closedAt, { time: true })}`);
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+    <div className="glass rounded-3xl p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
         <div className="min-w-0 md:flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

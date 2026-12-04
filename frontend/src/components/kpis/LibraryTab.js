@@ -97,7 +97,7 @@ const LibraryTab = () => {
       )}
 
       {!defs && !error ? (
-        <div className="space-y-3" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />)}</div>
+        <div className="space-y-3" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}</div>
       ) : defs && SECTIONS.map((s) => {
         const list = sectionDefs(s.key);
         if (archived && list.length === 0) return null;
@@ -116,7 +116,7 @@ const LibraryTab = () => {
             ) : (
               <div className="space-y-2">
                 {list.map((d) => (
-                  <div key={d._id} className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center sm:gap-4">
+                  <div key={d._id} className="glass flex flex-col gap-2 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-4">
                     <div className="min-w-0 sm:flex-1">
                       <p className="font-medium text-gray-900 dark:text-white">{d.name}</p>
                       <div className="mt-0.5"><SourceTag definition={d} description={metric(d.metricKey)?.description} showUpdated={false} /></div>
@@ -129,7 +129,7 @@ const LibraryTab = () => {
                     </dl>
                     <Menu as="div" className="relative self-end sm:self-center">
                       <Menu.Button aria-label={`Actions for ${d.name}`} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><EllipsisVerticalIcon className="h-5 w-5" /></Menu.Button>
-                      <Menu.Items className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg focus:outline-none dark:border-gray-600 dark:bg-gray-800">
+                      <Menu.Items className="glass absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-2xl focus:outline-none">
                         {archived ? (
                           <>
                             <MenuItem onClick={() => unarchive(d)}>Unarchive</MenuItem>

@@ -21,7 +21,7 @@ const td = 'px-3 py-2 text-gray-800 dark:text-gray-100';
 const STAGE_COLORS = { new: '#3b82f6', contacted: '#0d9488', discovery_call: '#9333ea', proposal_sent: '#d97706', negotiation: '#ea580c', won: '#16a34a', lost: '#dc2626' };
 
 const Kpi = ({ label, value, note }) => (
-  <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+  <div className="glass rounded-3xl p-4">
     <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</p>
     <p className="mt-1 text-xl font-bold text-gray-900 dark:text-white break-words sm:text-2xl">{value}</p>
     {note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">{note}</p>}
@@ -58,7 +58,7 @@ const LeadPipelineReport = ({ state, setState }) => {
 
   return (
     <div className="space-y-5">
-      <form className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2 xl:grid-cols-4" onSubmit={(e) => e.preventDefault()} aria-label="Lead pipeline filters">
+      <form className="glass grid grid-cols-1 gap-3 rounded-3xl p-4 sm:grid-cols-2 xl:grid-cols-4" onSubmit={(e) => e.preventDefault()} aria-label="Lead pipeline filters">
         <label className="text-sm font-medium text-gray-800 dark:text-gray-200">Closed from
           <input type="date" value={state.from} max={state.to || undefined} onChange={(e) => setState({ from: e.target.value })} className="input mt-1" />
         </label>
@@ -99,7 +99,7 @@ const LeadPipelineReport = ({ state, setState }) => {
             </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <figure className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+              <figure className="glass space-y-2 rounded-3xl p-4">
                 <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">Leads by stage (now)</figcaption>
                 <div className="h-64" role="img" aria-label={`Bar chart of leads by stage: ${data.stages.map((s) => `${s.label} ${s.count}`).join(', ')}`}>
                   <Bar data={stageChart} options={{
@@ -116,7 +116,7 @@ const LeadPipelineReport = ({ state, setState }) => {
                 </table>
               </figure>
 
-              <figure className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+              <figure className="glass space-y-2 rounded-3xl p-4">
                 <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">Open leads by owner</figcaption>
                 {data.owners.length === 0 ? <p className="text-sm text-gray-600 dark:text-gray-400">No open leads for these filters.</p> : (
                   <>
@@ -147,7 +147,7 @@ const LeadPipelineReport = ({ state, setState }) => {
               </figure>
             </div>
 
-            <section aria-labelledby="overdue-h" className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <section aria-labelledby="overdue-h" className="glass rounded-3xl p-4">
               <h3 id="overdue-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><ExclamationTriangleIcon className="h-4 w-4 text-red-600" aria-hidden="true" />Overdue follow-ups ({data.overdueFollowUps.count})</h3>
               {data.overdueFollowUps.count === 0 ? <p className="text-sm text-gray-600 dark:text-gray-400">Nothing is overdue.</p> : (
                 <div className="space-y-4">
@@ -171,7 +171,7 @@ const LeadPipelineReport = ({ state, setState }) => {
               )}
             </section>
 
-            <section aria-labelledby="pending-h" className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <section aria-labelledby="pending-h" className="glass rounded-3xl p-4">
               <h3 id="pending-h" className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Proposals pending ({data.proposalsPending.count})</h3>
               {data.proposalsPending.count === 0 ? <p className="text-sm text-gray-600 dark:text-gray-400">No proposals are waiting for an answer.</p> : (
                 <div className="overflow-x-auto">
