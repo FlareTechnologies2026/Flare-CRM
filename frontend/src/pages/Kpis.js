@@ -5,6 +5,7 @@ import MyKpisTab from '../components/kpis/MyKpisTab';
 import LibraryTab from '../components/kpis/LibraryTab';
 import LeaderboardTab from '../components/kpis/LeaderboardTab';
 import GoalsTab from '../components/goals/GoalsTab';
+import PillTabs from '../components/ui/PillTabs';
 
 // KPIs: what am I expected to achieve, how am I performing, what needs my attention.
 // Tabs live in ?tab= so a link can be shared. The Library only appears for people who manage KPIs. The old Team tab
@@ -26,19 +27,12 @@ const Kpis = () => {
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">KPIs</h1>
-        <p className="text-gray-500 dark:text-gray-400">What is expected, how it is going, and what needs attention</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-ink dark:text-white">KPIs</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">What is expected, how it is going, and what needs attention</p>
       </div>
 
       {tabs.length > 1 && (
-        <div role="tablist" aria-label="KPI views" className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
-          {tabs.map((t) => (
-            <button key={t.key} role="tab" type="button" aria-selected={tab === t.key} onClick={() => setParams(t.key === 'my' ? {} : { tab: t.key })}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${tab === t.key ? 'border-primary-500 text-primary-700 dark:text-primary-300' : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}`}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PillTabs label="KPI views" options={tabs} value={tab} onChange={(key) => setParams(key === 'my' ? {} : { tab: key })} />
       )}
 
       {tab === 'my' && <MyKpisTab user={user} />}
