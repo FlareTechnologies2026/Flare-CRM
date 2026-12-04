@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import MyKpisTab from '../components/kpis/MyKpisTab';
 import LibraryTab from '../components/kpis/LibraryTab';
 import LeaderboardTab from '../components/kpis/LeaderboardTab';
+import GoalsTab from '../components/goals/GoalsTab';
 
 // KPIs: what am I expected to achieve, how am I performing, what needs my attention.
 // Tabs live in ?tab= so a link can be shared. The Library only appears for people who manage KPIs. The old Team tab
@@ -17,6 +18,7 @@ const Kpis = () => {
   const tabs = [
     { key: 'my', label: 'My KPIs', show: true },
     { key: 'leaderboard', label: 'Leaderboard', show: true },
+    { key: 'goals', label: 'Goals', show: true },
     { key: 'library', label: 'Library', show: can('kpis.manage') },
   ].filter((t) => t.show);
   const tab = tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'my';
@@ -41,6 +43,7 @@ const Kpis = () => {
 
       {tab === 'my' && <MyKpisTab user={user} />}
       {tab === 'leaderboard' && <LeaderboardTab user={user} can={can} />}
+      {tab === 'goals' && <GoalsTab can={can} />}
       {tab === 'library' && <LibraryTab />}
     </div>
   );

@@ -3,7 +3,8 @@
 // Owner nudge (daily, only when there is something new to say), one email per person per day:
 //   - due soon:  a manual KPI with no value yet, its period ending within DUE_SOON_DAYS;
 //   - stale:     a manual KPI that builds up and hasn't been updated for STALE_DAYS (services/kpi/status.js);
-//   - off track: any KPI whose running period is currently off track.
+//   - off track: any KPI whose running period is currently off track;
+//   - goal check-in due: an active goal they own with no check-in for goals.CHECK_IN_DAYS.
 // Each reason is sent once: once an email carrying it is sent it is never repeated (KpiNotice.items).
 // Manager digest (Mondays), one email per week to everyone with kpis.view_all / kpis.manage / Super Admin: where the
 // team stands now and who needs attention.
@@ -18,6 +19,8 @@ const { formatValue } = require('./status');
 const results = require('./results');
 const leaderboard = require('./leaderboard');
 const periods = require('./periods');
+// required lazily in runKpiReminders: services/goals.js loads the KPI engine too
+const goalsService = () => require('../goals');
 
 const SEND_FROM_MINUTE = 9 * 60;   // 09:00 IST
 const SEND_UNTIL_MINUTE = 12 * 60; // the scheduler stops retrying at 12:00 IST
@@ -64,14 +67,17 @@ function renderOwnerNudge(person, items) {
   const due = items.filter((i) => i.kind === 'due');
   const stale = items.filter((i) => i.kind === 'stale');
   const off = items.filter((i) => i.kind === 'off');
+  const goals = items.filter((i) => i.kind === 'goal');
   const sections = [];
   if (due.length) sections.push({ title: 'Update before the period ends', lines: due.map((i) => `${i.row.definition.name} (${i.row.period.label}): no value yet, updates close when the period ends on ${periods.formatIstDay(new Date(new Date(i.row.period.end).getTime() - 1), true)}.`) });
   if (stale.length) sections.push({ title: 'Not updated for a while', lines: stale.map((i) => `${i.row.definition.name}: last updated ${periods.formatIstDay(i.row.lastUpdatedAt, true)} (${valueLine(i.row)}).`) });
   if (off.length) sections.push({ title: 'Off track', lines: off.map((i) => `${i.row.definition.name}: ${i.row.explanation}`) });
+  if (goals.length) sections.push({ title: 'Goal check-in due', lines: goals.map((i) => `${i.goal.title}: ${i.goal.lastCheckIn ? `last check-in ${periods.formatIstDay(i.goal.lastCheckIn.at, true)}` : 'no check-in yet'}. Post a short update so everyone knows how it is going.`) });
 
   const url = `${appBaseUrl()}/kpis`;
   const count = items.length;
-  const subject = due.length ? `KPI update needed: ${due.length} KPI${due.length === 1 ? '' : 's'} due soon` : `Your KPIs need attention (${count})`;
+  const subject = due.length ? `KPI update needed: ${due.length} KPI${due.length === 1 ? '' : 's'} due soon`
+    : goals.length === count ? `Goal check-in due (${count})` : `Your KPIs need attention (${count})`;
   const text = [`Hi ${person.firstName || 'there'},`, '', ...sections.flatMap((s) => [`${s.title}:`, ...s.lines.map((l) => `- ${l}`), '']), `Open your KPIs: ${url}`, '', 'Flare CRM'].join('\n');
   const html = `<p>Hi ${esc(person.firstName || 'there')},</p>${sections.map((s) => `<p><strong>${esc(s.title)}</strong></p><ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}`
     + `<p><a href="${esc(url)}" style="background-color:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px;">Open my KPIs</a></p><p>Flare CRM</p>`;
@@ -178,11 +184,15 @@ async function runKpiReminders({ now = new Date() } = {}) {
     if (!rowsByOwner.has(k)) rowsByOwner.set(k, []);
     rowsByOwner.get(k).push(r);
   }
-  for (const [id, list] of rowsByOwner) {
+  const candidatesByOwner = new Map([...rowsByOwner].map(([id, list]) => [id, ownerItems(list, now)]));
+  for (const { goal, since } of await goalsService().dueCheckIns(now)) {
+    const id = key(goal.owner);
+    if (!candidatesByOwner.has(id)) candidatesByOwner.set(id, []);
+    candidatesByOwner.get(id).push({ key: `goal:${goal._id}:${since.getTime()}`, kind: 'goal', goal });
+  }
+  for (const [id, candidates] of candidatesByOwner) {
     const person = owners.get(id);
-    if (!deliverable(person)) continue;
-    const candidates = ownerItems(list, now);
-    if (!candidates.length) continue;
+    if (!deliverable(person) || !candidates.length) continue;
     const done = new Set((await KpiNotice.find({ user: person._id, status: 'sent', items: { $in: candidates.map((c) => c.key) } }).select('items').lean()).flatMap((n) => n.items));
     const fresh = candidates.filter((c) => !done.has(c.key));
     if (!fresh.length) { out.owners.nothingNew += 1; continue; }

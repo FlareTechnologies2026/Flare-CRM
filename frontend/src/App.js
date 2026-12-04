@@ -35,6 +35,7 @@ import Broadcasts from './pages/Broadcasts';
 import Calendar from './pages/Calendar';
 import Kpis from './pages/Kpis';
 import KpiDetail from './pages/KpiDetail';
+import GoalDetail from './pages/GoalDetail';
 import { BILLING_ENABLED } from './config/features';
 import Profile from './pages/Profile';
 import InvoiceCreate from './pages/InvoiceCreate';
@@ -197,6 +198,9 @@ function App() {
 
           <Route path="kpis" element={
             <ProtectedRoute page="kpis"><Kpis /></ProtectedRoute>
+          } />
+          <Route path="kpis/goals/:goalId" element={
+            <ProtectedRoute page="kpis"><GoalDetail /></ProtectedRoute>
           } />
           <Route path="kpis/:assignmentId" element={
             <ProtectedRoute page="kpis"><KpiDetail /></ProtectedRoute>

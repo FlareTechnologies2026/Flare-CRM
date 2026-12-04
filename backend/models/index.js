@@ -33,6 +33,8 @@ const MonthlyReport = require('./MonthlyReport');
 const MonthlyReportRun = require('./MonthlyReportRun');
 const KpiNotice = require('./KpiNotice');
 const KpiEvent = require('./KpiEvent');
+const Goal = require('./Goal');
+const GoalCheckIn = require('./GoalCheckIn');
 const CardCompletion = require('./CardCompletion');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
@@ -76,6 +78,8 @@ module.exports = {
   MonthlyReportRun,
   KpiNotice,
   KpiEvent,
+  Goal,
+  GoalCheckIn,
   CardCompletion,
   StoredFile,
   DigestRun,
