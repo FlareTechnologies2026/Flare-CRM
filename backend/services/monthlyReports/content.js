@@ -6,6 +6,7 @@
 // meetings held. Client reports never contain internal points, ranks or people's names other than the account manager.
 const mongoose = require('mongoose');
 const KpiPeriodResult = require('../../models/KpiPeriodResult');
+const KpiDefinition = require('../../models/KpiDefinition');
 const CardCompletion = require('../../models/CardCompletion');
 const Card = require('../../models/Card');
 const Board = require('../../models/Board');
@@ -50,6 +51,13 @@ async function employeeReportData({ month, row, history, jobRoleLabel, now }) {
   const completions = await CardCompletion.find({ assignees: userId, doneAt: { $gte: month.start, $lt: month.end } })
     .sort({ doneAt: -1 }).select('title doneAt onTime').lean();
 
+  // Retrospectives on periods that ended this month or last month: notes are written after a period closes, so last
+  // month's notes (written after its report) appear here as a follow-up.
+  const prev = periods.shiftPeriod('monthly', month.start, -1);
+  const noted = await KpiPeriodResult.find({ owner: userId, 'retrospective.text': { $type: 'string' }, periodEnd: { $gt: prev.start, $lte: month.end } })
+    .sort({ periodStart: 1 }).select('definition frequency periodStart status retrospective').lean();
+  const defNames = new Map((await KpiDefinition.find({ _id: { $in: noted.map((r) => r.definition) } }).select('name').lean()).map((d) => [key(d._id), d.name]));
+
   return {
     version: 1,
     month: { key: month.key, label: month.label },
@@ -64,6 +72,10 @@ async function employeeReportData({ month, row, history, jobRoleLabel, now }) {
       target: k.target, actual: k.actual, status: k.status, points: k.points, periods: k.periods, periodsScored: k.periodsScored
     })),
     updates: { total: updates ? updates.total : 0, late: updates ? updates.late : 0, kpis: updates ? updates.kpis.length : 0 },
+    notes: noted.map((r) => ({
+      kpi: defNames.get(key(r.definition)) || 'KPI', period: periods.getPeriod(r.frequency, r.periodStart).label, status: r.status,
+      text: r.retrospective.text, at: r.retrospective.at
+    })),
     work: {
       ...delivery(completions),
       cards: completions.slice(0, MAX_EMPLOYEE_CARDS).map((c) => ({ title: c.title || 'Untitled card', doneAt: c.doneAt, onTime: c.onTime }))

@@ -167,6 +167,12 @@ function renderEmployeeReport(d) {
       k.points == null ? 'not scored' : String(k.points)
     ]), { empty: 'You had no KPIs this month.' });
 
+    if (d.notes && d.notes.length) {
+      heading(doc, 'Notes on missed targets');
+      table(doc, [{ header: 'KPI', width: 0.28 }, { header: 'Period', width: 0.2 }, { header: 'What happened / next step', width: 0.52 }],
+        d.notes.map((n) => [`${n.kpi} (${STATUS_LABEL[n.status] || n.status})`, n.period, n.text]));
+    }
+
     heading(doc, 'Score over recent months');
     table(doc, [{ header: 'Month', width: 0.4 }, { header: 'Score', width: 0.3, align: 'right' }, { header: 'Rank', width: 0.3, align: 'right' }],
       d.trend.map((t) => [t.label, num(t.score), t.rank ? `#${t.rank} of ${t.totalRanked}` : 'Not ranked']));

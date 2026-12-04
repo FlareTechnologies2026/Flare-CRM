@@ -10,6 +10,8 @@ const assignments = require('../services/kpi/assignments');
 const leaderboard = require('../services/kpi/leaderboard');
 const reviewFlags = require('../services/kpi/reviewFlags');
 const monthlyReports = require('../services/monthlyReports');
+const retrospectives = require('../services/kpi/retrospectives');
+const kpiEvents = require('../services/kpi/events');
 
 const { parseDate, parseFrequency } = require('../utils/analyticsParams');
 
@@ -124,6 +126,26 @@ exports.myReportPdf = asyncHandler(async (req, res) => {
   const { buffer, filename } = await monthlyReports.pdfFor(req.user, req.params.id, { own: true });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store' });
   res.send(buffer);
+});
+
+// @route PUT /api/kpis/results/:id/retrospective   { text }
+exports.setRetrospective = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await retrospectives.setRetrospective(req.user, req.params.id, req.body) });
+});
+
+// @route GET /api/kpis/events?definition=&from=&to=
+exports.listEvents = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await kpiEvents.list({ definitionId: req.query.definition || null, from: req.query.from || null, to: req.query.to || null }) });
+});
+
+// @route POST /api/kpis/events   (kpis.manage)
+exports.createEvent = asyncHandler(async (req, res) => {
+  res.status(201).json({ success: true, data: await kpiEvents.create(req.user, req.body) });
+});
+
+// @route DELETE /api/kpis/events/:id   (kpis.manage)
+exports.deleteEvent = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await kpiEvents.remove(req.user, req.params.id) });
 });
 
 // ---- raise / promotion review flags (kpis.review) ----

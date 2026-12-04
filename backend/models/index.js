@@ -32,6 +32,7 @@ const PerformanceReviewFlag = require('./PerformanceReviewFlag');
 const MonthlyReport = require('./MonthlyReport');
 const MonthlyReportRun = require('./MonthlyReportRun');
 const KpiNotice = require('./KpiNotice');
+const KpiEvent = require('./KpiEvent');
 const CardCompletion = require('./CardCompletion');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
@@ -74,6 +75,7 @@ module.exports = {
   MonthlyReport,
   MonthlyReportRun,
   KpiNotice,
+  KpiEvent,
   CardCompletion,
   StoredFile,
   DigestRun,

@@ -12,6 +12,12 @@ router.get('/meta', c.getMeta);
 router.get('/my', c.getMy);
 router.get('/assignments/:id', c.getAssignment);
 router.post('/assignments/:id/entries', validate(v.entry), c.addEntry);
+// A note on a period that ended below target: the owner or kpis.manage (checked in the service)
+router.put('/results/:id/retrospective', validate(v.retrospective), c.setRetrospective);
+// Chart events: everyone reads them; kpis.manage adds and removes them
+router.get('/events', validate(v.eventsQuery, 'query'), c.listEvents);
+router.post('/events', checkPermission('kpis.manage'), validate(v.createEvent), c.createEvent);
+router.delete('/events/:id', checkPermission('kpis.manage'), c.deleteEvent);
 // The monthly leaderboard. Visibility (top 10 + own row, or everyone for kpis.view_all) is decided in the service.
 router.get('/leaderboard', validate(v.leaderboardQuery, 'query'), c.getLeaderboard);
 // Your own monthly performance reports (never anyone else's: the service checks the owner)

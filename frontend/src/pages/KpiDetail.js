@@ -12,6 +12,8 @@ import { useJobRoles } from '../context/JobRolesContext';
 import KpiStatusPill from '../components/kpis/KpiStatusPill';
 import KpiValue, { formatKpiValue } from '../components/kpis/KpiValue';
 import KpiBulletBar from '../components/kpis/KpiBulletBar';
+import RetrospectiveBox from '../components/kpis/RetrospectiveBox';
+import KpiEvents, { eventMarkersPlugin } from '../components/kpis/KpiEvents';
 import SourceTag from '../components/kpis/SourceTag';
 import KpiUpdateModal from '../components/kpis/KpiUpdateModal';
 import useKpiMeta from '../components/kpis/useKpiMeta';
@@ -107,6 +109,11 @@ const KpiDetail = () => {
   const chart = useMemo(() => {
     if (!data) return null;
     const hist = [...data.history].reverse();
+    // each event sits at the period it falls in
+    const markers = (data.events || []).map((ev) => {
+      const d = new Date(ev.date);
+      return { index: hist.findIndex((h) => new Date(h.period.start) <= d && d < new Date(h.period.end)), label: ev.title };
+    }).filter((m) => m.index >= 0);
     return {
       data: {
         labels: hist.map((h) => h.period.label),
@@ -118,7 +125,7 @@ const KpiDetail = () => {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom', labels: { color: isDarkMode ? '#d1d5db' : '#374151' } } },
+        plugins: { legend: { position: 'bottom', labels: { color: isDarkMode ? '#d1d5db' : '#374151' } }, eventMarkers: { markers, color: isDarkMode ? '#fbbf24' : '#b45309' } },
         scales: {
           x: { ticks: { color: isDarkMode ? '#9ca3af' : '#6b7280', maxRotation: 45 }, grid: { display: false } },
           y: { beginAtZero: true, ticks: { color: isDarkMode ? '#9ca3af' : '#6b7280' }, grid: { color: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } },
@@ -202,6 +209,7 @@ const KpiDetail = () => {
             {selected.period.partial && <div>Started {formatIst(selected.period.effectiveStart, { year: true })}, partway through this period.</div>}
             {definition.pointInTime && sourceRecords && sourceRecords.asOf && <div>This is a snapshot as of {formatIst(sourceRecords.asOf, { time: true, year: true })} (IST).</div>}
           </dl>
+          <RetrospectiveBox key={selected.id} result={selected} onSaved={reload} />
 
           {isManager && assignment.isActive && (
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
@@ -229,7 +237,8 @@ const KpiDetail = () => {
 
       {history.length > 0 && (
         <Panel title={`History (last ${history.length} ${history.length === 1 ? 'period' : 'periods'})`}>
-          <div className="mb-4 h-56" aria-label="Actual against target by period"><Chart type="bar" data={chart.data} options={chart.options} /></div>
+          <div className="mb-4 h-56" aria-label="Actual against target by period"><Chart type="bar" data={chart.data} options={chart.options} plugins={[eventMarkersPlugin]} /></div>
+          <KpiEvents events={data.events || []} definitionId={definition._id} canManage={isManager} onChanged={reload} />
           <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500 dark:bg-gray-700/50 dark:text-gray-400">
@@ -245,7 +254,7 @@ const KpiDetail = () => {
                     </td>
                     <td className="px-3 py-2 text-gray-600 dark:text-gray-300"><KpiValue value={h.target} unit={definition.unit} /></td>
                     <td className="px-3 py-2 text-gray-600 dark:text-gray-300"><KpiValue value={h.actual} unit={definition.unit} /></td>
-                    <td className="px-3 py-2"><KpiStatusPill status={h.status} /></td>
+                    <td className="px-3 py-2"><KpiStatusPill status={h.status} />{h.retrospective && <span title={h.retrospective.text} className="ml-2 text-xs text-amber-700 dark:text-amber-300">· note</span>}</td>
                   </tr>
                 ))}
               </tbody>

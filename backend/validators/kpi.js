@@ -49,4 +49,15 @@ const reviewDecision = Joi.object({
 });
 const addAssignment = Joi.object({ owner: objectId.required(), target });
 
-module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment, monthKey, leaderboardQuery, reviewFlagsQuery, reviewDecision };
+// Retrospective on a closed period that ended below target ('' removes it)
+const retrospective = Joi.object({ text: Joi.string().trim().max(500).allow('').required().messages({ 'string.max': 'Keep the note to 500 characters', 'any.required': 'Write a note' }) });
+
+// KPI events (chart markers)
+const eventsQuery = Joi.object({ definition: objectId, from: Joi.date().iso(), to: Joi.date().iso() });
+const createEvent = Joi.object({
+  title: Joi.string().trim().min(1).max(80).required().messages({ 'string.empty': 'Give the event a title', 'any.required': 'Give the event a title', 'string.max': 'Keep the title to 80 characters' }),
+  date: Joi.date().iso().required().messages({ 'any.required': 'Choose a date', 'date.base': 'Choose a valid date', 'date.format': 'Choose a valid date' }),
+  definition: objectId.allow(null)
+});
+
+module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment, monthKey, leaderboardQuery, reviewFlagsQuery, reviewDecision, retrospective, eventsQuery, createEvent };
