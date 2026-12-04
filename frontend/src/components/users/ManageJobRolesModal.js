@@ -70,7 +70,7 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
   };
 
   const title = view.name === 'form' ? (view.role ? `Rename job role: ${view.role.name}` : 'Add job role') : view.name === 'remove' ? 'Remove job role' : 'Manage job roles';
-  const errorBox = error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{error}</p> : null;
+  const errorBox = error ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{error}</p> : null;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="lg">
@@ -78,17 +78,17 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
         <div className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500 dark:text-slate-400">Job roles describe what people do and decide which KPIs they own. They are separate from access levels (Manage Roles) and never change what anyone can access.</p>
-            <button type="button" onClick={() => openForm()} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            <button type="button" onClick={() => openForm()} className="btn btn-primary !px-4 !py-2">
               <PlusIcon className="h-4 w-4" aria-hidden="true" /> Add job role
             </button>
           </div>
           {jobRoles.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-600">No job roles yet. Add the first one.</p>
+            <p className="rounded-3xl border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No job roles yet. Add the first one.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+            <ul className="divide-y divide-ink-line/60 overflow-hidden rounded-3xl border border-white/80 bg-white/60 dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.03]">
               {jobRoles.map((r) => (
                 <li key={r.key} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                  <div className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-700 sm:flex">
+                  <div className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-800 dark:bg-primary-500/20 dark:text-primary-100 sm:flex">
                     <BriefcaseIcon className="h-4 w-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -96,10 +96,10 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
                     <p className="text-xs text-slate-500 dark:text-slate-400">{r.userCount} {r.userCount === 1 ? 'person' : 'people'} · {r.kpiCount} KPI{r.kpiCount === 1 ? '' : 's'}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => openForm(r)} aria-label={`Rename ${r.name}`} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700">
+                    <button type="button" onClick={() => openForm(r)} aria-label={`Rename ${r.name}`} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10">
                       <PencilSquareIcon className="h-4 w-4" aria-hidden="true" /> Rename
                     </button>
-                    <button type="button" onClick={() => openRemove(r)} aria-label={`Remove ${r.name}`} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                    <button type="button" onClick={() => openRemove(r)} aria-label={`Remove ${r.name}`} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
                       <TrashIcon className="h-4 w-4" aria-hidden="true" /> Remove
                     </button>
                   </div>
@@ -120,8 +120,8 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
           </div>
           {errorBox}
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-            <button type="button" onClick={back} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">Cancel</button>
-            <button type="submit" disabled={busy} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{busy ? 'Saving…' : view.role ? 'Save' : 'Add job role'}</button>
+            <button type="button" onClick={back} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={busy} className="btn btn-primary">{busy ? 'Saving…' : view.role ? 'Save' : 'Add job role'}</button>
           </div>
         </form>
       )}
@@ -137,7 +137,7 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
           <div className="space-y-4">
             <p className="text-sm text-slate-700 dark:text-slate-300">You are about to remove the job role <strong>{role.name}</strong>. This cannot be undone.</p>
             {inUse ? (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
+              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
                 <p className="text-sm text-amber-800 dark:text-amber-200">{parts.join(' and ')} {role.userCount + role.kpiCount === 1 ? 'uses' : 'use'} this job role. Choose what happens to them. Nobody is deleted and nobody's access changes. People's KPIs follow their new job role.</p>
                 <label className={label} htmlFor="job-role-choice">Move them to</label>
                 <select id="job-role-choice" value={choice} onChange={(e) => setChoice(e.target.value)} className="input">
@@ -149,8 +149,8 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
             ) : <p className="text-sm text-slate-500 dark:text-slate-400">Nobody and no KPI uses this job role.</p>}
             {errorBox}
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <button type="button" onClick={back} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">Cancel</button>
-              <button type="button" onClick={remove} disabled={busy || (inUse && !choice)} className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+              <button type="button" onClick={back} className="btn btn-secondary">Cancel</button>
+              <button type="button" onClick={remove} disabled={busy || (inUse && !choice)} className="btn btn-danger">
                 {busy ? 'Removing…' : `Remove “${role.name}”`}
               </button>
             </div>
