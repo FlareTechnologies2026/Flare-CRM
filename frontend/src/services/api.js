@@ -302,6 +302,7 @@ export const kpiAPI = {
   getResults: (params) => api.get('/kpis/results', { params }),
   getAssignment: (id, params) => api.get(`/kpis/assignments/${id}`, { params }),
   addEntry: (id, data) => api.post(`/kpis/assignments/${id}/entries`, data),
+  getLeaderboard: (params) => api.get('/kpis/leaderboard', { params }),
   getDefinitions: (params) => api.get('/kpis/definitions', { params }),
   createDefinition: (data) => api.post('/kpis/definitions', data),
   updateDefinition: (id, data) => api.put(`/kpis/definitions/${id}`, data),

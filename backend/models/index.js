@@ -27,6 +27,7 @@ const BroadcastAttachment = require('./BroadcastAttachment');
 const KpiDefinition = require('./KpiDefinition');
 const KpiAssignment = require('./KpiAssignment');
 const KpiPeriodResult = require('./KpiPeriodResult');
+const KpiMonthlyStanding = require('./KpiMonthlyStanding');
 const CardCompletion = require('./CardCompletion');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
@@ -64,6 +65,7 @@ module.exports = {
   KpiDefinition,
   KpiAssignment,
   KpiPeriodResult,
+  KpiMonthlyStanding,
   CardCompletion,
   StoredFile,
   DigestRun,

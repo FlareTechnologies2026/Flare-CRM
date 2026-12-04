@@ -51,7 +51,15 @@ const KpiRow = ({ row, onUpdate, showOwner = false, metricDescription, detailQue
         </div>
 
         <div className="flex items-center justify-between gap-2 md:w-52 md:flex-shrink-0 md:justify-end">
-          <KpiStatusPill status={row.status} />
+          <div className="flex items-center gap-2">
+            <KpiStatusPill status={row.status} />
+            {row.points !== null && row.points !== undefined && (
+              <span title={row.state === 'closed' ? 'Leaderboard points for this period' : 'Leaderboard points so far (provisional until the period ends)'}
+                className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                {row.points} pts
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {row.canEdit && onUpdate && <button type="button" onClick={() => onUpdate(row)} className="btn btn-secondary !px-3 !py-1.5 text-sm">Update</button>}
             <Link to={detailPath} aria-label={`Open ${definition.name}`} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200">

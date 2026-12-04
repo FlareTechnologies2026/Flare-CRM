@@ -36,6 +36,10 @@ const entry = Joi.object({
 });
 
 const setTarget = Joi.object({ target: target.required() });
+
+// GET /api/kpis/leaderboard?month=YYYY-MM (the IST calendar month; omitted = this month)
+const monthKey = Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).messages({ 'string.pattern.base': 'Choose a valid month (YYYY-MM)' });
+const leaderboardQuery = Joi.object({ month: monthKey });
 const addAssignment = Joi.object({ owner: objectId.required(), target });
 
-module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment };
+module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment, monthKey, leaderboardQuery };

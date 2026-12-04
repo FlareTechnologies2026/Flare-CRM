@@ -12,6 +12,8 @@ router.get('/meta', c.getMeta);
 router.get('/my', c.getMy);
 router.get('/assignments/:id', c.getAssignment);
 router.post('/assignments/:id/entries', validate(v.entry), c.addEntry);
+// The monthly leaderboard. Visibility (top 10 + own row, or everyone for kpis.view_all) is decided in the service.
+router.get('/leaderboard', validate(v.leaderboardQuery, 'query'), c.getLeaderboard);
 
 // Other people's results: kpis.view_all or kpis.manage (the controller also lets a user ask for themselves)
 router.get('/results', c.getResults);

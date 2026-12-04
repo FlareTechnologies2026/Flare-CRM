@@ -12,6 +12,7 @@ const { getPeriod, listPeriods } = require('./periods');
 const { evaluate, LATE_ENTRY_GRACE_DAYS } = require('./status');
 const { CATALOGUE } = require('./metrics');
 const { bucketOf, severityOf } = require('./buckets');
+const { pointsFor } = require('./points');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (id) => String(id);
@@ -186,7 +187,7 @@ async function resolve(results, now = new Date(), ctx = {}) {
     const status = unavailable ? 'unavailable' : (r.state === 'closed' && r.status ? r.status : ev.status);
     const period = getPeriod(r.frequency, r.periodStart);
     const owner = people.get(key(r.owner));
-    return {
+    const row = {
       id: key(r._id),
       assignmentId: key(r.assignment),
       owner: owner ? userView(owner) : (showDeleted ? DELETED_USER : null),
@@ -216,6 +217,8 @@ async function resolve(results, now = new Date(), ctx = {}) {
       closedAt: r.closedAt || null,
       canEdit: canEditResult(ctx.viewer, r, def, now)
     };
+    row.points = pointsFor(row); // leaderboard points (services/kpi/points.js); null when the result can't be judged yet
+    return row;
   });
 }
 

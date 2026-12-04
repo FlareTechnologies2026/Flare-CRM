@@ -7,6 +7,7 @@ const { publicCatalogue } = require('../services/kpi/metrics');
 const results = require('../services/kpi/results');
 const definitions = require('../services/kpi/definitions');
 const assignments = require('../services/kpi/assignments');
+const leaderboard = require('../services/kpi/leaderboard');
 
 const { parseDate, parseFrequency } = require('../utils/analyticsParams');
 
@@ -103,6 +104,12 @@ exports.getAssignment = asyncHandler(async (req, res) => {
 // @route POST /api/kpis/assignments/:id/entries
 exports.addEntry = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: await results.addEntry(req.user, req.params.id, req.body) });
+});
+
+// @desc    The monthly leaderboard: top 10 + own row for everyone, the full list for kpis.view_all (decided in the service)
+// @route   GET /api/kpis/leaderboard?month=YYYY-MM
+exports.getLeaderboard = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await leaderboard.getLeaderboard(req.user, req.query.month || null) });
 });
 
 // ---- library (kpis.manage) ----
