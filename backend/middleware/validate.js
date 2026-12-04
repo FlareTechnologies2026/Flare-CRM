@@ -89,6 +89,11 @@ const schemas = {
     newPassword: Joi.string().min(6).required()
   }),
 
+  // A person's own email preferences (PUT /api/auth/preferences)
+  updatePreferences: Joi.object({
+    kpiReminderEmails: Joi.boolean().required()
+  }),
+
   // User schemas
   updateUser: Joi.object({
     firstName: Joi.string().max(50),

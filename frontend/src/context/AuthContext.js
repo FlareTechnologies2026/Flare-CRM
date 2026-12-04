@@ -69,6 +69,13 @@ export const AuthProvider = ({ children }) => {
     await api.put('/auth/updatepassword', { currentPassword, newPassword });
   };
 
+  // The signed-in person's own email preferences, e.g. { kpiReminderEmails: false }
+  const updatePreferences = async (prefs) => {
+    const response = await api.put('/auth/preferences', prefs);
+    setUser(response.data.data);
+    return response.data.data;
+  };
+
   const value = {
     user,
     loading,
@@ -76,6 +83,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     updateProfile,
     updatePassword,
+    updatePreferences,
     isSuperAdmin: user?.role === 'superadmin',
     isAdmin: user?.role === 'superadmin' || user?.role === 'admin',
     isIntern: user?.role === 'intern',

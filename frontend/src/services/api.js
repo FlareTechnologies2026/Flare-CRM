@@ -63,7 +63,8 @@ export const authAPI = {
   logout: () => api.post('/auth/logout'),
   getMe: () => api.get('/auth/me'),
   updateDetails: (data) => api.put('/auth/updatedetails', data),
-  updatePassword: (data) => api.put('/auth/updatepassword', data)
+  updatePassword: (data) => api.put('/auth/updatepassword', data),
+  updatePreferences: (data) => api.put('/auth/preferences', data)
 };
 
 export const leadAPI = {

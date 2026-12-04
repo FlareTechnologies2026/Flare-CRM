@@ -1,9 +1,10 @@
 // KPI reminders and alerts (services/kpi/reminders.js) against an in-memory MongoDB with a fake sender: the 09:00-12:00
 // IST window, due-soon / stale / off-track nudges sent once per reason, failed emails retried, the managers' Monday
-// digest, and the secret-protected cron route. Run with: npm test
+// digest, the per-person opt-out (and its endpoint), and the secret-protected cron route. Run with: npm test
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
+const jwt = require('jsonwebtoken');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const fx = require('./kpiFixtures');
 const results = require('../services/kpi/results');
@@ -144,6 +145,47 @@ test('managers get a weekly digest on Mondays only, once', async () => {
   const again = await reminders.runKpiReminders({ now: new Date(MON.getTime() + 3600000) });
   assert.equal(again.managers.alreadySent, 2);
   assert.equal(sent.filter((m) => /Weekly KPI digest/.test(m.subject)).length, 2);
+});
+
+test('people who turned reminders off get no nudge and no digest; the others are told how to turn them off', async () => {
+  const { boss, ann } = await world();
+  await User.updateMany({ _id: { $in: [boss._id, ann._id] } }, { kpiReminderEmails: false });
+  const sat = await reminders.runKpiReminders({ now: SAT });
+  assert.deepEqual([sat.owners.sent, sat.owners.optedOut], [1, 1]);
+  assert.deepEqual(sent.map((m) => m.to), ['ben@x.com']);
+  assert.match(sent[0].text, /You can turn these emails off on your Profile page: .*\/profile/);
+  assert.match(sent[0].html, /Profile page<\/a>/);
+  sent = [];
+  const mon = await reminders.runKpiReminders({ now: MON });
+  assert.deepEqual([mon.managers.sent, mon.managers.optedOut], [1, 1]);
+  assert.deepEqual(sent.filter((m) => /Weekly KPI digest/.test(m.subject)).map((m) => m.to), ['viewer@x.com']);
+  assert.equal(await KpiNotice.countDocuments({ user: ann._id }), 0, 'nothing is claimed for someone who opted out');
+});
+
+test('HTTP: PUT /api/auth/preferences changes only the caller\'s own reminder setting', async () => {
+  const { ann } = await world();
+  const express = require('express');
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', require('../routes/auth'));
+  app.use(require('../middleware/errorHandler').errorHandler);
+  const srv = http.createServer(app).listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}/api/auth/preferences`;
+  const put = (body, user = ann) => fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json', ...(user ? { authorization: `Bearer ${jwt.sign({ id: user._id }, process.env.JWT_SECRET)}` } : {}) }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await put({ kpiReminderEmails: false }, null)).status, 401);
+    assert.equal((await put({})).status, 400);
+    assert.equal((await put({ kpiReminderEmails: 'sometimes' })).status, 400);
+    const res = await put({ kpiReminderEmails: false, role: 'superadmin', email: 'x@y.com' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).data.kpiReminderEmails, false);
+    const after = await User.findById(ann._id).lean();
+    assert.equal(after.kpiReminderEmails, false);
+    assert.equal(after.role, ann.role, 'other fields are stripped');
+    assert.equal(after.email, 'ann@x.com');
+    assert.equal((await put({ kpiReminderEmails: true })).status, 200);
+    assert.equal((await User.findById(ann._id).lean()).kpiReminderEmails, true);
+  } finally { srv.close(); }
 });
 
 test('HTTP: the cron route needs the secret', async () => {

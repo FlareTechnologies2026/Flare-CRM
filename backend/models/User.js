@@ -95,6 +95,12 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // KPI reminder and alert emails (services/kpi/reminders.js), including the managers' Monday digest.
+  // People turn them off on their Profile page; a missing value means on.
+  kpiReminderEmails: {
+    type: Boolean,
+    default: true
+  },
   lastLogin: {
     type: Date
   },

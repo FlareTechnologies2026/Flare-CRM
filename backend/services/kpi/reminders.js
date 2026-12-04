@@ -38,6 +38,9 @@ const personName = (u) => (u ? `${u.firstName || ''} ${u.lastName || ''}`.trim()
 const hasPerm = (u, p) => u.role === 'superadmin' || (u.permissions || []).includes(p);
 const isManager = (u) => hasPerm(u, 'kpis.view_all') || hasPerm(u, 'kpis.manage');
 const deliverable = (u) => Boolean(u && u.isActive && !u.isServiceAccount && u.email && EMAIL_RE.test(u.email));
+const optedOut = (u) => u.kpiReminderEmails === false; // set on the Profile page; missing means on
+const optOutText = () => `You can turn these emails off on your Profile page: ${appBaseUrl()}/profile`;
+const optOutHtml = () => `<p style="color:#6b7080;font-size:12px;">You can turn these emails off on your <a href="${esc(`${appBaseUrl()}/profile`)}">Profile page</a>.</p>`;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What to say
@@ -78,9 +81,9 @@ function renderOwnerNudge(person, items) {
   const count = items.length;
   const subject = due.length ? `KPI update needed: ${due.length} KPI${due.length === 1 ? '' : 's'} due soon`
     : goals.length === count ? `Goal check-in due (${count})` : `Your KPIs need attention (${count})`;
-  const text = [`Hi ${person.firstName || 'there'},`, '', ...sections.flatMap((s) => [`${s.title}:`, ...s.lines.map((l) => `- ${l}`), '']), `Open your KPIs: ${url}`, '', 'Flare CRM'].join('\n');
+  const text = [`Hi ${person.firstName || 'there'},`, '', ...sections.flatMap((s) => [`${s.title}:`, ...s.lines.map((l) => `- ${l}`), '']), `Open your KPIs: ${url}`, '', 'Flare CRM', '', optOutText()].join('\n');
   const html = `<p>Hi ${esc(person.firstName || 'there')},</p>${sections.map((s) => `<p><strong>${esc(s.title)}</strong></p><ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}`
-    + `<p><a href="${esc(url)}" style="background-color:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px;">Open my KPIs</a></p><p>Flare CRM</p>`;
+    + `<p><a href="${esc(url)}" style="background-color:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px;">Open my KPIs</a></p><p>Flare CRM</p>${optOutHtml()}`;
   return { subject, text, html };
 }
 
@@ -121,10 +124,10 @@ function renderManagerDigest(person, d, monthLabel) {
   const lines = d.attention.map((p) => `${p.name}: ${[p.off && `${p.off} off track`, p.risk && `${p.risk} at risk`, p.awaiting && `${p.awaiting} awaiting update`].filter(Boolean).join(', ')}`);
   const top = d.top.map((p) => `#${p.rank} ${p.name} (${p.score})`).join(', ');
   const text = [`Hi ${person.firstName || 'there'},`, '', head, '', 'Who needs attention:', ...(lines.length ? lines.map((l) => `- ${l}`) : ['- Nobody right now.']),
-    ...(d.more ? [`- and ${d.more} more`] : []), '', top ? `Leaderboard so far in ${monthLabel}: ${top}` : '', '', `Open Team: ${url}`, '', 'Flare CRM'].join('\n');
+    ...(d.more ? [`- and ${d.more} more`] : []), '', top ? `Leaderboard so far in ${monthLabel}: ${top}` : '', '', `Open Team: ${url}`, '', 'Flare CRM', '', optOutText()].join('\n');
   const html = `<p>Hi ${esc(person.firstName || 'there')},</p><p>${esc(head)}</p><p><strong>Who needs attention</strong></p><ul>${lines.length ? lines.map((l) => `<li>${esc(l)}</li>`).join('') : '<li>Nobody right now.</li>'}${d.more ? `<li>and ${d.more} more</li>` : ''}</ul>`
     + (top ? `<p><strong>Leaderboard so far in ${esc(monthLabel)}:</strong> ${esc(top)}</p>` : '')
-    + `<p><a href="${esc(url)}" style="background-color:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px;">Open Team</a></p><p>Flare CRM</p>`;
+    + `<p><a href="${esc(url)}" style="background-color:#0a1f3f;color:#edbc5c;padding:10px 20px;text-decoration:none;border-radius:5px;">Open Team</a></p><p>Flare CRM</p>${optOutHtml()}`;
   return { subject: `Weekly KPI digest: ${t.below} below target, ${t.awaiting} awaiting update`, text, html };
 }
 
@@ -167,9 +170,9 @@ async function runKpiReminders({ now = new Date() } = {}) {
   if (minutes < SEND_FROM_MINUTE) return { status: 'too_early' };
   if (minutes > SEND_UNTIL_MINUTE) return { status: 'too_late' };
   const today = todayKey(now);
-  const out = { status: 'ran', dateKey: today, owners: { sent: 0, failed: 0, nothingNew: 0, alreadySent: 0 }, managers: { sent: 0, failed: 0, alreadySent: 0, notMonday: weekdayOf(today) !== 1 } };
+  const out = { status: 'ran', dateKey: today, owners: { sent: 0, failed: 0, nothingNew: 0, alreadySent: 0, optedOut: 0 }, managers: { sent: 0, failed: 0, alreadySent: 0, optedOut: 0, notMonday: weekdayOf(today) !== 1 } };
 
-  const people = await User.find({ isActive: true, isServiceAccount: { $ne: true } }).select('firstName lastName email role permissions isActive isServiceAccount jobRole').lean();
+  const people = await User.find({ isActive: true, isServiceAccount: { $ne: true } }).select('firstName lastName email role permissions isActive isServiceAccount jobRole kpiReminderEmails').lean();
   if (!people.length) return out;
   const owners = new Map(people.map((u) => [key(u._id), u]));
   const { rows } = await results.listForOwners({ ownerIds: people.map((u) => u._id), date: now, now, viewer: null, owners });
@@ -193,6 +196,7 @@ async function runKpiReminders({ now = new Date() } = {}) {
   for (const [id, candidates] of candidatesByOwner) {
     const person = owners.get(id);
     if (!deliverable(person) || !candidates.length) continue;
+    if (optedOut(person)) { out.owners.optedOut += 1; continue; }
     const done = new Set((await KpiNotice.find({ user: person._id, status: 'sent', items: { $in: candidates.map((c) => c.key) } }).select('items').lean()).flatMap((n) => n.items));
     const fresh = candidates.filter((c) => !done.has(c.key));
     if (!fresh.length) { out.owners.nothingNew += 1; continue; }
@@ -208,6 +212,7 @@ async function runKpiReminders({ now = new Date() } = {}) {
     const digest = buildManagerDigest(rows, await leaderboard.computeStandings(month, now));
     for (const person of people) {
       if (!isManager(person) || !deliverable(person)) continue;
+      if (optedOut(person)) { out.managers.optedOut += 1; continue; }
       const row = await claim({ kind: 'manager_digest', dateKey: today, user: person._id, items: [`digest:${today}`] }, now);
       if (!row) { out.managers.alreadySent += 1; continue; }
       await pause();

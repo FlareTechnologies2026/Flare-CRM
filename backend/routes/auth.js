@@ -9,6 +9,7 @@ const {
   getMe,
   updateDetails,
   updatePassword,
+  updatePreferences,
   logout
 } = require('../controllers/authController');
 
@@ -17,6 +18,7 @@ router.post('/login', authLimiter, validate(schemas.login), login);
 router.get('/me', protect, getMe);
 router.put('/updatedetails', protect, updateDetails);
 router.put('/updatepassword', protect, passwordResetLimiter, validate(schemas.updatePassword), updatePassword);
+router.put('/preferences', protect, validate(schemas.updatePreferences), updatePreferences);
 router.post('/logout', protect, logout);
 
 module.exports = router;
