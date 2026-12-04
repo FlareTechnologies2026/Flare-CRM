@@ -120,9 +120,9 @@ router.get('/leaves', async (req, res) => {
   }
 });
 
-// Monthly job (02:00 IST daily, see .github/workflows/monthly-reports.yml): once updates for last month are closed it
-// freezes last month's leaderboard, raises review flags, generates the employee and client reports and emails each
-// employee theirs (client reports wait as drafts for a person to send). On any other day it does nothing. Idempotent and
+// Monthly job (02:00 IST daily, see .github/workflows/monthly-reports.yml): on the 1st it freezes last month's
+// leaderboard, raises review flags, generates the employee and client reports and emails each employee theirs (client
+// reports wait as drafts for a person to send). On any other day it finds the month done and does nothing. Idempotent and
 // retry-safe through the MonthlyReportRun claim. A failed run returns 500 so the workflow goes red; the next tick retries.
 router.get('/monthly-reports', async (req, res) => {
   const secret = process.env.CRON_SECRET;

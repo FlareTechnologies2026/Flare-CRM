@@ -18,7 +18,8 @@ const StateBadge = ({ data }) => {
     return <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-200">Final · frozen {formatIst(data.frozenAt, { year: true })}</span>;
   }
   if (data.state === 'provisional') {
-    return <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Provisional · late updates are still open, final from {formatIst(data.finalFrom, { year: true })}</span>;
+    const due = new Date(data.finalFrom) > new Date(data.computedAt);
+    return <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Provisional · {due ? `final from ${formatIst(data.finalFrom, { year: true })}` : 'becomes final when the monthly run completes'}</span>;
   }
   return <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-200">Live · as of {formatIst(data.computedAt, { time: true })}</span>;
 };

@@ -1,5 +1,5 @@
 // The monthly job and the monthly reports (services/monthlyReports) against an in-memory MongoDB with a fake email sender:
-// it waits for late updates to close, runs once per month, freezes the leaderboard, generates employee and client reports
+// it runs on the 1st for the month that just ended, once, freezes the leaderboard, generates employee and client reports
 // (client reports stay drafts), emails employees with retries, refuses while a KPI result is still open, and the access
 // rules for reading, downloading and sending. Run with: npm test
 const { test, before, after, beforeEach } = require('node:test');
@@ -48,8 +48,7 @@ beforeEach(async () => {
 });
 
 const NOW = new Date('2026-10-15T06:30:00Z');       // 15 Oct 2026, noon IST
-const EARLY = new Date('2026-11-03T20:30:00Z');     // 4 Nov 02:00 IST: late updates for October still open
-const RUN = new Date('2026-11-08T20:30:00Z');       // 9 Nov 02:00 IST: the first run that handles October
+const RUN = new Date('2026-10-31T20:30:00Z');       // 1 Nov 02:00 IST: the run that handles October
 const OCT = periods.getPeriod('monthly', NOW);
 const at = (iso) => new Date(iso);
 
@@ -94,12 +93,18 @@ test('the permission exists and is grantable', () => {
   assert.ok(PERMISSIONS.includes('reports.send'));
 });
 
-test('the job waits until late updates for last month are closed, then runs exactly once', async () => {
+test('the job runs on the 1st for the month that just ended, exactly once (and waits if a delay is configured)', async () => {
   const { ann, ben } = await world();
-  const waiting = await monthlyReports.runMonthlyReports({ now: EARLY });
-  assert.equal(waiting.status, 'waiting');
-  assert.equal(waiting.month, '2026-10');
-  assert.equal(await MonthlyReportRun.countDocuments(), 0);
+  const lb = require('../services/kpi/leaderboard');
+  const freezesAt = lb.freezesAt;
+  lb.freezesAt = (m) => new Date(m.end.getTime() + 7 * 86400000); // as with FREEZE_AFTER_DAYS = 7
+  try {
+    const waiting = await monthlyReports.runMonthlyReports({ now: RUN });
+    assert.equal(waiting.status, 'waiting');
+    assert.equal(waiting.month, '2026-10');
+    assert.equal(await MonthlyReportRun.countDocuments(), 0);
+  } finally { lb.freezesAt = freezesAt; }
+  assert.equal(lb.FREEZE_AFTER_DAYS, 0);
 
   const done = await monthlyReports.runMonthlyReports({ now: RUN });
   assert.equal(done.status, 'done');

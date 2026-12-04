@@ -1,5 +1,5 @@
-// The monthly job and the monthly reports. Runs daily (GET /api/cron/monthly-reports); for the previous IST month it waits
-// until late KPI updates are closed (leaderboard.FREEZE_AFTER_DAYS after the month ends), then, once:
+// The monthly job and the monthly reports. Runs daily (GET /api/cron/monthly-reports, 02:00 IST); on the 1st (or
+// leaderboard.FREEZE_AFTER_DAYS after the month ends, if that is set) it handles the previous IST month, once:
 //   1. closes any KPI periods still due (the daily KPI job normally has) and refuses to go on while a period that ended in
 //      the window is still open (an automatic metric is unavailable): the run fails and the next tick retries;
 //   2. freezes the leaderboard (leaderboard.freezeMonth);
@@ -152,7 +152,7 @@ async function sendPendingEmployeeReports(monthKey, now) {
 
 /**
  * The daily tick. Returns { status, month, ... } where status is one of:
- * waiting (updates for the month are still open), done, already_done, busy (another run holds it), failed (retried
+ * waiting (only when FREEZE_AFTER_DAYS > 0 and it hasn't passed), done, already_done, busy (another run holds it), failed (retried
  * by the next tick; the cron endpoint answers 500).
  */
 async function runMonthlyReports({ now = new Date() } = {}) {

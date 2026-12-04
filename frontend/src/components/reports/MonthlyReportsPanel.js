@@ -6,7 +6,7 @@ import { monthlyReportAPI } from '../../services/api';
 import { downloadBlob } from './reportUtils';
 import { formatIst } from '../kpis/kpiStatus';
 
-// Reports -> Monthly reports. The monthly job generates them once updates for a month are closed: a work report per
+// Reports -> Monthly reports. The monthly job generates them on the 1st for the month that just ended: a work report per
 // client (a draft until someone with reports.send reviews and sends it to the client's primary contact) and a
 // performance report per employee (emailed to them automatically; visible here with kpis.view_all).
 const STATUS = {
@@ -79,7 +79,7 @@ const MonthlyReportsPanel = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-          Generated automatically once updates for a month are closed (about a week after it ends). Client reports wait here as drafts: preview them, then send them to the client&apos;s primary contact. Employee reports are emailed to each person.
+          Generated automatically on the 1st for the month that just ended. Client reports wait here as drafts: preview them, then send them to the client&apos;s primary contact. Employee reports are emailed to each person.
         </p>
         {data && data.months.length > 0 && (
           <select aria-label="Month" className="input !w-auto" value={month || data.month || ''} onChange={(e) => setMonth(e.target.value)}>
@@ -91,7 +91,7 @@ const MonthlyReportsPanel = () => {
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
       {!data && !error && <div className="h-40 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" aria-hidden="true" />}
       {data && !data.month && (
-        <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No monthly reports yet. The first ones appear about a week after the current month ends.</p>
+        <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No monthly reports yet. The first ones appear on the 1st of next month.</p>
       )}
       {data?.run && data.run.status !== 'done' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">

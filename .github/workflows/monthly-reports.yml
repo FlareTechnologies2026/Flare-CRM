@@ -1,7 +1,7 @@
 # Monthly leaderboard close and reports, checked once a day at 02:00 IST (20:30 UTC), after the KPI period close.
-# On most days it does nothing. Once updates for last month are closed (7 days after the month ends) it freezes last
-# month's KPI leaderboard, raises raise/promotion review flags, generates the employee and client reports and emails
-# each employee their report. Client reports are NOT emailed: they wait in Reports -> Monthly reports for a person to send.
+# On the 1st it freezes last month's KPI leaderboard, raises raise/promotion review flags, generates the employee and
+# client reports and emails each employee their report; on other days it finds the month already done and does nothing.
+# Client reports are NOT emailed: they wait in Reports -> Monthly reports for a person to send.
 # Safe to run twice: the month is claimed in MonthlyReportRun, so a second run changes nothing. A failed run (e.g. a KPI
 # metric that couldn't be calculated, or emails that failed) answers 500 and is retried by the next day's run.
 #

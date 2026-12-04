@@ -1,20 +1,22 @@
 // The monthly KPI leaderboard. Reads the KPI engine (results.listForPeriods -> resolve) and never recalculates a KPI
 // value itself, so a person's points always match their KPI pages. Points, scores and ranks come from ./points.js.
 //
-// A month counts: its monthly results, the weekly results whose week starts in it, and a quarterly result in the month
-// its quarter ends. The current month is live; a finished month stays provisional while its owners may still enter
-// late values (LATE_ENTRY_GRACE_DAYS), then the monthly job freezes it (freezeMonth) and it is final.
+// A month counts: its monthly results, the weekly results whose week ENDS in it, and a quarterly result in the month its
+// quarter ends, so every period counted is complete when the month is. The current month is live; a finished month is
+// provisional until the monthly job freezes it (freezeMonth, 02:00 IST on the 1st), then it is final. Values entered
+// late for that month (owners may for LATE_ENTRY_GRACE_DAYS) or corrected later change the KPI pages, not the freeze.
 const KpiMonthlyStanding = require('../../models/KpiMonthlyStanding');
 const KpiPeriodResult = require('../../models/KpiPeriodResult');
 const User = require('../../models/User');
 const { AppError } = require('../../middleware/errorHandler');
 const periods = require('./periods');
 const results = require('./results');
-const { LATE_ENTRY_GRACE_DAYS } = require('./status');
 const { POINTS_CAP, MIN_SCORED_KPIS, TOP_N, personScore, rank } = require('./points');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FREEZE_AFTER_DAYS = LATE_ENTRY_GRACE_DAYS; // a month is frozen once updates for it are closed
+// Days after a month ends before it is frozen and its reports are generated. 0 = on the 1st. Set it to
+// LATE_ENTRY_GRACE_DAYS (7, services/kpi/status.js) to wait until late updates for the month are closed instead.
+const FREEZE_AFTER_DAYS = 0;
 const MONTH_KEY = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const key = (id) => String(id);
 
@@ -26,12 +28,12 @@ function parseMonth(monthKey) {
 
 const freezesAt = (month) => new Date(month.end.getTime() + FREEZE_AFTER_DAYS * DAY_MS);
 
-// The period starts counted in `month`, per frequency (only periods that have started by `now`)
+// The period starts counted in `month`, per frequency (only periods that have started by `now`). A week belongs to the
+// month it ends in (its last day), so each week counts exactly once and is finished by the time its month is.
 function periodStartsFor(month, now) {
   const weekly = [];
-  let w = periods.getPeriod('weekly', month.start);
-  if (w.start < month.start) w = periods.shiftPeriod('weekly', month.start, 1);
-  while (w.start < month.end && w.start <= now) {
+  let w = periods.getPeriod('weekly', month.start); // the week the month starts in: it ends after month.start
+  while (w.end <= month.end && w.start <= now) {
     weekly.push(w.start);
     w = periods.shiftPeriod('weekly', w.start, 1);
   }
