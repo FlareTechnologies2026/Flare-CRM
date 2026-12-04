@@ -9,6 +9,7 @@ import LeadFlowReport from '../components/reports/LeadFlowReport';
 import LeadPipelineReport from '../components/reports/LeadPipelineReport';
 import ExportsPanel from '../components/reports/ExportsPanel';
 import MonthlyReportsPanel from '../components/reports/MonthlyReportsPanel';
+import ClientKpisReport from '../components/reports/ClientKpisReport';
 
 // Filter state lives in the URL, so a copied link opens the same report. Switching report keeps the period
 // (frequency and date) and clears the filters that only mean something inside the previous report.
@@ -28,6 +29,7 @@ const Reports = () => {
     { key: 'delivery', label: 'Delivery', show: can('boards.view'), Component: DeliveryReport },
     { key: 'leads', label: 'Lead flow', show: can('leads.view'), Component: LeadFlowReport },
     { key: 'lead-pipeline', label: 'Lead pipeline', show: can('reports.view') && can('leads.view'), Component: LeadPipelineReport },
+    { key: 'client-kpis', label: 'Client KPIs', show: can('reports.view') && can('clients.view'), Component: ClientKpisReport },
     { key: 'monthly', label: 'Monthly reports', show: can('reports.view'), Component: MonthlyReportsPanel },
     { key: 'exports', label: 'Data exports', show: can('reports.export'), Component: ExportsPanel },
   ].filter((r) => r.show);

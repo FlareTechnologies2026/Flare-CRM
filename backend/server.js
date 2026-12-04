@@ -116,6 +116,7 @@ app.use('/api/calendar', calendarRoutes);
 app.use('/api/kpis', kpiRoutes);
 app.use('/api/monthly-reports', require('./routes/monthlyReports'));
 app.use('/api/goals', require('./routes/goals'));
+app.use('/api/client-kpis', require('./routes/clientKpis'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.

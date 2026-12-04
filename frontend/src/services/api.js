@@ -353,6 +353,19 @@ export const dashboardAPI = {
   getMyWork: () => api.get('/dashboard/my-work')
 };
 
+// Client KPIs
+export const clientKpiAPI = {
+  meta: () => api.get('/client-kpis/meta'),
+  list: (params) => api.get('/client-kpis', { params }),
+  overview: () => api.get('/client-kpis/overview'),
+  detail: (id) => api.get(`/client-kpis/${id}`),
+  create: (data) => api.post('/client-kpis', data),
+  update: (id, data) => api.put(`/client-kpis/${id}`, data),
+  archive: (id) => api.post(`/client-kpis/${id}/archive`),
+  unarchive: (id) => api.post(`/client-kpis/${id}/unarchive`),
+  addEntry: (id, data) => api.post(`/client-kpis/${id}/entries`, data)
+};
+
 // Company and team goals
 export const goalAPI = {
   list: (params) => api.get('/goals', { params }),

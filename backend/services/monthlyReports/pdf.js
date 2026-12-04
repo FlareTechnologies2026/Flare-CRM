@@ -211,6 +211,17 @@ function renderClientReport(d) {
       { label: 'Meetings', value: String(d.meetings.length) }
     ]);
 
+    if (d.kpis && d.kpis.length) {
+      heading(doc, 'Agreed KPIs');
+      table(doc, [{ header: 'KPI', width: 0.36 }, { header: 'Period', width: 0.2 }, { header: 'Target', width: 0.14, align: 'right' }, { header: 'Result', width: 0.14, align: 'right' }, { header: 'Status', width: 0.16 }],
+        d.kpis.map((k) => [
+          k.name, k.period,
+          k.target == null ? '—' : `${k.direction === 'lower_is_better' ? '≤ ' : ''}${formatValue(k.target, k.unit)}`,
+          formatValue(k.actual, k.unit),
+          { text: STATUS_LABEL[k.status] || k.status || '—', color: k.status === 'achieved' ? C.good : k.status === 'missed' ? C.bad : C.text }
+        ]));
+    }
+
     heading(doc, `Completed in ${d.month.label}`);
     table(doc, [{ header: 'Task', width: 0.46 }, { header: 'Project', width: 0.24 }, { header: 'Completed', width: 0.15 }, { header: 'Due date', width: 0.15 }],
       d.delivery.tasks.map((t) => [t.title, t.board, day(t.doneAt), onTimeCell(t.onTime)]), { empty: 'No tasks were completed this month.' });

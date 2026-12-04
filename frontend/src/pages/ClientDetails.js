@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
+import ClientKpisPanel from '../components/clientKpis/ClientKpisPanel';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import DocumentFileActions from '../components/common/DocumentFileActions';
@@ -513,6 +514,8 @@ const ClientDetails = () => {
               )}
             </CardBody>
           </Card>
+
+          <ClientKpisPanel clientId={id} />
         </div>
 
         <div className="space-y-6">

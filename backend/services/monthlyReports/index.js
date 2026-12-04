@@ -21,6 +21,7 @@ const periods = require('../kpi/periods');
 const kpiResults = require('../kpi/results');
 const leaderboard = require('../kpi/leaderboard');
 const reviewFlags = require('../kpi/reviewFlags');
+const clientKpis = require('../clientKpis');
 const jobRoles = require('../jobRoles');
 const content = require('./content');
 const pdf = require('./pdf');
@@ -168,6 +169,7 @@ async function runMonthlyReports({ now = new Date() } = {}) {
 
   try {
     await kpiResults.closeDuePeriods(now);
+    await clientKpis.closeDuePeriods(now);
     const stillOpen = await KpiPeriodResult.countDocuments({ state: 'open', periodEnd: { $gt: month.start, $lte: now } });
     if (stillOpen) throw new Error(`${stillOpen} KPI result(s) that ended by now could not be closed yet (an automatic metric is unavailable)`);
 

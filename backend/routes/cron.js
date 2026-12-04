@@ -9,6 +9,7 @@ const leaves = require('../services/leaves');
 const leaveNotifications = require('../services/leaveNotifications');
 const monthlyReports = require('../services/monthlyReports');
 const kpiReminders = require('../services/kpi/reminders');
+const clientKpis = require('../services/clientKpis');
 
 // Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
@@ -50,7 +51,8 @@ router.get('/kpis', async (req, res) => {
     const now = new Date();
     const { created } = await kpiResults.ensureCurrentPeriods(now);
     const { closed } = await kpiResults.closeDuePeriods(now);
-    res.json({ success: true, created, closed });
+    const { closed: clientClosed } = await clientKpis.closeDuePeriods(now); // client KPIs share the same periods
+    res.json({ success: true, created, closed, clientClosed });
   } catch (err) {
     console.error('KPI period job failed:', err);
     res.status(500).json({ success: false, message: 'KPI period job failed' });

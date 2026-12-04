@@ -13,6 +13,7 @@ const Board = require('../../models/Board');
 const Meeting = require('../../models/Meeting');
 const User = require('../../models/User');
 const periods = require('../kpi/periods');
+const clientKpis = require('../clientKpis');
 
 const MAX_EMPLOYEE_CARDS = 15;
 const MAX_CLIENT_COMPLETED = 40;
@@ -110,7 +111,8 @@ async function clientReportData({ month, client, now }) {
       : [],
     Meeting.find({ client: client._id, status: 'scheduled', startTime: { $gte: month.start, $lt: month.end } }).sort({ startTime: 1 }).select('title startTime').lean()
   ]);
-  if (!completions.length && !open.length && !meetings.length) return null;
+  const kpis = await clientKpis.forReport(client._id, month);
+  if (!completions.length && !open.length && !meetings.length && !kpis.length) return null;
 
   const item = (c) => ({ title: c.title || 'Untitled task', board: boardName.get(key(c.board)) || '', deadline: c.deadline || null });
   const overdue = open.filter((c) => c.deadline && c.deadline < month.end).sort((a, b) => a.deadline - b.deadline);
@@ -137,6 +139,7 @@ async function clientReportData({ month, client, now }) {
       dueNextTasks: dueNext.slice(0, MAX_CLIENT_LIST).map(item)
     },
     meetings: meetings.map((m) => ({ title: m.title, startTime: m.startTime })),
+    kpis: kpis.map((k) => ({ name: k.name, unit: k.unit, direction: k.direction, period: k.period, target: k.target, actual: k.actual, status: k.status })),
     generatedAt: now
   };
 }
