@@ -8,6 +8,7 @@ import KpiStatusPill from '../components/kpis/KpiStatusPill';
 import { formatKpiValue } from '../components/kpis/KpiValue';
 import { FREQUENCY_LABEL, formatIst } from '../components/kpis/kpiStatus';
 import GoalFormModal from '../components/goals/GoalFormModal';
+import ConfirmModal from '../components/expenses/ConfirmModal';
 import { CHECK_IN, CLOSED, goalState, Pill, personName } from '../components/goals/goalMeta';
 
 const Panel = ({ title, action, children }) => (
@@ -28,6 +29,7 @@ const GoalDetail = () => {
   const [closing, setClosing] = useState(null); // { status, note }
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const load = useCallback(() => {
     goalAPI.get(goalId).then((res) => { setG(res.data.data); setError(''); })
@@ -51,9 +53,8 @@ const GoalDetail = () => {
     if (await act(() => goalAPI.close(goalId, { status: closing.status, note: closing.note.trim() }), 'Goal closed')) setClosing(null);
   };
   const remove = async () => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm('Delete this goal and its check-ins? This cannot be undone.')) return;
     if (await act(() => goalAPI.remove(goalId), 'Goal deleted')) navigate('/kpis?tab=goals');
+    else setConfirmDelete(false);
   };
 
   const back = <Link to="/kpis?tab=goals" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400"><ArrowLeftIcon className="h-4 w-4" /> Goals</Link>;
@@ -81,7 +82,7 @@ const GoalDetail = () => {
         <div className="flex flex-wrap gap-2">
           {g.canManage && active && <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>Edit</button>}
           {g.canAct && active && <button type="button" className="btn btn-secondary" onClick={() => setClosing({ status: 'achieved', note: '' })}>Close goal</button>}
-          {g.canManage && <button type="button" className="btn btn-secondary text-red-700" onClick={remove} disabled={busy}>Delete</button>}
+          {g.canManage && <button type="button" className="btn btn-secondary text-red-700" onClick={() => setConfirmDelete(true)} disabled={busy}>Delete</button>}
         </div>
       </header>
 
@@ -156,6 +157,9 @@ const GoalDetail = () => {
       </Panel>
 
       <GoalFormModal isOpen={editing} goal={g} onClose={() => setEditing(false)} onSaved={(saved) => { setEditing(false); setG(saved); }} />
+      <ConfirmModal isOpen={confirmDelete} title="Delete this goal?" confirmLabel="Delete goal" danger busy={busy} onConfirm={remove} onClose={() => setConfirmDelete(false)}>
+        <p>&ldquo;{g.title}&rdquo; and its check-ins will be deleted. This cannot be undone.</p>
+      </ConfirmModal>
     </div>
   );
 };
