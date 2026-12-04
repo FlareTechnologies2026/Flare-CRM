@@ -120,7 +120,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
   const field = 'input !py-2 !text-sm';
 
   const receiptLink = (e) => (e.receipt?.hasReceipt ? (
-    <button type="button" onClick={() => setReceiptOf(e)} className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400" aria-label={`View receipt for ${e.description}`}>
+    <button type="button" onClick={() => setReceiptOf(e)} className="inline-flex items-center gap-1 text-sm text-primary-700 hover:text-primary-900 dark:text-primary-300" aria-label={`View receipt for ${e.description}`}>
       <DocumentTextIcon className="h-4 w-4" aria-hidden="true" />View
     </button>
   ) : <span className="text-sm text-gray-400">No receipt</span>);
@@ -128,7 +128,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
   const actions = (e) => (
     <div className="flex items-center gap-2">
       {e.access?.canEdit && (
-        <button type="button" onClick={() => onEdit(e)} className="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400" aria-label={`Edit ${e.description}`} title="Edit">
+        <button type="button" onClick={() => onEdit(e)} className="rounded-full p-1.5 text-slate-400 hover:bg-white hover:text-ink dark:hover:bg-white/10 dark:hover:text-white" aria-label={`Edit ${e.description}`} title="Edit">
           <PencilIcon className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
@@ -248,7 +248,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
             {state.loading && Array.from({ length: 5 }).map((_, i) => (
               <TableRow key={`sk-${i}`}>
                 {Array.from({ length: 8 }).map((__, j) => (
-                  <TableCell key={j}><div className="h-4 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" /></TableCell>
+                  <TableCell key={j}><div className="h-4 rounded-full bg-white/70 dark:bg-white/[0.06] animate-pulse" /></TableCell>
                 ))}
               </TableRow>
             ))}
@@ -289,7 +289,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
 
         {/* Phones: one card per expense, so amount, status and actions are never hidden behind a sideways scroll */}
         <div className="md:hidden divide-y divide-gray-200 dark:divide-gray-700">
-          {state.loading && Array.from({ length: 3 }).map((_, i) => <div key={`m-sk-${i}`} className="p-4"><div className="h-12 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" /></div>)}
+          {state.loading && Array.from({ length: 3 }).map((_, i) => <div key={`m-sk-${i}`} className="p-4"><div className="h-12 rounded-2xl bg-white/70 dark:bg-white/[0.06] animate-pulse" /></div>)}
           {!state.loading && state.error && (
             <div className="p-6 text-center text-sm">
               <p className="text-red-600 dark:text-red-400" role="alert">{state.error}</p>

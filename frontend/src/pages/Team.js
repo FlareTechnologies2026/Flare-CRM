@@ -88,10 +88,10 @@ const Performance = ({ state, setState, can }) => {
           {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
         </select>
         {kpiAccess && (
-          <div role="group" aria-label="Status filter" className="inline-flex rounded-xl bg-gray-100 p-0.5 dark:bg-gray-700">
+          <div role="group" aria-label="Status filter" className="pill-tabs">
             {STATUS_OPTIONS.map(([key, text]) => (
               <button key={key} type="button" aria-pressed={state.status === key} onClick={() => setState({ status: key })}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${state.status === key ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}`}>{text}</button>
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${state.status === key ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'}`}>{text}</button>
             ))}
           </div>
         )}
@@ -127,7 +127,7 @@ const Performance = ({ state, setState, can }) => {
       )}
 
       {data && !kpiAccess && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
           KPI results need the “View all KPIs” permission (ask an admin). Work on hand is shown below.
         </div>
       )}
@@ -139,18 +139,18 @@ const Performance = ({ state, setState, can }) => {
         {data && (
           <div className={loading ? 'opacity-60 transition-opacity' : ''}>
             {/* Wide screens: a table */}
-            <div className="hidden overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 md:block">
+            <div className="glass hidden overflow-x-auto rounded-3xl md:block">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-700/50">
+                <thead className="bg-white/40 dark:bg-white/[0.02]">
                   <tr>
                     {['Person', ...(kpiAccess ? ['KPI status', 'Needs attention'] : []), 'Work now', ...(kpiAccess ? ['Last update'] : []), ''].map((h, i) => (
                       <th key={i} scope="col" className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{h || <span className="sr-only">Open</span>}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800">
+                <tbody className="divide-y divide-ink-line/60 dark:divide-white/[0.05]">
                   {people.map((p) => (
-                    <tr key={p.user._id} onClick={() => navigate(`/team/${p.user._id}${personQuery}`, { state: { back } })} className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                    <tr key={p.user._id} onClick={() => navigate(`/team/${p.user._id}${personQuery}`, { state: { back } })} className="cursor-pointer transition-colors hover:bg-white/60 dark:hover:bg-white/[0.04]">
                       <th scope="row" className="px-3 py-3 text-left">
                         <Link to={`/team/${p.user._id}${personQuery}`} state={{ back }} onClick={(e) => e.stopPropagation()} className="font-medium text-gray-900 hover:underline dark:text-white">{p.user.firstName} {p.user.lastName}</Link>
                         <div className="text-xs font-normal text-gray-500 dark:text-gray-400">{jobRoleLabel(p.user.jobRole) || 'No job role'}</div>
@@ -170,7 +170,7 @@ const Performance = ({ state, setState, can }) => {
             <ul className="space-y-3 md:hidden">
               {people.map((p) => (
                 <li key={p.user._id}>
-                  <Link to={`/team/${p.user._id}${personQuery}`} state={{ back }} className="block rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                  <Link to={`/team/${p.user._id}${personQuery}`} state={{ back }} className="glass block rounded-3xl p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-gray-900 dark:text-white">{p.user.firstName} {p.user.lastName}</p>
@@ -236,10 +236,10 @@ const Team = () => {
         <p className="text-gray-500 dark:text-gray-400">Who needs attention now, and the people behind the numbers</p>
       </div>
 
-      <div role="tablist" aria-label="Team views" className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+      <div role="tablist" aria-label="Team views" className="pill-tabs">
         {[['performance', 'Performance'], ['directory', 'Directory']].map(([key, text]) => (
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setState({ tab: key })}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${tab === key ? 'border-primary-500 text-primary-700 dark:text-primary-300' : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}`}>{text}</button>
+            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === key ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'}`}>{text}</button>
         ))}
       </div>
 

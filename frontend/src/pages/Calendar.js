@@ -94,8 +94,8 @@ const Calendar = () => {
           <p className="text-gray-500 dark:text-gray-400">Team meetings with video links and calendar invites</p>
         </div>
         {can('calendar.create') && (
-          <button type="button" onClick={() => setAdding(selected)} className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm">
-            <PlusIcon className="h-4 w-4 mr-2" />Add event
+          <button type="button" onClick={() => setAdding(selected)} className="btn btn-primary">
+            <PlusIcon className="h-4 w-4" />Add event
           </button>
         )}
       </div>
@@ -105,14 +105,14 @@ const Calendar = () => {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white" aria-live="polite">{format(month, 'MMMM yyyy')}</h2>
             <div className="flex items-center gap-1">
-              <button type="button" aria-label="Previous month" onClick={() => setMonth(subMonths(month, 1))} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronLeftIcon className="h-5 w-5" /></button>
-              <button type="button" onClick={goToday} className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">Today</button>
-              <button type="button" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronRightIcon className="h-5 w-5" /></button>
+              <button type="button" aria-label="Previous month" onClick={() => setMonth(subMonths(month, 1))} className="icon-btn !h-9 !w-9"><ChevronLeftIcon className="h-5 w-5" /></button>
+              <button type="button" onClick={goToday} className="btn btn-secondary !px-4 !py-1.5">Today</button>
+              <button type="button" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))} className="icon-btn !h-9 !w-9"><ChevronRightIcon className="h-5 w-5" /></button>
             </div>
           </div>
 
           {monthError && (
-            <div role="alert" className="mb-3 flex items-center justify-between rounded-lg bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+            <div role="alert" className="mb-3 flex items-center justify-between rounded-2xl bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm text-red-700 dark:text-red-300">
               <span>{monthError}</span><button type="button" onClick={loadMonth} className="underline font-medium">Try again</button>
             </div>
           )}
@@ -120,7 +120,7 @@ const Calendar = () => {
           <div className="grid grid-cols-7 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1" aria-hidden="true">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d} className="py-1">{d}</div>)}
           </div>
-          <div className={`grid grid-cols-7 gap-px rounded-lg overflow-hidden bg-gray-200 dark:bg-gray-700 ${monthLoading ? 'opacity-60' : ''}`} role="grid" aria-label={format(month, 'MMMM yyyy')} aria-busy={monthLoading}>
+          <div className={`grid grid-cols-7 gap-px rounded-3xl overflow-hidden border border-white/80 bg-ink-line/60 dark:border-white/[0.06] dark:bg-white/[0.06] ${monthLoading ? 'opacity-60' : ''}`} role="grid" aria-label={format(month, 'MMMM yyyy')} aria-busy={monthLoading}>
             {cells.map((d) => {
               const events = days[key(d)] || [];
               const inMonth = isSameMonth(d, month);
@@ -129,7 +129,7 @@ const Calendar = () => {
                 <div
                   key={d.toISOString()}
                   role="gridcell"
-                  className={`group relative min-h-[4.5rem] sm:min-h-[6.5rem] p-1 sm:p-1.5 bg-white dark:bg-gray-800 ${sel ? 'ring-2 ring-inset ring-primary-500' : ''}`}
+                  className={`group relative min-h-[4.5rem] sm:min-h-[6.5rem] p-1 sm:p-1.5 bg-white/85 transition-colors hover:bg-white dark:bg-[#15171d]/90 dark:hover:bg-[#1b1d24] ${sel ? 'ring-2 ring-inset ring-ink/70 dark:ring-white/60' : ''}`}
                 >
                   <button
                     type="button"
@@ -139,17 +139,17 @@ const Calendar = () => {
                     className="absolute inset-0 w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                   />
                   <div className="relative pointer-events-none flex items-center justify-between">
-                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs sm:text-sm ${isToday(d) ? 'bg-primary-600 text-white font-semibold' : inMonth ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600'}`}>{format(d, 'd')}</span>
+                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs sm:text-sm ${isToday(d) ? 'bg-ink text-white font-semibold dark:bg-white dark:text-ink' : inMonth ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600'}`}>{format(d, 'd')}</span>
                   </div>
                   {can('calendar.create') && (
                     <button type="button" aria-label={`Add event on ${format(d, 'MMMM d')}`} onClick={() => setAdding(d)}
-                      className="absolute top-1 right-1 z-10 hidden group-hover:inline-flex focus:inline-flex p-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-primary-100">
+                      className="absolute top-1 right-1 z-10 hidden group-hover:inline-flex focus:inline-flex p-0.5 rounded-full bg-white text-slate-600 shadow-sm hover:bg-primary-100 dark:bg-white/10 dark:text-slate-300">
                       <PlusIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <ul className="relative pointer-events-none mt-0.5 space-y-0.5">
                     {events.slice(0, 2).map((m) => (
-                      <li key={m.id} className="truncate rounded px-1 py-0.5 text-[11px] sm:text-xs bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-200" title={`${time(m.startTime)} ${m.title}`}>
+                      <li key={m.id} className="truncate rounded-full px-2 py-0.5 text-[11px] sm:text-xs bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-200" title={`${time(m.startTime)} ${m.title}`}>
                         <span className="hidden sm:inline">{time(m.startTime)} </span>{m.title}
                       </li>
                     ))}
@@ -168,11 +168,11 @@ const Calendar = () => {
             {isToday(selected) ? 'Today' : format(selected, 'EEEE')}, {format(selected, 'MMMM d, yyyy')}
           </h2>
           {dayLoading ? (
-            <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 rounded-lg bg-gray-100 dark:bg-gray-700 animate-pulse" />)}</div>
+            <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-16 rounded-2xl bg-white/60 dark:bg-white/[0.05] animate-pulse" />)}</div>
           ) : dayError ? (
             <div role="alert" className="text-center py-6">
               <p className="text-sm text-red-600 mb-2">{dayError}</p>
-              <button type="button" onClick={loadDay} className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg">Try again</button>
+              <button type="button" onClick={loadDay} className="btn btn-secondary !py-1.5">Try again</button>
             </div>
           ) : dayItems.length === 0 ? (
             <div className="text-center py-8">
@@ -192,7 +192,7 @@ const Calendar = () => {
                         <p className="flex items-center gap-2 text-sm">
                           <VideoCameraIcon className="h-4 w-4 text-gray-400 flex-shrink-0" aria-hidden="true" />
                           <a href={m.meetingLink} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline truncate">{m.meetingLink}</a>
-                          <button type="button" aria-label="Copy meeting link" onClick={() => copy(m.meetingLink)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><ClipboardIcon className="h-4 w-4" /></button>
+                          <button type="button" aria-label="Copy meeting link" onClick={() => copy(m.meetingLink)} className="rounded-full p-1.5 hover:bg-white dark:hover:bg-white/10"><ClipboardIcon className="h-4 w-4" /></button>
                         </p>
                       ) : <p className="text-sm text-gray-400">No video link</p>}
                       <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
@@ -205,12 +205,12 @@ const Calendar = () => {
                     </div>
                     <div className="flex flex-wrap gap-2 self-start">
                     {can('calendar.edit') && (
-                      <button type="button" onClick={() => setEditing(m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                      <button type="button" onClick={() => setEditing(m)} className="btn btn-secondary !px-3 !py-1.5">
                         <PencilSquareIcon className="h-4 w-4" aria-hidden="true" />Edit
                       </button>
                     )}
                     {can('calendar.delete') && (
-                      <button type="button" onClick={() => setCancelling(m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-red-600 border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
+                      <button type="button" onClick={() => setCancelling(m)} className="btn !px-3 !py-1.5 border border-red-200 bg-white/80 text-red-600 hover:bg-red-50 dark:border-red-900 dark:bg-transparent dark:hover:bg-red-900/20">
                         <XCircleIcon className="h-4 w-4" aria-hidden="true" />Cancel meeting
                       </button>
                     )}

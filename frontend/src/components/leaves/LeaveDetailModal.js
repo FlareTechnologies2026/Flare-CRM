@@ -21,10 +21,10 @@ const download = async (leave, doc) => {
 
 // Timeline of what happened to a request, oldest first. The server builds it (and rebuilds it for older records).
 export const LeaveTimeline = ({ history }) => (
-  <ol className="space-y-3 border-l-2 border-gray-200 dark:border-gray-700 pl-4">
+  <ol className="space-y-3 border-l-2 border-dashed border-primary-200 pl-4 dark:border-primary-400/20">
     {history.map((h, i) => (
       <li key={`${h.action}-${i}`} className="relative">
-        <span aria-hidden="true" className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-gray-400 dark:bg-gray-500" />
+        <span aria-hidden="true" className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-400 ring-4 ring-white dark:ring-[#15171d]" />
         <p className="text-sm font-medium text-gray-900 dark:text-white">{HISTORY_LABEL[h.action] || h.action}{h.by && typeof h.by === 'object' ? ` · ${personName(h.by)}` : ''}</p>
         <p className="text-xs text-gray-500 dark:text-gray-400">{formatWhen(h.at)}</p>
         {h.comment && <p className="mt-0.5 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words">“{h.comment}”</p>}
@@ -78,7 +78,7 @@ const LeaveDetailModal = ({ leave, showApplicant, onClose, onCancel, onReview, o
           <LeaveTimeline history={leave.history || []} />
         </div>
         {note && <p className="text-sm text-gray-600 dark:text-gray-400" role="note">{note}</p>}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 dark:border-gray-700 pt-4">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           {a.canReview && (
             <>
               <button type="button" className="btn btn-secondary" onClick={() => onReview(leave, 'Rejected')}><span aria-hidden="true">✕ </span>Reject…</button>

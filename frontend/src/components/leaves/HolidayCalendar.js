@@ -109,7 +109,7 @@ const HolidayCalendar = () => {
               </p>
             )}
 
-            <p className="border-t border-gray-200 pt-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400">
+            <p className="border-t border-ink-line/70 pt-2 text-xs text-gray-600 dark:border-white/[0.06] dark:text-gray-400">
               {next ? <>Next holiday: <strong className="text-gray-900 dark:text-white">{next.name}</strong>, {weekday(next.date)} {formatKey(next.date)}.</> : 'No more holidays are listed in the calendar.'}
             </p>
           </div>

@@ -117,7 +117,7 @@ const SettlementDetail = ({ id, onClose, onChanged }) => {
 
           <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
             {batch.entries.map((e) => (
-              <div key={String(e.user?._id)} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <div key={String(e.user?._id)} className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium text-gray-900 dark:text-white">{personName(e.user)} <span className="text-gray-500 dark:text-gray-400 font-normal">· {formatINR(e.total)} · {e.count} expenses</span></p>
                   <span className="flex items-center gap-2 text-xs">
@@ -133,7 +133,7 @@ const SettlementDetail = ({ id, onClose, onChanged }) => {
                       <span className="flex items-center gap-3 flex-shrink-0">
                         {x.hiddenAt && <Badge size="sm" variant="gray">Hidden from list</Badge>}
                         <span className="font-medium">{formatINR(x.amount)}</span>
-                        {x.receipt?.hasReceipt && <button type="button" className="text-blue-600 dark:text-blue-400 text-xs" onClick={() => setReceiptOf(x)}>Receipt</button>}
+                        {x.receipt?.hasReceipt && <button type="button" className="text-primary-700 dark:text-primary-300 text-xs" onClick={() => setReceiptOf(x)}>Receipt</button>}
                       </span>
                     </li>
                   ))}
@@ -203,7 +203,7 @@ const SettlementsTab = ({ onChanged }) => {
             {!state.loading && !state.error && state.rows.length === 0 && <tr><td colSpan={7} className="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">No settlements yet. Use “Settle expenses…” after dues have been paid.</td></tr>}
             {!state.loading && !state.error && state.rows.map((b) => (
               <TableRow key={b._id} onClick={() => setOpenId(b._id)}>
-                <TableCell className="font-mono text-xs"><button type="button" className="text-blue-600 dark:text-blue-400 underline" onClick={(e) => { e.stopPropagation(); setOpenId(b._id); }}>{b.reference}</button></TableCell>
+                <TableCell className="font-mono text-xs"><button type="button" className="text-primary-700 dark:text-primary-300 underline" onClick={(e) => { e.stopPropagation(); setOpenId(b._id); }}>{b.reference}</button></TableCell>
                 <TableCell>{formatDate(b.periodStartKey, 'dd MMM')} to {formatDate(b.periodEndKey, 'dd MMM yyyy')}</TableCell>
                 <TableCell className="font-semibold">{formatINR(b.grandTotal)}</TableCell>
                 <TableCell>{b.employees}</TableCell>

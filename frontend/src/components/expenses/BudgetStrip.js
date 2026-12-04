@@ -3,7 +3,7 @@ import { Card, CardBody, CardHeader } from '../common/Card';
 import Badge from '../common/Badge';
 import { BUDGET_STATE, formatINR } from './expenseUtils';
 
-const barColor = { ok: 'bg-emerald-500', warning: 'bg-amber-500', reached: 'bg-red-500', not_configured: 'bg-gray-300 dark:bg-gray-600' };
+const barColor = { ok: 'bg-emerald-500', warning: 'bg-amber-500', reached: 'bg-red-500', not_configured: 'bg-slate-300 dark:bg-white/20' };
 
 export const StateChip = ({ state }) => {
   const s = BUDGET_STATE[state] || BUDGET_STATE.not_configured;
@@ -14,7 +14,7 @@ export const UsageBar = ({ row }) => {
   const pct = row.percentUsed == null ? 0 : Math.min(100, row.percentUsed);
   return (
     <div
-      className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"
+      className="h-2 w-full rounded-full bg-ink-line/80 dark:bg-white/10 overflow-hidden"
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
