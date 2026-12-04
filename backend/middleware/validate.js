@@ -119,7 +119,7 @@ const schemas = {
       'users.view', 'users.create', 'users.edit', 'users.delete',
       'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
       'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
-      'kpis.view_all', 'kpis.manage',
+      'kpis.view_all', 'kpis.manage', 'kpis.review',
       'agreements.view', 'agreements.create', 'agreements.delete'
     )).required()
   }),

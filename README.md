@@ -130,6 +130,14 @@ Sidebar → **KPIs → Leaderboard**. A monthly ranking built on KPI results, so
 - **API:** `GET /api/kpis/leaderboard?month=YYYY-MM` (any signed-in user; visibility is applied on the server). Every KPI result in the API now also has `points` (`null` when it can't be judged yet).
 - **Tunable constants** (starting points, review after a few months): `POINTS_CAP = 120`, `MIN_SCORED_KPIS = 2`, `TOP_N = 10` in `points.js`.
 
+### Raise and promotion review flags
+The leaderboard can **recommend** a review; it never decides pay or promotion. KPI values are largely self-reported and targets differ by job role, so a streak is evidence for a conversation, not a verdict.
+- **Rules** (`REVIEW_RULES` in `backend/services/kpi/reviewFlags.js`, judged on **final** frozen months only): *Raise review*: ranked in the top 3 for 3 consecutive months. *Promotion review*: a score of 100 or more (every target met, on average) for 6 consecutive months. A month that is not frozen, or in which the person is not ranked, breaks the streak.
+- **Raised once per streak:** a flag is created by the monthly job after it freezes a month (`evaluateMonth`). No new flag while one is pending (*open* or *deferred*), and none for a window that already produced a flag, so after a decision the same person is flagged again only after a fresh full streak.
+- **Deciding:** KPIs → Leaderboard → *Review recommendations*, for people with the new **`kpis.review`** permission (Super Admin always). It is **not** part of any role's defaults: grant it in User Management to the people who decide pay. *Approve* / *Decline* record the decision (with an optional note) and can't be changed afterwards; *Defer* keeps it pending. Nobody can decide a flag about themselves, a flag can't be decided twice (409), and every decision is audit-logged (entity `kpi`, action `status_change`).
+- **Visibility:** flags are visible only through `kpis.review`; employees never see them, and they are not in employee or client reports.
+- **Storage / API:** collection `performancereviewflags` (unique per person, type and month). `GET /api/kpis/review-flags?status=pending|decided|all`, `PUT /api/kpis/review-flags/:id` `{ decision: approved|declined|deferred, note }`.
+
 ### Roles (User Management → Manage Roles)
 A **role** is the *access level* a person is given (Super Admin, Admin, Full Time, Intern, plus any you create). It is a named set of default permissions, applied when someone is assigned the role or has their permissions reset. Authorisation itself is unchanged: the server still checks the permissions stored on the user (Super Admin bypasses the check).
 - **Manage Roles** (Super Admin only) opens a list of roles with permission and people counts, and lets you create, edit and remove roles. Everyone with `users.view` / `users.create` / `users.edit` can *see* the list (it feeds the role pickers); only a Super Admin can change it, on the server as well as in the UI.

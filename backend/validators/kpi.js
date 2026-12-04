@@ -40,6 +40,13 @@ const setTarget = Joi.object({ target: target.required() });
 // GET /api/kpis/leaderboard?month=YYYY-MM (the IST calendar month; omitted = this month)
 const monthKey = Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).messages({ 'string.pattern.base': 'Choose a valid month (YYYY-MM)' });
 const leaderboardQuery = Joi.object({ month: monthKey });
+
+// Raise / promotion review flags (kpis.review)
+const reviewFlagsQuery = Joi.object({ status: Joi.string().valid('pending', 'decided', 'all') });
+const reviewDecision = Joi.object({
+  decision: Joi.string().valid('approved', 'declined', 'deferred').required().messages({ 'any.required': 'Choose a decision', 'any.only': 'Choose approved, declined or deferred' }),
+  note: Joi.string().trim().max(500).allow('', null).messages({ 'string.max': 'Keep the note to 500 characters' })
+});
 const addAssignment = Joi.object({ owner: objectId.required(), target });
 
-module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment, monthKey, leaderboardQuery };
+module.exports = { createDefinition, updateDefinition, entry, setTarget, addAssignment, monthKey, leaderboardQuery, reviewFlagsQuery, reviewDecision };

@@ -5,6 +5,7 @@ import useKpiMeta from './useKpiMeta';
 import KpiStatusPill from './KpiStatusPill';
 import { formatKpiValue } from './KpiValue';
 import { FREQUENCY_LABEL, formatIst } from './kpiStatus';
+import ReviewFlagsPanel from './ReviewFlagsPanel';
 
 // The monthly leaderboard. Everything shown (points, scores, ranks, who is visible) comes from the server
 // (backend/services/kpi/points.js and leaderboard.js); this component only renders it.
@@ -188,6 +189,7 @@ const LeaderboardTab = ({ user, can, children }) => {
             </section>
           )}
 
+          {can && can('kpis.review') && <ReviewFlagsPanel user={user} />}
           {children}
         </>
       )}

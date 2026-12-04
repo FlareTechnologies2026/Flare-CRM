@@ -8,6 +8,7 @@ const results = require('../services/kpi/results');
 const definitions = require('../services/kpi/definitions');
 const assignments = require('../services/kpi/assignments');
 const leaderboard = require('../services/kpi/leaderboard');
+const reviewFlags = require('../services/kpi/reviewFlags');
 
 const { parseDate, parseFrequency } = require('../utils/analyticsParams');
 
@@ -110,6 +111,17 @@ exports.addEntry = asyncHandler(async (req, res) => {
 // @route   GET /api/kpis/leaderboard?month=YYYY-MM
 exports.getLeaderboard = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await leaderboard.getLeaderboard(req.user, req.query.month || null) });
+});
+
+// ---- raise / promotion review flags (kpis.review) ----
+// @route GET /api/kpis/review-flags?status=pending|decided|all
+exports.listReviewFlags = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await reviewFlags.list({ status: req.query.status || 'pending' }) });
+});
+
+// @route PUT /api/kpis/review-flags/:id   { decision: approved|declined|deferred, note }
+exports.decideReviewFlag = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await reviewFlags.decide(req.user, req.params.id, req.body) });
 });
 
 // ---- library (kpis.manage) ----
