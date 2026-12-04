@@ -130,6 +130,13 @@ Sidebar → **KPIs → Leaderboard**. A monthly ranking built on KPI results, so
 - **API:** `GET /api/kpis/leaderboard?month=YYYY-MM` (any signed-in user; visibility is applied on the server). Every KPI result in the API now also has `points` (`null` when it can't be judged yet).
 - **Tunable constants** (starting points, review after a few months): `POINTS_CAP = 120`, `MIN_SCORED_KPIS = 2`, `TOP_N = 10` in `points.js`.
 
+### KPI reminders and alerts
+Emails that keep KPIs up to date (`backend/services/kpi/reminders.js`, ideas from Operately's check-in reminders and Metabase alerts). Sent by the workflow `.github/workflows/kpi-reminders.yml` (`GET /api/cron/kpi-reminders`, 09:15 IST, retried at 10:15 and 11:15; the endpoint does nothing outside 09:00-12:00 IST).
+- **Owner nudge** (at most one email per person per day, only when there is something new): *due soon*: a manual KPI with no value yet whose period ends within 3 days (`DUE_SOON_DAYS`), which matters because the leaderboard and reports freeze on the 1st; *not updated for a while*: a manual KPI that builds up and is stale (`STALE_DAYS`); *off track*: any KPI, manual or automatic, whose running period is off track. Each reason is emailed once (`kpinotices.items`); an update that goes stale again is a new reason.
+- **Manager digest** (Mondays): to everyone with `kpis.view_all`, `kpis.manage` or Super Admin: how many KPI results are on target, below or awaiting an update, who needs attention (up to 15 people) and the leaderboard's top 3 so far this month.
+- **Safety:** each email is claimed in `kpinotices` (unique per kind, IST day and person) before it is sent, so repeated or overlapping runs never send twice; a failed email is retried by the next run that day. Only active, non-service people with a valid email are written to. There is no per-person opt-out yet.
+- **Setup:** restart the backend once (new collection `kpinotices`), then enable the **KPI reminders** workflow (same `APP_URL` and `CRON_SECRET` secrets as the other schedulers).
+
 ### Raise and promotion review flags
 The leaderboard can **recommend** a review; it never decides pay or promotion. KPI values are largely self-reported and targets differ by job role, so a streak is evidence for a conversation, not a verdict.
 - **Rules** (`REVIEW_RULES` in `backend/services/kpi/reviewFlags.js`, judged on **final** frozen months only): *Raise review*: ranked in the top 3 for 3 consecutive months. *Promotion review*: a score of 100 or more (every target met, on average) for 6 consecutive months. A month that is not frozen, or in which the person is not ranked, breaks the streak.
