@@ -9,6 +9,7 @@ const definitions = require('../services/kpi/definitions');
 const assignments = require('../services/kpi/assignments');
 const leaderboard = require('../services/kpi/leaderboard');
 const reviewFlags = require('../services/kpi/reviewFlags');
+const monthlyReports = require('../services/monthlyReports');
 
 const { parseDate, parseFrequency } = require('../utils/analyticsParams');
 
@@ -111,6 +112,18 @@ exports.addEntry = asyncHandler(async (req, res) => {
 // @route   GET /api/kpis/leaderboard?month=YYYY-MM
 exports.getLeaderboard = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await leaderboard.getLeaderboard(req.user, req.query.month || null) });
+});
+
+// @route GET /api/kpis/my-reports
+exports.listMyReports = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await monthlyReports.myReports(req.user) });
+});
+
+// @route GET /api/kpis/my-reports/:id/pdf
+exports.myReportPdf = asyncHandler(async (req, res) => {
+  const { buffer, filename } = await monthlyReports.pdfFor(req.user, req.params.id, { own: true });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store' });
+  res.send(buffer);
 });
 
 // ---- raise / promotion review flags (kpis.review) ----

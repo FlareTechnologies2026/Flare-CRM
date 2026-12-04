@@ -14,6 +14,9 @@ router.get('/assignments/:id', c.getAssignment);
 router.post('/assignments/:id/entries', validate(v.entry), c.addEntry);
 // The monthly leaderboard. Visibility (top 10 + own row, or everyone for kpis.view_all) is decided in the service.
 router.get('/leaderboard', validate(v.leaderboardQuery, 'query'), c.getLeaderboard);
+// Your own monthly performance reports (never anyone else's: the service checks the owner)
+router.get('/my-reports', c.listMyReports);
+router.get('/my-reports/:id/pdf', c.myReportPdf);
 
 // Raise / promotion review flags: kpis.review only (Super Admin always). Nobody can decide a flag about themselves.
 const review = checkPermission('kpis.review');

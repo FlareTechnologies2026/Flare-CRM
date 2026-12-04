@@ -7,6 +7,7 @@ const leadDigests = require('../services/leadDigests');
 const financeReport = require('../services/expenseFinanceReport');
 const leaves = require('../services/leaves');
 const leaveNotifications = require('../services/leaveNotifications');
+const monthlyReports = require('../services/monthlyReports');
 
 // Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
@@ -116,6 +117,29 @@ router.get('/leaves', async (req, res) => {
   } catch (err) {
     console.error('Leave tick failed:', err.message);
     res.status(500).json({ success: false, message: 'Leave tick failed' });
+  }
+});
+
+// Monthly job (02:00 IST daily, see .github/workflows/monthly-reports.yml): once updates for last month are closed it
+// freezes last month's leaderboard, raises review flags, generates the employee and client reports and emails each
+// employee theirs (client reports wait as drafts for a person to send). On any other day it does nothing. Idempotent and
+// retry-safe through the MonthlyReportRun claim. A failed run returns 500 so the workflow goes red; the next tick retries.
+router.get('/monthly-reports', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || secret.length < 16) {
+    return res.status(503).json({ success: false, message: 'Scheduler is not configured (CRON_SECRET missing or too short)' });
+  }
+  if (!authorised(req)) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+  try {
+    const result = await monthlyReports.runMonthlyReports();
+    if (result.status === 'failed') {
+      return res.status(500).json({ success: false, message: 'Monthly reports did not complete; they will be retried', status: result.status, month: result.month });
+    }
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Monthly reports job failed:', err.message);
+    res.status(500).json({ success: false, message: 'Monthly reports job failed' });
   }
 });
 
