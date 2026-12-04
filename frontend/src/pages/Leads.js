@@ -10,6 +10,8 @@ import ImportLeadsModal from '../components/ImportLeadsModal';
 import ImportInvestorsModal from '../components/leads/ImportInvestorsModal';
 import EntityTypeSwitch from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
+import LeadPipeline from '../components/leads/LeadPipeline';
+import PillTabs from '../components/ui/PillTabs';
 import { CategoryBadge } from '../components/leads/CategoryBadge';
 import LeadForm, { emptyLead } from '../components/leads/LeadForm';
 import { StageBadge, FollowUpChip, FlagChip, OwnerCell } from '../components/leads/LeadUi';
@@ -51,6 +53,7 @@ const Leads = () => {
   const sort = searchParams.get('sort') || defaultSort;
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, searchParams.get(k) || '']));
   const urlSearch = searchParams.get('search') || '';
+  const layout = searchParams.get('layout') === 'pipeline' ? 'pipeline' : 'list';
 
   const [counts, setCounts] = useState({ leads: null, investors: null });
   const [cards, setCards] = useState({ open: null, overdue: null, dueToday: null, won: null });
@@ -69,6 +72,7 @@ const Leads = () => {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showInvestorImport, setShowInvestorImport] = useState(false);
   const [investorReloadKey, setInvestorReloadKey] = useState(0);
+  const [pipelineKey, setPipelineKey] = useState(0);
   const [services, setServices] = useState([]);
   const [team, setTeam] = useState([]);
   const [duplicates, setDuplicates] = useState(null); // { name, items } after a create
@@ -115,7 +119,7 @@ const Leads = () => {
     } catch (e) { /* decoration; the list reports its own errors */ }
   }, [view]);
 
-  useEffect(() => { if (tab === 'leads') fetchLeads(); }, [tab, fetchLeads]);
+  useEffect(() => { if (tab === 'leads' && layout === 'list') fetchLeads(); }, [tab, layout, fetchLeads]);
   useEffect(() => { refreshSide(); }, [refreshSide]);
   useEffect(() => { setSearchText(urlSearch); }, [urlSearch]);
   useEffect(() => {
@@ -136,7 +140,7 @@ const Leads = () => {
     const dup = res.data.possibleDuplicates || [];
     setDuplicates(dup.length ? { name: res.data.data.fullName || res.data.data.company, items: dup } : null);
     refreshSide();
-    fetchLeads();
+    if (layout === 'list') fetchLeads(); else setPipelineKey((n) => n + 1);
   };
 
   const clearFilters = () => setParams({ ...Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])), view: '', sort: '' });
@@ -144,6 +148,8 @@ const Leads = () => {
   const activeFilters = FILTER_KEYS.filter((k) => filters[k]).length
     + (view !== 'open' ? 1 : 0)
     + (urlSort && urlSort !== defaultSort ? 1 : 0);
+  // The pipeline lists open leads in every stage, so it uses the search and filters but not Status, Stage or Sort
+  const pipelineQuery = { search: urlSearch || undefined, ...Object.fromEntries(FILTER_KEYS.filter((k) => k !== 'stage' && filters[k]).map((k) => [k, filters[k]])) };
   const stageOptions = LEAD_STAGES.filter((s) => (view === 'open' ? s.open : view === 'won' ? s.value === 'won' : view === 'lost' ? s.value === 'lost' : true));
 
   const applyBulk = async () => {
@@ -215,6 +221,8 @@ const Leads = () => {
               <FunnelIcon className="h-4 w-4 mr-2" aria-hidden="true" /> Filters{activeFilters > 0 && <span className="ml-2 px-1.5 py-0.5 text-xs bg-white/25 rounded-full">{activeFilters}</span>}
             </button>
             {activeFilters > 0 && <button type="button" onClick={clearFilters} className="text-sm text-gray-700 dark:text-gray-300 underline">Clear</button>}
+            <PillTabs size="sm" label="Show leads as" value={layout} onChange={(v) => setParams({ layout: v === 'pipeline' ? 'pipeline' : '' }, { keepPage: true })}
+              options={[{ key: 'list', label: 'List' }, { key: 'pipeline', label: 'Pipeline' }]} />
           </div>
         ) : (
           <div className="flex-1" />
@@ -354,7 +362,16 @@ const Leads = () => {
             </div>
           )}
 
-          {selectedIds.length > 0 && (
+          {layout === 'pipeline' && (
+            <>
+              {(view !== 'open' || filters.stage) && (
+                <p role="status" className="text-sm text-amber-800 dark:text-amber-300">The pipeline shows every open stage, so the Status and Stage filters apply to the List view only.</p>
+              )}
+              <LeadPipeline user={user} query={pipelineQuery} reloadKey={pipelineKey} onChanged={refreshSide} />
+            </>
+          )}
+
+          {layout === 'list' && selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 px-4 py-3 text-sm">
               <span className="font-medium text-gray-900 dark:text-white">{selectedIds.length} selected</span>
               <label className="flex items-center gap-2 text-gray-800 dark:text-gray-200">
@@ -370,7 +387,7 @@ const Leads = () => {
             </div>
           )}
 
-          <div>
+          {layout === 'list' && <div>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <caption className="sr-only">Leads</caption>
@@ -466,14 +483,14 @@ const Leads = () => {
                 </div>
               </nav>
             )}
-          </div>
+          </div>}
         </>
       )}
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Add new lead" size="xl">
         <LeadForm mode="create" initial={emptyLead(user)} services={services} me={user} onSubmit={handleCreate} onCancel={() => setShowModal(false)} />
       </Modal>
-      <ImportLeadsModal isOpen={showImportModal} onClose={() => setShowImportModal(false)} onComplete={() => { fetchLeads(); refreshSide(); }} services={services} me={user} />
+      <ImportLeadsModal isOpen={showImportModal} onClose={() => setShowImportModal(false)} onComplete={() => { if (layout === 'list') fetchLeads(); else setPipelineKey((n) => n + 1); refreshSide(); }} services={services} me={user} />
       <ImportInvestorsModal isOpen={showInvestorImport} onClose={() => setShowInvestorImport(false)} onComplete={() => { setInvestorReloadKey((n) => n + 1); refreshSide(); }} />
     </div>
   );

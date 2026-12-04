@@ -124,13 +124,13 @@ export const inputCls = 'input';
 // Visible label above the field, with hint and error linked by id (errors are announced)
 export const Field = ({ id, label, required, hint, error, children, className = '' }) => (
   <div className={className}>
-    <label htmlFor={id} className="block text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">
+    <label htmlFor={id} className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">
       {label}{required && <span className="text-red-600 dark:text-red-400" aria-hidden="true"> *</span>}
       {required && <span className="sr-only"> (required)</span>}
     </label>
     {children}
-    {hint && !error && <p id={`${id}-hint`} className="mt-1 text-xs text-gray-600 dark:text-gray-400">{hint}</p>}
-    {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{error}</p>}
+    {hint && !error && <p id={`${id}-hint`} className="ml-3 mt-1 text-xs text-gray-600 dark:text-gray-400">{hint}</p>}
+    {error && <p id={`${id}-error`} role="alert" className="ml-3 mt-1 text-sm text-red-700 dark:text-red-400">{error}</p>}
   </div>
 );
 
@@ -151,7 +151,7 @@ export const CharCounter = ({ value, max, id }) => (
 export const MoneyInput = ({ id, amount, currency, onChange, error, hint }) => (
   <div>
     <div className="flex gap-2">
-      <div role="radiogroup" aria-label="Currency" className="inline-flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden flex-shrink-0">
+      <div role="radiogroup" aria-label="Currency" className="inline-flex flex-shrink-0 gap-0.5 rounded-full border border-ink-line bg-white/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
         {[['INR', '₹'], ['USD', '$']].map(([value, symbol]) => (
           <button
             key={value}
@@ -160,8 +160,8 @@ export const MoneyInput = ({ id, amount, currency, onChange, error, hint }) => (
             aria-checked={currency === value}
             aria-label={value === 'INR' ? 'Indian rupees' : 'US dollars'}
             onClick={() => onChange({ amount, currency: value })}
-            className={`min-w-[44px] px-3 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${
-              currency === value ? 'bg-primary-700 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200'
+            className={`min-w-[40px] rounded-full px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+              currency === value ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             {symbol}
@@ -201,8 +201,8 @@ export const FollowUpPicker = ({ id, value, onChange, error, hint, label = 'Next
               type="button"
               aria-pressed={on}
               onClick={() => { setCustom(false); onChange(date); }}
-              className={`min-h-[36px] rounded-full px-3 text-xs font-medium border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                on ? 'bg-primary-700 text-white border-primary-700' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+              className={`min-h-[36px] rounded-full border px-3.5 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                on ? 'border-ink bg-ink text-white shadow-pill dark:border-white dark:bg-white dark:text-ink' : 'border-ink-line bg-white/80 text-ink hover:-translate-y-0.5 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
               }`}
             >
               {p.label}
@@ -213,8 +213,8 @@ export const FollowUpPicker = ({ id, value, onChange, error, hint, label = 'Next
           type="button"
           aria-pressed={custom || (!!value && !picked)}
           onClick={() => setCustom(true)}
-          className={`min-h-[36px] rounded-full px-3 text-xs font-medium border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-            custom || (value && !picked) ? 'bg-primary-700 text-white border-primary-700' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+          className={`min-h-[36px] rounded-full border px-3.5 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+            custom || (value && !picked) ? 'border-ink bg-ink text-white shadow-pill dark:border-white dark:bg-white dark:text-ink' : 'border-ink-line bg-white/80 text-ink hover:-translate-y-0.5 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
           }`}
         >
           Pick a date
@@ -229,7 +229,7 @@ export const FollowUpPicker = ({ id, value, onChange, error, hint, label = 'Next
         onChange={(e) => onChange(e.target.value)}
         className="input"
       />
-      {value && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">{shortDate(value, true)}</p>}
+      {value && <p className="ml-3 mt-1 text-xs text-gray-600 dark:text-gray-400">{shortDate(value, true)}</p>}
     </Field>
   );
 };
@@ -277,7 +277,7 @@ export const OwnerPicker = ({ id, value, onChange, error, me, allowEmpty = false
 
 // Heading used by multi-section forms and cards
 export const SectionHeading = ({ children, id }) => (
-  <h3 id={id} className="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700 pb-1 mb-3">{children}</h3>
+  <h3 id={id} className="mb-3 border-b border-ink-line/70 pb-2 text-sm font-semibold tracking-tight text-ink dark:border-white/[0.06] dark:text-white">{children}</h3>
 );
 
 // Summary of server/client validation problems at the top of a long form
@@ -287,7 +287,7 @@ export const ErrorSummary = ({ errors, labels = {} }) => {
   useEffect(() => { if (entries.length && ref.current) ref.current.focus(); }, [entries.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!entries.length) return null;
   return (
-    <div ref={ref} tabIndex={-1} role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
+    <div ref={ref} tabIndex={-1} role="alert" className="rounded-3xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
       <p className="font-semibold">Please fix {entries.length === 1 ? 'this' : 'these'} before saving:</p>
       <ul className="list-disc pl-5 mt-1">
         {entries.map(([field, message]) => (
