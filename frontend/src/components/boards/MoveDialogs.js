@@ -85,7 +85,7 @@ export function MoveCardDialog({ card, board, isOpen, onClose, onMoved }) {
       <Modal isOpen={isOpen && !askAdd} onClose={onClose} title="Move card" size="md">
         <div className="space-y-4">
           <div>
-            <label htmlFor="move-board" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Board</label>
+            <label htmlFor="move-board" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Board</label>
             <select id="move-board" className="input" value={boardId} onChange={(e) => { setBoardId(e.target.value); setIndex(null); }}>
               {boards.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
               {!boards.some((b) => b._id === board._id) && <option value={board._id}>{board.name}</option>}
@@ -93,13 +93,13 @@ export function MoveCardDialog({ card, board, isOpen, onClose, onMoved }) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="move-list" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">List</label>
+              <label htmlFor="move-list" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">List</label>
               <select id="move-list" className="input" value={listId} onChange={(e) => { setListId(e.target.value); setIndex(null); }}>
                 {(target?.lists || []).map((l) => <option key={l._id} value={l._id}>{l.name}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="move-pos" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Position</label>
+              <label htmlFor="move-pos" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Position</label>
               <select id="move-pos" className="input" value={position} onChange={(e) => setIndex(Number(e.target.value))}>
                 {Array.from({ length: siblings.length + 1 }, (_, i) => <option key={i} value={i}>{i === siblings.length ? `${i + 1} (bottom)` : i + 1}</option>)}
               </select>
@@ -107,15 +107,15 @@ export function MoveCardDialog({ card, board, isOpen, onClose, onMoved }) {
           </div>
           {needsDate && (
             <div>
-              <label htmlFor="move-date" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Due date (required in this list)</label>
+              <label htmlFor="move-date" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Due date (required in this list)</label>
               <input id="move-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           )}
           {boardId !== board._id && <p className="text-xs text-gray-500">Labels that do not exist on the other board are dropped.</p>}
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => submit(false)} disabled={busy || !list}>{busy ? 'Moving…' : 'Move'}</button>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Cancel</button>
+            <button type="button" className="btn btn-primary w-full" onClick={() => submit(false)} disabled={busy || !list}>{busy ? 'Moving…' : 'Move'}</button>
           </div>
         </div>
       </Modal>
@@ -156,13 +156,13 @@ export function MoveListDialog({ list, lists, isOpen, onClose, onMoved }) {
   };
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Move list "${list.name}"`} size="sm">
-      <label htmlFor="list-pos" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Position</label>
+      <label htmlFor="list-pos" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Position</label>
       <select id="list-pos" className="input" value={index} onChange={(e) => setIndex(Number(e.target.value))}>
         {Array.from({ length: others.length + 1 }, (_, i) => <option key={i} value={i}>{i + 1}{i === others.length ? ' (last)' : ''}</option>)}
       </select>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>Move</button>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-primary w-full" onClick={submit} disabled={busy}>Move</button>
       </div>
     </Modal>
   );
@@ -177,16 +177,16 @@ export function DueDatePrompt({ isOpen, list, onCancel, onSubmit }) {
     <Modal isOpen={isOpen} onClose={onCancel} title="Set a due date" size="sm">
       <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">Cards in "{list?.name}" need a due date.</p>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm text-gray-700 dark:text-gray-300">Date
-          <input type="date" className="input mt-1" value={date} onChange={(e) => setDate(e.target.value)} autoFocus />
+        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400"><span className="ml-3">Date</span>
+          <input type="date" className="input mt-1.5" value={date} onChange={(e) => setDate(e.target.value)} autoFocus />
         </label>
-        <label className="text-sm text-gray-700 dark:text-gray-300">Time (optional)
-          <input type="time" className="input mt-1" value={time} onChange={(e) => setTime(e.target.value)} />
+        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400"><span className="ml-3">Time (optional)</span>
+          <input type="time" className="input mt-1.5" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
-        <button type="button" className="btn btn-primary" disabled={!date} onClick={() => onSubmit(fromInputs(date, time))}>Move card</button>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <button type="button" className="btn btn-secondary w-full" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary w-full" disabled={!date} onClick={() => onSubmit(fromInputs(date, time))}>Move card</button>
       </div>
     </Modal>
   );

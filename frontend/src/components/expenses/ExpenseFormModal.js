@@ -107,7 +107,7 @@ const ExpenseFormModal = ({ isOpen, expense, user, users, categories, onClose, o
     <Modal isOpen={isOpen} onClose={submitting ? () => {} : onClose} title={editing ? 'Edit expense' : 'Add expense'} size="lg">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {formError && (
-          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
+          <div className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
             <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" aria-hidden="true" />
             <div className="text-sm text-amber-800 dark:text-amber-300">
               <p>{formError.message}</p>
@@ -158,7 +158,7 @@ const ExpenseFormModal = ({ isOpen, expense, user, users, categories, onClose, o
                 {users.map((p) => <option key={p._id} value={p._id}>{personName(p)}</option>)}
               </select>
             ) : (
-              <input id="exp-paidby" type="text" readOnly value={editing ? personName(expense.paidBy) : `${personName(user)} (you)`} className="input bg-gray-50 dark:bg-slate-700" aria-describedby="paidby-note" />
+              <input id="exp-paidby" type="text" readOnly value={editing ? personName(expense.paidBy) : `${personName(user)} (you)`} className="input !bg-white/40 dark:!bg-white/[0.02]" aria-describedby="paidby-note" />
             )}
             {!allowOthers && <p id="paidby-note" className="mt-1 text-xs text-gray-500 dark:text-gray-400">Expenses are recorded against the person who paid.</p>}
             {err('paidBy')}
@@ -181,7 +181,7 @@ const ExpenseFormModal = ({ isOpen, expense, user, users, categories, onClose, o
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} disabled={submitting} className="btn btn-secondary">Cancel</button>
           <button type="submit" disabled={submitting} className="btn btn-primary">{submitting ? 'Saving…' : editing ? 'Update expense' : 'Add expense'}</button>
         </div>

@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { EnvelopeIcon, EyeIcon, EyeSlashIcon, LockClosedIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../context/AuthContext';
+import PortalBackdrop from '../components/ui/PortalBackdrop';
 import toast from 'react-hot-toast';
 
 const Login = () => {
@@ -10,6 +13,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const { login, user } = useAuth();
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
 
   if (user) return <Navigate to="/dashboard" replace />;
 
@@ -27,216 +31,89 @@ const Login = () => {
     }
   };
 
+  const rise = (delay) => (reduce ? {} : {
+    initial: { opacity: 0, y: 18, filter: 'blur(6px)' },
+    animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+    transition: { duration: 0.7, delay, ease: [0.2, 0.8, 0.2, 1] }
+  });
+
   return (
-    <div
-      className="min-h-screen flex relative overflow-hidden"
-      style={{ background: '#0D0D1A' }}
-    >
-      {/* Background orbs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div style={{
-          position: 'absolute', top: '-15%', left: '-10%',
-          width: 600, height: 600, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(255,69,0,0.1) 0%, transparent 65%)',
-        }} />
-        <div style={{
-          position: 'absolute', bottom: '-15%', right: '-10%',
-          width: 500, height: 500, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(0,201,177,0.08) 0%, transparent 65%)',
-        }} />
-      </div>
+    <div className="relative flex min-h-screen overflow-hidden">
+      <PortalBackdrop pick={[0, 3]} />
 
-      {/* Left branding */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col items-center justify-center relative px-16 z-10">
-        <div className="text-center">
-          {/* Logo */}
-          <div className="relative mx-auto mb-10" style={{ width: 160, height: 160 }}>
-            <div style={{
-              position: 'absolute', inset: 0,
-              borderRadius: '2.5rem',
-              background: 'radial-gradient(circle, rgba(255,69,0,0.15) 0%, transparent 70%)',
-              filter: 'blur(20px)',
-            }} />
-            <div style={{
-              width: 160, height: 160, borderRadius: '2.5rem',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.09)',
-              backdropFilter: 'blur(20px)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              position: 'relative',
-              boxShadow: '0 0 60px rgba(255,69,0,0.12)',
-            }}>
-              <img
-                src="/admin/logo.png.png"
-                alt="Flare Technologies"
-                style={{ width: 110, height: 110, objectFit: 'contain' }}
-              />
-            </div>
+      {/* Brand (wide screens) */}
+      <div className="relative z-10 hidden flex-col items-center justify-center px-16 lg:flex lg:w-1/2">
+        <motion.div {...rise(0.1)} className="text-center">
+          <div className="glass mx-auto mb-10 grid h-36 w-36 place-items-center rounded-[2.5rem] shadow-lift">
+            <img src="/admin/logo.png.png" alt="Flare Technologies" className="h-24 w-24 rounded-2xl object-contain" />
           </div>
-
-          <h2
-            className="font-black mb-3"
-            style={{
-              fontSize: '2.5rem',
-              letterSpacing: '-0.03em',
-              background: 'linear-gradient(135deg, #FF6B35, #FFD700, #00C9B1)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
-            }}
-          >
-            Flare CRM
-          </h2>
-          <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.9rem' }}>
-            Flare Technologies — Internal Portal
-          </p>
-
-          {/* Divider */}
-          <div
-            className="w-16 h-0.5 mx-auto mt-8 mb-8 rounded-full"
-            style={{ background: 'linear-gradient(90deg, #FF4500, #00C9B1)' }}
-          />
-
-          <p style={{ color: 'rgba(255,255,255,0.25)', fontSize: '0.8rem', lineHeight: 1.8 }}>
-            CEO · Growth Team<br />Dev Team · Marketing Interns
-          </p>
-        </div>
+          <h2 className="text-5xl font-semibold tracking-tight text-ink dark:text-white">Flare CRM</h2>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Flare Technologies — Internal Portal</p>
+          <div className="mx-auto my-8 h-1 w-16 rounded-full bg-primary-400" aria-hidden="true" />
+          <p className="text-sm leading-7 text-slate-400 dark:text-slate-500">CEO · Growth Team<br />Dev Team · Marketing Interns</p>
+        </motion.div>
       </div>
 
-      {/* Right login form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12 z-10">
-        <div
-          className="w-full max-w-md rounded-3xl p-10"
-          style={{
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            backdropFilter: 'blur(24px)',
-            boxShadow: '0 32px 80px rgba(0,0,0,0.5)',
-          }}
-        >
-          {/* Mobile logo */}
-          <div className="flex lg:hidden justify-center mb-8">
-            <img
-              src="/admin/logo.png.png"
-              alt="Flare"
-              className="h-14 w-auto object-contain"
-            />
+      {/* Sign-in card */}
+      <div className="relative z-10 flex w-full items-center justify-center px-5 py-12 lg:w-1/2">
+        <motion.div {...rise(0.2)} className="glass w-full max-w-md rounded-[32px] p-8 shadow-lift sm:p-10">
+          <div className="mb-8 flex justify-center lg:hidden">
+            <span className="glass grid h-16 w-16 place-items-center rounded-3xl"><img src="/admin/logo.png.png" alt="Flare" className="h-11 w-11 object-contain" /></span>
           </div>
 
           <div className="mb-8">
-            <h1 className="text-2xl font-bold mb-1.5" style={{ color: '#fff' }}>
-              Sign in
-            </h1>
-            <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.875rem' }}>
-              Access your Flare workspace
-            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">Sign in</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Access your Flare workspace</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
             <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'rgba(255,255,255,0.6)' }}>
-                Email address
-              </label>
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="your@email.com"
-                className="w-full px-4 py-3 rounded-xl text-sm transition-all duration-200"
-                style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  color: '#fff',
-                  outline: 'none',
-                }}
-                onFocus={e => {
-                  e.target.style.borderColor = '#FF6B35';
-                  e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.12)';
-                }}
-                onBlur={e => {
-                  e.target.style.borderColor = 'rgba(255,255,255,0.1)';
-                  e.target.style.boxShadow = 'none';
-                }}
-              />
+              <label htmlFor="login-email" className="mb-1.5 ml-4 block text-xs font-medium text-slate-500 dark:text-slate-400">Email address</label>
+              <div className="relative">
+                <EnvelopeIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="your@email.com"
+                  className="input !py-3 pl-11"
+                />
+              </div>
             </div>
 
-            {/* Password */}
             <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'rgba(255,255,255,0.6)' }}>
-                Password
-              </label>
+              <label htmlFor="login-password" className="mb-1.5 ml-4 block text-xs font-medium text-slate-500 dark:text-slate-400">Password</label>
               <div className="relative">
+                <LockClosedIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-4 py-3 pr-12 rounded-xl text-sm transition-all duration-200"
-                  style={{
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    color: '#fff',
-                    outline: 'none',
-                  }}
-                  onFocus={e => {
-                    e.target.style.borderColor = '#FF6B35';
-                    e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.12)';
-                  }}
-                  onBlur={e => {
-                    e.target.style.borderColor = 'rgba(255,255,255,0.1)';
-                    e.target.style.boxShadow = 'none';
-                  }}
+                  className="input !py-3 pl-11 pr-12"
                 />
                 <button
                   type="button"
-                  tabIndex={-1}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg"
-                  style={{ color: 'rgba(255,255,255,0.3)' }}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-slate-400 transition hover:bg-slate-900/[0.05] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  {showPassword ? (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  )}
+                  {showPassword ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                 </button>
               </div>
             </div>
 
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-300 mt-2"
-              style={{
-                background: loading
-                  ? 'rgba(255,107,53,0.4)'
-                  : 'linear-gradient(135deg, #FF4500, #FF8C00)',
-                color: '#fff',
-                boxShadow: loading ? 'none' : '0 4px 20px rgba(255,69,0,0.3)',
-                cursor: loading ? 'not-allowed' : 'pointer',
-              }}
-              onMouseEnter={e => { if (!loading) { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 28px rgba(255,69,0,0.45)'; }}}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(255,69,0,0.3)'; }}
-            >
+            <button type="submit" disabled={loading} className="btn btn-primary mt-2 w-full !py-3.5">
               {loading ? (
                 <>
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
@@ -246,10 +123,8 @@ const Login = () => {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-xs" style={{ color: 'rgba(255,255,255,0.15)' }}>
-            © {new Date().getFullYear()} Flare Technologies
-          </p>
-        </div>
+          <p className="mt-8 text-center text-xs text-slate-400 dark:text-slate-500">© {new Date().getFullYear()} Flare Technologies</p>
+        </motion.div>
       </div>
     </div>
   );

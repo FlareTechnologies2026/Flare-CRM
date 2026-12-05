@@ -18,7 +18,8 @@ import FilterPopover from '../components/boards/FilterPopover';
 import CardModal from '../components/boards/CardModal';
 import { MoveListDialog, DueDatePrompt } from '../components/boards/MoveDialogs';
 import { ArchivedModal, BoardSettingsModal, LabelsModal, MembersModal, ShortcutsModal } from '../components/boards/BoardDialogs';
-import { AvatarStack, ConfirmDialog, Skeleton, errMsg } from '../components/boards/ui';
+import { AvatarStack, ConfirmDialog, Skeleton, errMsg, initials } from '../components/boards/ui';
+import { DragTrail, PillAvatar, ProcessOverlay } from '../components/ui/DragProcess';
 import { FILTER_DEFAULTS, activeFilterCount, matchesFilters, parseFilters } from '../components/boards/filters';
 import { boardHex } from '../components/boards/palette';
 import { between } from '../components/boards/positions';
@@ -44,7 +45,9 @@ export default function BoardView() {
   const [activeDrag, setActiveDrag] = useState(null);
   const [pendingMove, setPendingMove] = useState(null);
   const [busyIds, setBusyIds] = useState(() => new Set());
+  const [landedId, setLandedId] = useState(null); // a card that just moved to another list glows once
   const focusedList = useRef(null);
+  const landedTimer = useRef(0);
   const origin = useRef(null);
   const filterInput = useRef(null);
 
@@ -67,6 +70,7 @@ export default function BoardView() {
 
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  useEffect(() => () => clearTimeout(landedTimer.current), []);
   useEffect(() => {
     const onFocus = () => { if (!document.hidden) load({ silent: true }); };
     window.addEventListener('focus', onFocus);
@@ -232,6 +236,11 @@ export default function BoardView() {
       ...(deadline ? { deadline } : {}),
       ...(target?.completesCards && !c.doneAt ? { doneAt: new Date().toISOString() } : {})
     } : c)));
+    if (listId !== card.list) { // glow as it lands, without waiting for the server
+      clearTimeout(landedTimer.current);
+      setLandedId(card._id);
+      landedTimer.current = setTimeout(() => setLandedId(null), 1200);
+    }
     try {
       const res = await cardAPI.move(card._id, { listId, beforeCardId: beforeId, afterCardId: afterId, ...(deadline ? { deadline } : {}), expectedUpdatedAt: card.updatedAt });
       onCardChange(res.data.data.card);
@@ -239,6 +248,7 @@ export default function BoardView() {
       if (target?.completesCards && card.recurrence?.type !== 'none') load({ silent: true });
     } catch (err) {
       setData(snapshot); // snap back
+      setLandedId(null);
       toast.error(errMsg(err, 'The card could not be moved.'));
       if (err.response?.status === 409) load({ silent: true });
     } finally {
@@ -354,7 +364,7 @@ export default function BoardView() {
   }
   if (status.error || !data) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-300 p-10 text-center dark:border-gray-600">
+      <div className="rounded-3xl border border-dashed border-slate-300 bg-white/50 p-10 text-center backdrop-blur dark:border-white/10 dark:bg-white/[0.03]">
         <p role="alert" className="text-sm text-gray-700 dark:text-gray-200">{status.error || 'Board not found.'}</p>
         <div className="mt-4 flex justify-center gap-2">
           <button type="button" className="btn btn-secondary" onClick={() => load()}>Retry</button>
@@ -368,6 +378,9 @@ export default function BoardView() {
   const hex = boardHex(board.color);
   const activeCard = activeDrag?.type === 'card' ? cardById.get(activeDrag.id) : null;
   const listIds = lists.map((l) => `list:${l._id}`);
+  // While a card is over another list, that list lights up and the dragged copy says where the card will go
+  const overListId = activeCard && dragItems ? containerOf(activeCard._id, dragItems) : null;
+  const targetList = overListId && overListId !== origin.current?.listId ? lists.find((l) => l._id === overListId) : null;
 
   const listCards = (l) => {
     if (dragItems && dragItems[l._id]) return dragItems[l._id].map((id) => cardById.get(id)).filter(Boolean);
@@ -375,7 +388,7 @@ export default function BoardView() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[26rem] flex-col gap-3">
+    <div className="board-height flex min-h-[26rem] flex-col gap-3">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link to="/boards" className="icon-btn" aria-label="Back to boards"><ChevronLeftIcon className="h-5 w-5" /></Link>
         <BoardName board={board} editable={perms.canAdminBoard} onSave={async (name) => {
@@ -389,7 +402,7 @@ export default function BoardView() {
           </Link>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setDialog('members')} className="inline-flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Board members">
+          <button type="button" onClick={() => setDialog('members')} className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/60 py-1 pl-1 pr-3 backdrop-blur transition hover:bg-white hover:shadow-glass dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]" aria-label="Board members">
             <AvatarStack users={(board.members || []).map((m) => m.user).filter(Boolean)} max={4} />
             <span className="hidden text-sm text-gray-600 dark:text-gray-300 sm:inline">{perms.canAdminBoard ? 'Share' : 'Members'}</span>
           </button>
@@ -397,13 +410,13 @@ export default function BoardView() {
           <Menu as="div" className="relative">
             <Menu.Button className="icon-btn" aria-label="Board menu"><EllipsisHorizontalIcon className="h-6 w-6" /></Menu.Button>
             <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition ease-in duration-75" leaveFrom="opacity-100" leaveTo="opacity-0">
-              <Menu.Items className="absolute right-0 z-40 mt-1 w-56 origin-top-right rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none dark:bg-gray-800 dark:ring-white/10">
+              <Menu.Items className="absolute right-0 z-40 mt-2 w-56 origin-top-right rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-[#1b1d24]/95">
                 {[
                   ['settings', Cog6ToothIcon, 'Settings'], ['labels', TagIcon, 'Labels'], ['members', UserGroupIcon, 'Members'],
                   ['archived', ArchiveBoxIcon, 'Archived items'], ['shortcuts', QuestionMarkCircleIcon, 'Keyboard shortcuts']
                 ].map(([key, Icon, label]) => (
                   <Menu.Item key={key}>{({ active }) => (
-                    <button type="button" onClick={() => setDialog(key)} className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-200 ${active ? 'bg-gray-100 dark:bg-gray-700' : ''}`}>
+                    <button type="button" onClick={() => setDialog(key)} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink dark:text-slate-200 ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>
                       <Icon className="h-4 w-4" aria-hidden="true" /> {label}
                     </button>
                   )}</Menu.Item>
@@ -415,7 +428,7 @@ export default function BoardView() {
       </header>
 
       {board.archivedAt && (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
           This board is archived and read-only. {perms.canArchiveBoard && <button type="button" className="font-medium underline" onClick={() => setDialog('settings')}>Restore it</button>} to make changes.
         </div>
       )}
@@ -436,8 +449,8 @@ export default function BoardView() {
         accessibility={{ announcements }}
       >
         <div
-          className="board-scrollbar flex min-h-0 flex-1 snap-x snap-mandatory items-start gap-3 overflow-x-auto overflow-y-hidden rounded-xl p-3 md:snap-none"
-          style={{ backgroundColor: `${hex}1F` }}
+          className="board-scrollbar flex min-h-0 flex-1 snap-x snap-mandatory items-start gap-3 overflow-x-auto overflow-y-hidden rounded-[30px] border border-white/60 p-3 md:snap-none dark:border-white/[0.05]"
+          style={{ backgroundImage: `linear-gradient(160deg, ${hex}29, ${hex}0D 55%, transparent)` }}
         >
           <SortableContext items={listIds} strategy={horizontalListSortingStrategy}>
             {lists.map((list) => (
@@ -451,6 +464,8 @@ export default function BoardView() {
                 filtering={filtering}
                 canDrag={canDrag}
                 busyIds={busyIds}
+                isTarget={targetList?._id === list._id}
+                landedId={landedId}
                 now={now}
                 composerOpen={composer === list._id}
                 onOpenComposer={setComposer}
@@ -470,15 +485,15 @@ export default function BoardView() {
           {perms.canAdminBoard && (
             <div className="w-[85vw] shrink-0 snap-center sm:w-[272px]">
               {addingList ? (
-                <form className="space-y-2 rounded-xl bg-gray-100 p-2 dark:bg-gray-900/60" onSubmit={(e) => { e.preventDefault(); addList(); }}>
+                <form className="space-y-2 rounded-[26px] border border-white/70 bg-white/60 p-2.5 shadow-glass backdrop-blur-md dark:border-white/[0.06] dark:bg-white/[0.04]" onSubmit={(e) => { e.preventDefault(); addList(); }}>
                   <input className="input text-sm" autoFocus placeholder="Enter list title…" aria-label="List title" maxLength={80} value={newListName} onChange={(e) => setNewListName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setAddingList(false); setNewListName(''); } }} />
                   <div className="flex items-center gap-2">
-                    <button type="submit" className="btn btn-primary px-3 py-1 text-sm" disabled={!newListName.trim()}>Add list</button>
-                    <button type="button" className="text-sm text-gray-500 hover:underline" onClick={() => { setAddingList(false); setNewListName(''); }}>Cancel</button>
+                    <button type="submit" className="btn btn-primary !px-4 !py-1.5" disabled={!newListName.trim()}>Add list</button>
+                    <button type="button" className="btn btn-ghost !px-3 !py-1.5" onClick={() => { setAddingList(false); setNewListName(''); }}>Cancel</button>
                   </div>
                 </form>
               ) : (
-                <button type="button" onClick={() => setAddingList(true)} className="flex w-full items-center gap-1 rounded-xl bg-white/60 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-white dark:bg-gray-800/60 dark:text-gray-200 dark:hover:bg-gray-800">
+                <button type="button" onClick={() => setAddingList(true)} className="flex w-full items-center gap-1.5 rounded-full border border-dashed border-slate-300/90 bg-white/50 px-4 py-2.5 text-sm font-medium text-slate-600 backdrop-blur transition hover:border-solid hover:border-white hover:bg-white hover:text-ink hover:shadow-glass dark:border-white/15 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:bg-white/[0.08]">
                   <PlusIcon className="h-4 w-4" /> {lists.length ? 'Add another list' : 'Add a list'}
                 </button>
               )}
@@ -487,9 +502,14 @@ export default function BoardView() {
           {lists.length === 0 && !perms.canAdminBoard && <p className="p-4 text-sm text-gray-600 dark:text-gray-300">This board has no lists yet.</p>}
         </div>
 
-        <DragOverlay dropAnimation={window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? null : undefined}>
-          {activeCard ? <div className="w-[256px]"><CardFace card={activeCard} labels={board.labels || []} canEdit={false} now={now} overlay /></div> : null}
-          {activeDrag?.type === 'list' ? <div className="w-[272px] rounded-xl bg-gray-100 p-3 text-sm font-semibold shadow-xl dark:bg-gray-800">{lists.find((l) => l._id === activeDrag.id)?.name}</div> : null}
+        <DragTrail />
+        <DragOverlay className="no-stagger" dropAnimation={window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? null : undefined}>
+          {activeCard ? (
+            <ProcessOverlay target={targetList ? `Move to ${targetList.name}` : null} avatar={<PillAvatar text={activeCard.assignees?.length ? initials(activeCard.assignees[0]) : activeCard.title.slice(0, 1).toUpperCase()} />}>
+              <CardFace card={activeCard} labels={board.labels || []} canEdit={false} now={now} overlay />
+            </ProcessOverlay>
+          ) : null}
+          {activeDrag?.type === 'list' ? <div className="w-[272px] rounded-full border border-white/80 bg-white/90 px-4 py-2.5 text-sm font-semibold text-ink shadow-lift dark:bg-[#1b1d24] dark:text-white">{lists.find((l) => l._id === activeDrag.id)?.name}</div> : null}
         </DragOverlay>
       </DndContext>
 

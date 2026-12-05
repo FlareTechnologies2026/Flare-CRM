@@ -1,0 +1,41 @@
+# Monthly leaderboard close and reports, checked once a day at 02:00 IST (20:30 UTC), after the KPI period close.
+# On the 1st it freezes last month's KPI leaderboard, raises raise/promotion review flags, generates the employee and
+# client reports and emails each employee their report; on other days it finds the month already done and does nothing.
+# Client reports are NOT emailed: they wait in Reports -> Monthly reports for a person to send.
+# Safe to run twice: the month is claimed in MonthlyReportRun, so a second run changes nothing. A failed run (e.g. a KPI
+# metric that couldn't be calculated, or emails that failed) answers 500 and is retried by the next day's run.
+#
+# Repository secrets required (same ones the broadcast scheduler uses):
+#   APP_URL      stable public origin of the deployed backend, e.g. https://crm.example.com
+#   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
+name: Monthly reports
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: monthly-reports
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Call the monthly reports endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET repository secrets." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            --retry 2 --retry-delay 30 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/monthly-reports"

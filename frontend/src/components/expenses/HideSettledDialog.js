@@ -80,7 +80,7 @@ const HideSettledDialog = ({ isOpen, onClose, onDone }) => {
 
       {step === 'changed' && (
         <div className="space-y-4">
-          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
+          <div className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
             <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 flex-shrink-0" aria-hidden="true" />
             <p className="text-sm text-amber-800 dark:text-amber-300">{error} Nothing was hidden.</p>
           </div>
@@ -90,7 +90,7 @@ const HideSettledDialog = ({ isOpen, onClose, onDone }) => {
 
       {step === 'preview' && preview && (
         <div className="space-y-4">
-          <div className="rounded-lg bg-gray-50 dark:bg-gray-900/40 p-3 text-sm">
+          <div className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-white">{scope}</p>
             <p className="text-gray-600 dark:text-gray-400">
               {preview.count} settled expense{preview.count === 1 ? '' : 's'} to hide, total <strong>{formatINR(preview.total)}</strong>

@@ -31,10 +31,10 @@ const ReceiptPreviewModal = ({ expense, onClose }) => {
         {state.loading && <div className="flex justify-center py-12" role="status" aria-label="Loading receipt"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900" /></div>}
         {state.error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{state.error}</p>}
         {state.url && state.type.startsWith('image/') && (
-          <img src={state.url} alt={`Receipt for ${expense.description}`} className="max-h-[70vh] mx-auto rounded border border-gray-200 dark:border-gray-700" />
+          <img src={state.url} alt={`Receipt for ${expense.description}`} className="max-h-[70vh] mx-auto rounded-2xl border border-white/80 dark:border-white/[0.08]" />
         )}
         {state.url && state.type === 'application/pdf' && (
-          <iframe title={`Receipt for ${expense.description}`} src={state.url} className="w-full h-[70vh] rounded border border-gray-200 dark:border-gray-700" />
+          <iframe title={`Receipt for ${expense.description}`} src={state.url} className="w-full h-[70vh] rounded-2xl border border-white/80 dark:border-white/[0.08]" />
         )}
         <div className="flex justify-between items-center pt-2">
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{filename}</p>

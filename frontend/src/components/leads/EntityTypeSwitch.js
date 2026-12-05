@@ -30,7 +30,7 @@ const EntityTypeSwitch = ({ value, onChange, allowAll = false, disabled = false,
     { value: 'company', label: allowAll ? 'Companies' : 'Company', Icon: BuildingOffice2Icon },
   ];
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-full border border-ink-line bg-white/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
       {options.map(({ value: v, label: text, Icon }) => {
         const selected = value === v;
         return (
@@ -41,10 +41,10 @@ const EntityTypeSwitch = ({ value, onChange, allowAll = false, disabled = false,
             aria-checked={selected}
             disabled={disabled}
             onClick={() => onChange(v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60 disabled:cursor-not-allowed ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60 ${
               selected
-                ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink'
+                : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}

@@ -269,7 +269,7 @@ const UserManagement = () => {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-600 border-t-transparent mx-auto"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-ink border-t-transparent mx-auto dark:border-white dark:border-t-transparent"></div>
           <p className="mt-4 text-slate-500 font-medium">Loading users...</p>
         </div>
       </div>
@@ -282,8 +282,8 @@ const UserManagement = () => {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 shadow-lg shadow-red-500/30">
-              <ShieldCheckIcon className="h-7 w-7 text-white" />
+            <div className="p-3 rounded-2xl bg-ink shadow-pill dark:bg-white">
+              <ShieldCheckIcon className="h-7 w-7 text-white dark:text-ink" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">User Management</h1>
@@ -296,7 +296,7 @@ const UserManagement = () => {
             <button
               onClick={() => setShowJobRolesModal(true)}
               title="Add, rename and remove job roles (what people do). Separate from access levels."
-              className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-300"
+              className="btn btn-secondary"
             >
               <BriefcaseIcon className="h-5 w-5" />
               Manage Job Roles
@@ -306,7 +306,7 @@ const UserManagement = () => {
             <button
               onClick={() => { fetchRoles(); setShowRolesModal(true); }} // fresh counts every time it opens
               title="Create, edit and remove the roles people can be given"
-              className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all duration-300"
+              className="btn btn-secondary"
             >
               <KeyIcon className="h-5 w-5" />
               Manage Roles
@@ -314,7 +314,7 @@ const UserManagement = () => {
           )}
           <button
             onClick={() => { resetForm(); setShowCreateModal(true); }}
-            className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-lg shadow-blue-600/30 hover:shadow-xl hover:-translate-y-0.5"
+            className="btn btn-primary"
           >
             <UserPlusIcon className="h-5 w-5" />
             Create User
@@ -329,9 +329,9 @@ const UserManagement = () => {
           { label: 'Active', value: stats.active, color: 'from-emerald-500 to-emerald-600', shadow: 'shadow-emerald-500/20' },
           { label: 'Inactive', value: stats.inactive, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20' },
           { label: 'Super Admins', value: stats.superadmins, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
-          { label: 'Admins', value: stats.admins, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20' },
+          { label: 'Admins', value: stats.admins, color: 'from-primary-400 to-primary-600', shadow: 'shadow-primary-500/20' },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700">
+          <div key={stat.label} className="glass rounded-3xl p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{stat.value}</p>
             <div className={`h-1 w-12 rounded-full bg-gradient-to-r ${stat.color} mt-2`} />
@@ -340,23 +340,23 @@ const UserManagement = () => {
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div className="glass rounded-3xl p-4">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search users by name or email..."
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border-0 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all placeholder-slate-400"
+              className="input pl-11"
             />
           </div>
           <div className="flex gap-3">
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border-0 rounded-xl focus:ring-2 focus:ring-blue-500"
+              className="input !w-auto"
             >
               <option value="">All Roles</option>
               {roleOptions.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -364,13 +364,13 @@ const UserManagement = () => {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border-0 rounded-xl focus:ring-2 focus:ring-blue-500"
+              className="input !w-auto"
             >
               <option value="">All Status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
-            <button onClick={fetchUsers} className="p-2.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700">
+            <button onClick={fetchUsers} className="icon-btn">
               <ArrowPathIcon className="h-5 w-5" />
             </button>
           </div>
@@ -385,7 +385,7 @@ const UserManagement = () => {
           return (
             <div
               key={u._id}
-              className={`group bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-xl hover:border-slate-300 dark:hover:border-slate-600 transition-all duration-300 overflow-hidden ${
+              className={`group glass rounded-3xl hover:-translate-y-0.5 hover:shadow-lift transition-all duration-300 overflow-hidden ${
                 !u.isActive ? 'opacity-60' : ''
               }`}
             >
@@ -395,7 +395,7 @@ const UserManagement = () => {
               <div className="p-5">
                 {/* User info */}
                 <div className="flex items-start gap-4">
-                  <div className={`h-14 w-14 rounded-2xl bg-gradient-to-br ${roleConfig.color} flex items-center justify-center shadow-lg flex-shrink-0 group-hover:scale-105 transition-transform duration-300`}>
+                  <div className={`h-14 w-14 rounded-full bg-gradient-to-br ${roleConfig.color} flex items-center justify-center shadow-lg flex-shrink-0 group-hover:scale-105 transition-transform duration-300`}>
                     <span className="text-white font-bold text-lg">
                       {u.firstName?.[0]}{u.lastName?.[0]}
                     </span>
@@ -406,16 +406,16 @@ const UserManagement = () => {
                         {u.firstName} {u.lastName}
                       </h3>
                       {isCurrentUser && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded">YOU</span>
+                        <span className="px-2 py-0.5 text-[10px] font-bold bg-ink text-white dark:bg-white dark:text-ink rounded-full">YOU</span>
                       )}
                     </div>
                     <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{u.email}</p>
                     <div className="flex items-center gap-2 mt-2">
-                      <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg ${roleConfig.badge}`}>
+                      <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full ${roleConfig.badge}`}>
                         {u.role === 'superadmin' && <ShieldCheckIcon className="h-3.5 w-3.5 mr-1" />}
                         {roleConfig.label}
                       </span>
-                      <span className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-lg ${
+                      <span className={`inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-full ${
                         u.isActive
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
@@ -427,7 +427,7 @@ const UserManagement = () => {
                 </div>
 
                 {/* Details */}
-                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/50 grid grid-cols-2 gap-3 text-xs">
+                <div className="mt-4 pt-4 border-t border-ink-line/60 dark:border-white/[0.06] grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <p className="text-slate-400 font-medium">Job role</p>
                     <p className="text-slate-700 dark:text-slate-300 font-medium mt-0.5">{jobRoleLabel(u.jobRole) || '—'}</p>
@@ -452,24 +452,24 @@ const UserManagement = () => {
 
                 {/* Actions */}
                 {!isCurrentUser && (
-                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/50 flex items-center gap-2">
+                  <div className="mt-4 pt-4 border-t border-ink-line/60 dark:border-white/[0.06] flex items-center gap-2">
                     <button
                       onClick={() => openEditModal(u)}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 dark:text-blue-400 rounded-lg transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-ink bg-white/80 border border-ink-line hover:bg-white dark:bg-white/[0.06] dark:border-white/10 dark:text-white rounded-full transition-colors"
                     >
                       <PencilSquareIcon className="h-3.5 w-3.5" />
                       Edit
                     </button>
                     <button
                       onClick={() => openPermissionsModal(u)}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 hover:bg-purple-100 dark:bg-purple-900/20 dark:hover:bg-purple-900/40 dark:text-purple-400 rounded-lg transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-primary-800 bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/20 dark:hover:bg-primary-900/40 dark:text-primary-200 rounded-full transition-colors"
                     >
                       <KeyIcon className="h-3.5 w-3.5" />
                       Permissions
                     </button>
                     <button
                       onClick={() => handleStatusToggle(u._id, u.isActive)}
-                      className={`flex items-center justify-center p-2 rounded-lg transition-colors ${
+                      className={`flex items-center justify-center p-2 rounded-full transition-colors ${
                         u.isActive
                           ? 'text-amber-600 bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/40 dark:text-amber-400'
                           : 'text-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/40 dark:text-emerald-400'
@@ -481,7 +481,7 @@ const UserManagement = () => {
                     {u.role !== 'superadmin' && (
                       <button
                         onClick={() => handleDeleteUser(u._id, `${u.firstName} ${u.lastName}`)}
-                        className="flex items-center justify-center p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 dark:text-red-400 rounded-lg transition-colors"
+                        className="flex items-center justify-center p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 dark:text-red-400 rounded-full transition-colors"
                         title="Delete"
                       >
                         <TrashIcon className="h-4 w-4" />
@@ -516,31 +516,31 @@ const UserManagement = () => {
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Basic Information</h4>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-                  <input type="text" autoComplete="off" value={formData.firstName} onChange={(e) => setFormData(p => ({ ...p, firstName: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+                  <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">First Name *</label>
+                  <input type="text" autoComplete="off" value={formData.firstName} onChange={(e) => setFormData(p => ({ ...p, firstName: e.target.value }))} className="input" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-                  <input type="text" autoComplete="off" value={formData.lastName} onChange={(e) => setFormData(p => ({ ...p, lastName: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+                  <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Last Name *</label>
+                  <input type="text" autoComplete="off" value={formData.lastName} onChange={(e) => setFormData(p => ({ ...p, lastName: e.target.value }))} className="input" required />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email *</label>
-                <input type="email" autoComplete="off" value={formData.email} onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+                <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Email *</label>
+                <input type="email" autoComplete="off" value={formData.email} onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))} className="input" required />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password *</label>
-                <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required minLength={6} />
+                <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Password *</label>
+                <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="input" required minLength={6} />
               </div>
               <div className="grid grid-cols-1 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
-                  <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                  <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Phone</label>
+                  <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="input" />
                 </div>
               </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
-              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+              <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
+              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="input">
                 <option value="">— None —</option>
                 {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
@@ -549,13 +549,13 @@ const UserManagement = () => {
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Access Level *</h4>
               <div className="space-y-2">
                 {roleOptions.map(role => (
-                  <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
+                  <label key={role.value} className={`flex items-center p-3 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
-                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                      : 'border-white/80 bg-white/60 hover:border-slate-300 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:border-white/20'
                   }`}>
                     <input type="radio" name="role" value={role.value} checked={formData.role === role.value} onChange={(e) => handleCreateRoleChange(e.target.value)} className="sr-only" />
-                    <div className={`h-8 w-8 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
+                    <div className={`h-8 w-8 rounded-full bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
                       <ShieldCheckIcon className="h-4 w-4 text-white" />
                     </div>
                     <div className="flex-1">
@@ -563,7 +563,7 @@ const UserManagement = () => {
                       <p className="text-xs text-slate-500 dark:text-slate-400">{role.description}</p>
                     </div>
                     {formData.role === role.value && (
-                      <CheckCircleIcon className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                      <CheckCircleIcon className="h-5 w-5 text-ink dark:text-white flex-shrink-0" />
                     )}
                   </label>
                 ))}
@@ -577,7 +577,7 @@ const UserManagement = () => {
                 <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Permissions</h4>
                 {formData.role !== 'superadmin' && (
                   <div className="flex gap-2">
-                    <button type="button" onClick={selectAllPermissions} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Select All</button>
+                    <button type="button" onClick={selectAllPermissions} className="text-xs text-primary-700 hover:text-primary-900 font-medium dark:text-primary-300">Select All</button>
                     <span className="text-slate-300">|</span>
                     <button type="button" onClick={clearAllPermissions} className="text-xs text-slate-500 hover:text-slate-700 font-medium">Clear</button>
                   </div>
@@ -585,7 +585,7 @@ const UserManagement = () => {
               </div>
 
               {formData.role === 'superadmin' ? (
-                <div className="flex flex-col items-center justify-center h-64 bg-slate-50 dark:bg-slate-700/30 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+                <div className="flex flex-col items-center justify-center h-64 bg-white/40 dark:bg-white/[0.02] rounded-3xl border-2 border-dashed border-slate-300 dark:border-white/10">
                   <ShieldExclamationIcon className="h-12 w-12 text-red-400" />
                   <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Full Access</p>
                   <p className="text-xs text-slate-500 mt-1">Super Admin has all permissions by default</p>
@@ -596,14 +596,14 @@ const UserManagement = () => {
                     const allSelected = group.perms.every(p => formData.permissions.includes(p));
                     const someSelected = group.perms.some(p => formData.permissions.includes(p));
                     return (
-                      <div key={group.group} className="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-3">
+                      <div key={group.group} className="rounded-2xl border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                         <label className="flex items-center cursor-pointer mb-2">
                           <input
                             type="checkbox"
                             checked={allSelected}
                             ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
                             onChange={() => toggleGroupPermissions(group.perms)}
-                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mr-2.5"
+                            className="h-4 w-4 rounded accent-ink dark:accent-white mr-2.5"
                           />
                           <span className="mr-2">{group.icon}</span>
                           <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{group.group}</span>
@@ -620,10 +620,10 @@ const UserManagement = () => {
                                 key={perm}
                                 type="button"
                                 onClick={() => togglePermission(perm)}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 ${
+                                className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${
                                   isSelected
-                                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 shadow-sm'
-                                    : 'bg-white dark:bg-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-500'
+                                    ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink'
+                                    : 'border border-ink-line bg-white/80 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
                                 }`}
                               >
                                 {action}
@@ -640,13 +640,13 @@ const UserManagement = () => {
             )}
           </div>
 
-          <div className="flex justify-between items-center pt-6 mt-6 border-t border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between items-center pt-2 mt-4">
             <p className="text-xs text-slate-400">
               {formData.role && formData.role !== 'superadmin' && `${formData.permissions.length} permissions selected`}
             </p>
             <div className="flex gap-3">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 rounded-xl transition-colors">Cancel</button>
-              <button type="submit" disabled={saving} className="px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">
                 {saving ? 'Creating...' : 'Create User'}
               </button>
             </div>
@@ -660,8 +660,8 @@ const UserManagement = () => {
           <input type="text" name="fake-username" autoComplete="username" tabIndex={-1} aria-hidden="true" className="hidden" />
           <input type="password" name="fake-password" autoComplete="current-password" tabIndex={-1} aria-hidden="true" className="hidden" />
           <div className="space-y-4">
-            <div className="flex items-center gap-4 p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
-              <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${getRoleConfig(formData.role).color} flex items-center justify-center`}>
+            <div className="flex items-center gap-4 rounded-full border border-white/80 bg-white/70 py-2 pl-2 pr-5 dark:border-white/[0.06] dark:bg-white/[0.04]">
+              <div className={`h-12 w-12 rounded-full bg-gradient-to-br ${getRoleConfig(formData.role).color} flex items-center justify-center`}>
                 <span className="text-white font-bold">{editingUser?.firstName?.[0]}{editingUser?.lastName?.[0]}</span>
               </div>
               <div>
@@ -672,46 +672,46 @@ const UserManagement = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-                <input type="text" autoComplete="off" value={formData.firstName} onChange={(e) => setFormData(p => ({ ...p, firstName: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+                <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">First Name *</label>
+                <input type="text" autoComplete="off" value={formData.firstName} onChange={(e) => setFormData(p => ({ ...p, firstName: e.target.value }))} className="input" required />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-                <input type="text" autoComplete="off" value={formData.lastName} onChange={(e) => setFormData(p => ({ ...p, lastName: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+                <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Last Name *</label>
+                <input type="text" autoComplete="off" value={formData.lastName} onChange={(e) => setFormData(p => ({ ...p, lastName: e.target.value }))} className="input" required />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email *</label>
-              <input type="email" autoComplete="off" value={formData.email} onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" required />
+              <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Email *</label>
+              <input type="email" autoComplete="off" value={formData.email} onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))} className="input" required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password (leave blank to keep current)</label>
-              <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" minLength={6} />
+              <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">New Password (leave blank to keep current)</label>
+              <input type="password" autoComplete="new-password" value={formData.password} onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))} className="input" minLength={6} />
             </div>
             <div className="grid grid-cols-1 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
-                <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Phone</label>
+                <input type="text" autoComplete="off" value={formData.phone} onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))} className="input" />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
-              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+              <label className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Job role <span className="font-normal text-slate-400">(sets which KPIs they get)</span></label>
+              <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="input">
                 <option value="">— None —</option>
                 {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Access Level</label>
+              <label className="mb-2 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Access Level</label>
               <div className="space-y-2">
                 {roleOptions.map(role => (
-                  <label key={role.value} className={`flex items-center p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
+                  <label key={role.value} className={`flex items-center p-3 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
-                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                      : 'border-white/80 bg-white/60 hover:border-slate-300 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:border-white/20'
                   }`}>
                     <input type="radio" name="editRole" value={role.value} checked={formData.role === role.value} onChange={(e) => setFormData(p => ({ ...p, role: e.target.value }))} className="sr-only" />
-                    <div className={`h-8 w-8 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
+                    <div className={`h-8 w-8 rounded-full bg-gradient-to-br ${role.color} flex items-center justify-center mr-3 flex-shrink-0`}>
                       <ShieldCheckIcon className="h-4 w-4 text-white" />
                     </div>
                     <div className="flex-1">
@@ -719,7 +719,7 @@ const UserManagement = () => {
                       <p className="text-xs text-slate-500 dark:text-slate-400">{role.description}</p>
                     </div>
                     {formData.role === role.value && (
-                      <CheckCircleIcon className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                      <CheckCircleIcon className="h-5 w-5 text-ink dark:text-white flex-shrink-0" />
                     )}
                   </label>
                 ))}
@@ -727,9 +727,9 @@ const UserManagement = () => {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-slate-200 dark:border-slate-700">
-            <button type="button" onClick={() => { setShowEditModal(false); setEditingUser(null); }} className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 rounded-xl transition-colors">Cancel</button>
-            <button type="submit" disabled={saving} className="px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50">
+          <div className="flex justify-end gap-3 pt-2 mt-4">
+            <button type="button" onClick={() => { setShowEditModal(false); setEditingUser(null); }} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving} className="btn btn-primary">
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
@@ -750,9 +750,9 @@ const UserManagement = () => {
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm text-slate-500">{formData.permissions.length} permissions granted</p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={handleResetPermissions} className="text-xs text-emerald-600 hover:text-emerald-800 font-medium px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">Reset to Defaults</button>
-                  <button onClick={selectAllPermissions} className="text-xs text-blue-600 hover:text-blue-800 font-medium px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 rounded-lg">Select All</button>
-                  <button onClick={clearAllPermissions} className="text-xs text-slate-500 hover:text-slate-700 font-medium px-3 py-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg">Clear All</button>
+                  <button type="button" onClick={handleResetPermissions} className="text-xs text-emerald-700 hover:text-emerald-900 font-medium px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full">Reset to Defaults</button>
+                  <button onClick={selectAllPermissions} className="text-xs font-medium px-3 py-1.5 rounded-full text-primary-800 bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/20 dark:text-primary-200">Select All</button>
+                  <button onClick={clearAllPermissions} className="text-xs text-slate-600 hover:text-ink font-medium px-3 py-1.5 border border-ink-line bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 rounded-full">Clear All</button>
                 </div>
               </div>
               <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
@@ -760,14 +760,14 @@ const UserManagement = () => {
                   const allSelected = group.perms.every(p => formData.permissions.includes(p));
                   const someSelected = group.perms.some(p => formData.permissions.includes(p));
                   return (
-                    <div key={group.group} className="bg-slate-50 dark:bg-slate-700/30 rounded-xl p-3">
+                    <div key={group.group} className="rounded-2xl border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                       <label className="flex items-center cursor-pointer mb-2">
                         <input
                           type="checkbox"
                           checked={allSelected}
                           ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
                           onChange={() => toggleGroupPermissions(group.perms)}
-                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mr-2.5"
+                          className="h-4 w-4 rounded accent-ink dark:accent-white mr-2.5"
                         />
                         <span className="mr-2">{group.icon}</span>
                         <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{group.group}</span>
@@ -784,10 +784,10 @@ const UserManagement = () => {
                               key={perm}
                               type="button"
                               onClick={() => togglePermission(perm)}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 ${
+                              className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${
                                 isSelected
-                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 shadow-sm'
-                                  : 'bg-white dark:bg-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100'
+                                  ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink'
+                                  : 'border border-ink-line bg-white/80 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
                               }`}
                             >
                               {action}
@@ -802,10 +802,10 @@ const UserManagement = () => {
             </>
           )}
 
-          <div className="flex justify-end gap-3 pt-6 mt-6 border-t border-slate-200 dark:border-slate-700">
-            <button onClick={() => { setShowPermissionsModal(false); setEditingUser(null); }} className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 rounded-xl transition-colors">Cancel</button>
+          <div className="flex justify-end gap-3 pt-2 mt-4">
+            <button onClick={() => { setShowPermissionsModal(false); setEditingUser(null); }} className="btn btn-secondary">Cancel</button>
             {editingUser?.role !== 'superadmin' && (
-              <button onClick={handleSavePermissions} disabled={saving} className="px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 rounded-xl shadow-lg shadow-purple-600/30 transition-all disabled:opacity-50">
+              <button onClick={handleSavePermissions} disabled={saving} className="btn btn-primary">
                 {saving ? 'Saving...' : 'Save Permissions'}
               </button>
             )}

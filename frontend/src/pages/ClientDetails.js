@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { Card, CardHeader, CardBody } from '../components/common/Card';
+import ClientKpisPanel from '../components/clientKpis/ClientKpisPanel';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
 import DocumentFileActions from '../components/common/DocumentFileActions';
@@ -289,7 +290,7 @@ const ClientDetails = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-900"></div>
+        <div className="spinner !h-10 !w-10" aria-label="Loading"></div>
       </div>
     );
   }
@@ -370,7 +371,7 @@ const ClientDetails = () => {
             <CardBody>
               <div className="space-y-4">
                 {client.contacts?.map((contact, index) => (
-                  <div key={index} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                  <div key={index} className="flex items-center justify-between p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white">
                         {contact.firstName} {contact.lastName}
@@ -468,7 +469,7 @@ const ClientDetails = () => {
                     <Link
                       key={folder._id}
                       to={`/clients/${id}/credentials/${folder._id}`}
-                      className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                      className="flex items-center justify-between p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
                     >
                       <p className="font-medium text-gray-900 dark:text-white">{folder.name}</p>
                       <p className="text-sm text-gray-500">
@@ -495,7 +496,7 @@ const ClientDetails = () => {
                     <Link
                       key={board._id}
                       to={`/boards/${board._id}`}
-                      className="flex items-center justify-between gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                      className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-gray-900 dark:text-white truncate">{board.name}</p>
@@ -513,6 +514,8 @@ const ClientDetails = () => {
               )}
             </CardBody>
           </Card>
+
+          <ClientKpisPanel clientId={id} />
         </div>
 
         <div className="space-y-6">
@@ -661,7 +664,7 @@ const ClientDetails = () => {
               Maximum {DOC_DESCRIPTION_MAX} characters ({docForm.description.length}/{DOC_DESCRIPTION_MAX})
             </p>
           </div>
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={closeDocModal} className="btn btn-secondary">Cancel</button>
             <button type="submit" disabled={savingDoc} className="btn btn-primary">
               {savingDoc ? 'Saving...' : 'Save'}
@@ -705,7 +708,7 @@ const ClientDetails = () => {
             </div>
             <div className="space-y-3">
               {credentialRows.map((row, index) => (
-                <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <div key={index} className="flex gap-3 items-start p-3 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
                   <div className="flex-1">
                     <input
                       type="text"

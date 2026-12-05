@@ -28,7 +28,7 @@ const LeaveSummary = ({ summary, loading, error, onRetry }) => {
             <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{sick.remaining} of {dayWord(sick.monthlyDays)} left</p>
           )}
           <div
-            className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+            className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-ink-line/80 dark:bg-white/10"
             role="img"
             aria-label={`${month.usedApproved} used, ${month.reserved} waiting for a decision, ${month.remaining} left of ${dayWord(total)}`}
           >

@@ -18,7 +18,7 @@ const toIso = (dateStr, timeStr) => {
 const FieldError = ({ children }) => (children ? <p role="alert" className="mt-1 text-sm text-red-600">{children}</p> : null);
 
 const Chip = ({ label, sub, onRemove, tone = 'slate' }) => (
-  <span className={`inline-flex items-center gap-1.5 max-w-full rounded-full pl-2.5 pr-1 py-0.5 text-sm ${tone === 'blue' ? 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200' : 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-100'}`}>
+  <span className={`inline-flex items-center gap-1.5 max-w-full rounded-full pl-2.5 pr-1 py-0.5 text-sm ${tone === 'blue' ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/30 dark:text-primary-100' : 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-100'}`}>
     <span className="truncate">{label}</span>
     {sub && <span className="text-xs opacity-70 flex-shrink-0">{sub}</span>}
     <button type="button" aria-label={`Remove ${label}`} onClick={onRemove} className="rounded-full p-0.5 hover:bg-black/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -58,7 +58,7 @@ const SearchPicker = ({ id, label, placeholder, search, onPick, minChars = 1 }) 
           onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder={placeholder} className="input !py-2 pl-9 text-sm" />
       </div>
       {open && q.trim().length >= minChars && (
-        <ul role="listbox" className="absolute z-20 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg">
+        <ul role="listbox" className="absolute z-20 mt-2 w-full max-h-56 overflow-y-auto rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl dark:border-white/10 dark:bg-[#1b1d24]/95">
           {loading ? <li className="px-3 py-2 text-sm text-slate-500">Searching…</li>
             : results.length === 0 ? <li className="px-3 py-2 text-sm text-slate-500">No matches</li>
               : results.map((r) => (
@@ -224,7 +224,7 @@ const MeetingModal = ({ isOpen, onClose, date, onCreated, meeting }) => {
         <FieldError>{errors.externalParticipants}</FieldError>
         {internal.length + external.length === 0 && <p className="text-xs text-slate-500">{editing ? 'A meeting always keeps at least one participant: the organiser stays if you remove everyone.' : "If you don't add anyone, you'll be invited as the only participant."}</p>}
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+        <div className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white"><VideoCameraIcon className="h-5 w-5" aria-hidden="true" />Video meeting link</div>
             {(!room || (editing && !roomIsNew)) && (
@@ -234,8 +234,8 @@ const MeetingModal = ({ isOpen, onClose, date, onCreated, meeting }) => {
             )}
           </div>
           {room ? (
-            <div className="mt-2 flex items-center gap-2 rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2 text-sm">
-              <a href={room.url} target="_blank" rel="noreferrer" className="truncate text-blue-600 hover:underline">{room.url}</a>
+            <div className="mt-2 flex items-center gap-2 rounded-full border border-white/80 bg-white/80 px-4 py-2 text-sm dark:border-white/[0.06] dark:bg-white/[0.06]">
+              <a href={room.url} target="_blank" rel="noreferrer" className="truncate text-primary-700 hover:underline dark:text-primary-300">{room.url}</a>
               <button type="button" onClick={copy} aria-label="Copy link" className="ml-auto p-1 rounded hover:bg-black/10"><ClipboardIcon className="h-4 w-4" /></button>
               {(!editing || roomIsNew) && <button type="button" onClick={() => { setRoom(editing && meeting.meetingLink ? { url: meeting.meetingLink } : null); setRoomIsNew(false); }} aria-label={editing ? 'Keep the original link' : 'Remove link'} className="p-1 rounded hover:bg-black/10"><XMarkIcon className="h-4 w-4" /></button>}
             </div>

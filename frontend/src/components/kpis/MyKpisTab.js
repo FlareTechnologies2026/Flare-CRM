@@ -8,7 +8,7 @@ import { isGood, isOffTrack, needsUpdate } from './kpiStatus';
 
 const SkeletonRows = () => (
   <div className="space-y-3" aria-hidden="true">
-    {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />)}
+    {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}
   </div>
 );
 

@@ -105,17 +105,17 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
         <div className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500 dark:text-slate-400">Roles are the access levels you assign to people. Each role starts people off with its permissions.</p>
-            <button type="button" onClick={() => openForm()} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            <button type="button" onClick={() => openForm()} className="btn btn-primary !px-4 !py-2">
               <PlusIcon className="h-4 w-4" aria-hidden="true" /> Create role
             </button>
           </div>
           {roles.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-600">No roles to show.</p>
+            <p className="rounded-3xl border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No roles to show.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+            <ul className="divide-y divide-ink-line/60 overflow-hidden rounded-3xl border border-white/80 bg-white/60 dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.03]">
               {roles.map((r) => (
                 <li key={r.key} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                  <div className={`hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br sm:flex ${roleStyle(r.key).color}`}>
+                  <div className={`hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br sm:flex ${roleStyle(r.key).color}`}>
                     {r.locked ? <LockClosedIcon className="h-4 w-4 text-white" aria-hidden="true" /> : <ShieldCheckIcon className="h-4 w-4 text-white" aria-hidden="true" />}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -129,12 +129,12 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => openForm(r)} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700">
+                    <button type="button" onClick={() => openForm(r)} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10">
                       <PencilSquareIcon className="h-4 w-4" aria-hidden="true" /> {r.locked ? 'View' : 'Edit'}
                     </button>
                     <button type="button" onClick={() => openRemove(r)} disabled={r.isSystem}
                       title={r.isSystem ? 'Built-in roles cannot be removed' : undefined} aria-label={`Remove ${r.name}`}
-                      className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/20">
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/20">
                       <TrashIcon className="h-4 w-4" aria-hidden="true" /> Remove
                     </button>
                   </div>
@@ -148,7 +148,7 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
       {view.name === 'form' && (
         <form onSubmit={save} className="space-y-4" noValidate>
           {view.role && view.role.locked && (
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+            <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
               <LockClosedIcon className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> Super Admin is built in. It has every permission and cannot be changed or removed.
             </p>
           )}
@@ -177,16 +177,16 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
                   const all = group.perms.every((p) => form.permissions.includes(p));
                   const some = group.perms.some((p) => form.permissions.includes(p));
                   return (
-                    <div key={group.group} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-700/30">
+                    <div key={group.group} className="rounded-2xl border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                       <label className="mb-2 flex cursor-pointer items-center">
-                        <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some && !all; }} onChange={() => toggleGroup(group.perms)} className="mr-2.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+                        <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some && !all; }} onChange={() => toggleGroup(group.perms)} className="mr-2.5 h-4 w-4 rounded accent-ink dark:accent-white" />
                         <span className="mr-2" aria-hidden="true">{group.icon}</span>
                         <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{group.group}</span>
                       </label>
                       <div className="ml-7 flex flex-wrap gap-1.5">
                         {group.perms.map((perm) => (
                           <button key={perm} type="button" aria-pressed={form.permissions.includes(perm)} onClick={() => toggle(perm)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${form.permissions.includes(perm) ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-white text-slate-500 hover:bg-slate-100 dark:bg-slate-600 dark:text-slate-400'}`}>
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${form.permissions.includes(perm) ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'border border-ink-line bg-white/80 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400'}`}>
                             {perm.split('.')[1].replace('_', ' ')}
                           </button>
                         ))}
@@ -197,17 +197,17 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
               </div>
               {view.role && view.role.userCount > 0 && (
                 <label className="mt-3 flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-                  <input type="checkbox" checked={form.applyToUsers} onChange={(e) => setForm((f) => ({ ...f, applyToUsers: e.target.checked }))} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+                  <input type="checkbox" checked={form.applyToUsers} onChange={(e) => setForm((f) => ({ ...f, applyToUsers: e.target.checked }))} className="mt-0.5 h-4 w-4 rounded accent-ink dark:accent-white" />
                   <span>Also apply these permissions to the {view.role.userCount} {view.role.userCount === 1 ? 'person who has' : 'people who have'} this role. Without this, they keep their current permissions; the change applies to new assignments and permission resets.</span>
                 </label>
               )}
             </div>
           )}
 
-          {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{formError}</p>}
+          {formError && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{formError}</p>}
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-            <button type="button" onClick={backToList} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">{view.role && view.role.locked ? 'Back' : 'Cancel'}</button>
-            {!(view.role && view.role.locked) && <button type="submit" disabled={busy} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{busy ? 'Saving…' : view.role ? 'Save role' : 'Create role'}</button>}
+            <button type="button" onClick={backToList} className="btn btn-secondary">{view.role && view.role.locked ? 'Back' : 'Cancel'}</button>
+            {!(view.role && view.role.locked) && <button type="submit" disabled={busy} className="btn btn-primary">{busy ? 'Saving…' : view.role ? 'Save role' : 'Create role'}</button>}
           </div>
         </form>
       )}
@@ -220,7 +220,7 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
           <div className="space-y-4">
             <p className="text-sm text-slate-700 dark:text-slate-300">You are about to remove the role <strong>{role.name}</strong>. This cannot be undone.</p>
             {needsTarget ? (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
+              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
                 <p className="text-sm text-amber-800 dark:text-amber-200">{role.userCount} {role.userCount === 1 ? 'person has' : 'people have'} this role. Choose a role to move {role.userCount === 1 ? 'them' : 'them'} to. They will receive that role's permissions. Nobody is deleted.</p>
                 <label className={label} htmlFor="reassign-to">Move them to</label>
                 <select id="reassign-to" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)} className="input">
@@ -231,10 +231,10 @@ const ManageRolesModal = ({ isOpen, onClose, roles, onChanged }) => {
             ) : (
               <p className="text-sm text-slate-500 dark:text-slate-400">Nobody has this role.</p>
             )}
-            {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{formError}</p>}
+            {formError && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{formError}</p>}
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <button type="button" onClick={backToList} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300">Cancel</button>
-              <button type="button" onClick={remove} disabled={busy || (needsTarget && !reassignTo)} className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+              <button type="button" onClick={backToList} className="btn btn-secondary">Cancel</button>
+              <button type="button" onClick={remove} disabled={busy || (needsTarget && !reassignTo)} className="btn btn-danger">
                 {busy ? 'Removing…' : needsTarget ? `Move ${role.userCount} and remove “${role.name}”` : `Remove “${role.name}”`}
               </button>
             </div>

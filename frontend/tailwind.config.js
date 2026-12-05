@@ -37,17 +37,16 @@ module.exports = {
           800: '#8a2500',
           900: '#5c1800',
         },
-        primary: {
-          50:  '#f0fffe',
-          100: '#ccfff9',
-          200: '#99fff3',
-          300: '#5cf5e8',
-          400: '#26e5d5',
-          500: '#00C9B1',
-          600: '#00a08d',
-          700: '#007a6b',
-          800: '#005549',
-          900: '#002e28',
+        // The accent of the UI (progress, highlights, links). Defined once as CSS variables in src/index.css
+        // (--primary-50 ... --primary-900) so the whole app can switch accent by editing that one block.
+        primary: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
+          .map((n) => [n, `rgb(var(--primary-${n}) / <alpha-value>)`])),
+        // Ink: the near-black of pills, primary buttons and the active navigation (inverted in dark mode by the classes)
+        ink: {
+          DEFAULT: '#111318',
+          soft: '#2a2d35',
+          muted: '#6b7080',
+          line: '#e4e7ee',
         },
         accent: {
           50:  '#fff5f0',
@@ -65,7 +64,15 @@ module.exports = {
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
+      borderRadius: {
+        '4xl': '2rem',
+      },
       boxShadow: {
+        // soft, layered glass shadows (light) / deep ones (dark)
+        'glass': '0 1px 0 rgba(255,255,255,0.7) inset, 0 12px 32px -12px rgba(31,41,72,0.18), 0 2px 6px -2px rgba(31,41,72,0.06)',
+        'glass-dark': '0 1px 0 rgba(255,255,255,0.05) inset, 0 16px 40px -16px rgba(0,0,0,0.7)',
+        'pill': '0 6px 16px -6px rgba(17,19,24,0.45)',
+        'lift': '0 18px 44px -18px rgba(31,41,72,0.35)',
         'flare': '0 4px 24px rgba(255,69,0,0.25)',
         'teal':  '0 4px 24px rgba(0,201,177,0.25)',
         'soft':  '0 2px 15px -3px rgba(0,0,0,0.4)',

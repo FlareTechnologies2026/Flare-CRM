@@ -133,7 +133,7 @@ const LeadForm = ({ mode = 'create', initial, original, services = [], me, onSub
         <div className="space-y-4">
           {mode === 'create' && (
             <div>
-              <span className="block text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">This lead is a</span>
+              <span className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">This lead is a</span>
               <EntityTypeSwitch value={values.entityType} onChange={(v) => set({ entityType: v })} label="Lead is an individual or a company" />
               {company && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">A company lead is just the organisation, with no contact person.</p>}
             </div>
@@ -196,7 +196,7 @@ const LeadForm = ({ mode = 'create', initial, original, services = [], me, onSub
             </Field>
           </div>
           <fieldset id="servicesInterested" aria-describedby={err('servicesInterested') ? 'servicesInterested-error' : undefined}>
-            <legend className="block text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">Services interested <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span><span className="sr-only"> (choose at least one)</span></legend>
+            <legend className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Services interested <span className="text-red-600 dark:text-red-400" aria-hidden="true">*</span><span className="sr-only"> (choose at least one)</span></legend>
             <div className="flex flex-wrap gap-2">
               {services.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-400">No services have been set up yet.</p>}
               {services.map((service) => {
@@ -207,8 +207,8 @@ const LeadForm = ({ mode = 'create', initial, original, services = [], me, onSub
                     type="button"
                     aria-pressed={on}
                     onClick={() => { toggleService(service._id); setTouched((t) => ({ ...t, servicesInterested: true })); }}
-                    className={`min-h-[36px] px-3 rounded-lg text-sm font-medium border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                      on ? 'bg-primary-700 text-white border-primary-700' : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                    className={`min-h-[36px] rounded-full border px-4 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                      on ? 'border-ink bg-ink text-white shadow-pill dark:border-white dark:bg-white dark:text-ink' : 'border-ink-line bg-white/80 text-ink hover:-translate-y-0.5 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
                     }`}
                   >
                     {service.name}
@@ -216,7 +216,7 @@ const LeadForm = ({ mode = 'create', initial, original, services = [], me, onSub
                 );
               })}
             </div>
-            {err('servicesInterested') && <p id="servicesInterested-error" role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.servicesInterested}</p>}
+            {err('servicesInterested') && <p id="servicesInterested-error" role="alert" className="ml-3 mt-1 text-sm text-red-700 dark:text-red-400">{errors.servicesInterested}</p>}
           </fieldset>
           <Field id="expectedCloseDate" label="Expected close date" required error={err('expectedCloseDate')}>
             <input {...describe('expectedCloseDate', { error: err('expectedCloseDate') })} type="date" min={todayKey()} value={values.expectedCloseDate} onChange={change('expectedCloseDate')} onBlur={blur('expectedCloseDate')} className="input sm:max-w-xs" />
@@ -247,9 +247,9 @@ const LeadForm = ({ mode = 'create', initial, original, services = [], me, onSub
 
       {errors._form && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{errors._form}</p>}
 
-      <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancel</button>
-        <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving...' : submitLabel || (mode === 'create' ? 'Create lead' : 'Save changes')}</button>
+      <div className="grid grid-cols-2 gap-3 pt-2 sm:ml-auto sm:max-w-md">
+        <button type="button" onClick={onCancel} className="btn btn-secondary w-full !py-3">Cancel</button>
+        <button type="submit" disabled={saving} className="btn btn-primary w-full !py-3">{saving ? 'Saving...' : submitLabel || (mode === 'create' ? 'Create lead' : 'Save changes')}</button>
       </div>
     </form>
   );

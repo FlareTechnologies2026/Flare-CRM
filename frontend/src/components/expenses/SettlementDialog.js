@@ -97,7 +97,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
 
       {step === 'changed' && (
         <div className="space-y-4">
-          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
+          <div className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
             <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 flex-shrink-0" aria-hidden="true" />
             <p className="text-sm text-amber-800 dark:text-amber-300">{error} Nothing was settled.</p>
           </div>
@@ -107,7 +107,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
 
       {step === 'preview' && preview && (
         <div className="space-y-4">
-          <div className="rounded-lg bg-gray-50 dark:bg-gray-900/40 p-3 text-sm">
+          <div className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3 text-sm">
             <p className="font-medium text-gray-900 dark:text-white">{period}</p>
             <p className="text-gray-600 dark:text-gray-400">{preview.count} outstanding expense{preview.count === 1 ? '' : 's'}, total <strong>{formatINR(preview.grandTotal)}</strong></p>
           </div>
@@ -116,7 +116,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
           ) : (
             <ul className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {preview.employees.map((e) => (
-                <li key={e.user._id} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                <li key={e.user._id} className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
                   <div className="flex justify-between text-sm font-medium text-gray-900 dark:text-white">
                     <span>{e.user.name}{!e.user.hasEmail && <span className="ml-2 text-xs text-red-600 dark:text-red-400">no email on file</span>}</span>
                     <span>{formatINR(e.total)}</span>
@@ -142,7 +142,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
 
       {step === 'confirm' && preview && (
         <div className="space-y-4">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-200">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-200">
             You are about to settle <strong>{preview.count}</strong> expense{preview.count === 1 ? '' : 's'} totalling <strong>{formatINR(preview.grandTotal)}</strong> for <strong>{period}</strong> across <strong>{preview.employees.length}</strong> employee{preview.employees.length === 1 ? '' : 's'}. Each will get a confirmation email.
           </div>
           <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -183,7 +183,7 @@ const SettlementDialog = ({ isOpen, onClose, onDone }) => {
             ))}
           </ul>
           {result.batch.entries.some((e) => e.notification.status !== 'sent') && (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 p-3">
               <p className="text-sm text-amber-800 dark:text-amber-300">Some emails did not go out. The settlement itself is recorded.</p>
               <button type="button" className="btn btn-secondary" onClick={retryEmails} disabled={loading}>{loading ? 'Retrying…' : 'Retry failed emails'}</button>
             </div>

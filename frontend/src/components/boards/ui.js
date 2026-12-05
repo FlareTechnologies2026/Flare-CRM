@@ -46,7 +46,7 @@ export function LabelChip({ label, compact = false }) {
   }
   return (
     <span
-      className="inline-block max-w-full truncate rounded px-2 py-0.5 text-[11px] font-semibold leading-4"
+      className="inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
       style={{ background: c.bg, color: c.fg }}
       title={label.name || c.name}
     >
@@ -59,7 +59,7 @@ const DUE_STYLES = {
   complete: 'bg-flare-green text-green-950',
   overdue: 'bg-flare-red text-white',
   soon: 'bg-amber-400 text-amber-950',
-  later: 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'
+  later: 'bg-slate-900/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-100'
 };
 
 // Never colour alone: the state is also in the text, the icon and the aria-label.
@@ -70,7 +70,7 @@ export function DueBadge({ card, now, showLabel = false }) {
   const text = formatDue(card.deadline, now);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${DUE_STYLES[state]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${DUE_STYLES[state]}`}
       aria-label={`${DUE_LABEL[state]}: ${text}`}
       title={`${DUE_LABEL[state]}: ${text}`}
     >
@@ -114,9 +114,9 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
   return (
     <Modal isOpen={open} onClose={onCancel} title={title} size="sm">
       <p className="text-sm text-gray-600 dark:text-gray-300 whitespace-pre-line">{message}</p>
-      <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <button type="button" className="btn btn-secondary w-full" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button type="button" className={`btn w-full ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
           {busy ? 'Working…' : confirmLabel}
         </button>
       </div>
@@ -125,5 +125,5 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
 }
 
 export function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700 ${className}`} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded-2xl bg-white/60 dark:bg-white/[0.06] ${className}`} aria-hidden="true" />;
 }
