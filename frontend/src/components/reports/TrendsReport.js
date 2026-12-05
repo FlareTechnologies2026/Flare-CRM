@@ -38,7 +38,7 @@ const BarWithTable = ({ title, ariaLabel, labels, values, tooltips, target, perc
     ],
   };
   return (
-    <figure className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+    <figure className="glass space-y-2 rounded-3xl p-4">
       <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">{title}</figcaption>
       <div className="h-56" role="img" aria-label={ariaLabel}><Chart type="bar" data={data} options={options} /></div>
       {skipNote && <p className="text-xs text-gray-500 dark:text-gray-400">{skipNote}</p>}
@@ -141,7 +141,7 @@ const TrendsReport = ({ state, setState }) => {
                     {data.grid.periods.map((p) => <th key={p.key} scope="col" className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{p.label}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800">
+                <tbody className="divide-y divide-white/70 dark:divide-white/[0.06]">
                   {data.grid.rows.length === 0 && <tr><td colSpan={data.grid.periods.length + 1} className="px-3 py-6 text-center text-gray-500">No results in these periods.</td></tr>}
                   {data.grid.rows.map((r) => (
                     <tr key={r.id}>

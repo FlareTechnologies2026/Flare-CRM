@@ -12,8 +12,11 @@ const { getPeriod, listPeriods } = require('./periods');
 const { evaluate, LATE_ENTRY_GRACE_DAYS } = require('./status');
 const { CATALOGUE } = require('./metrics');
 const { bucketOf, severityOf } = require('./buckets');
+const { pointsFor } = require('./points');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A period that ended below target can carry a retrospective (services/kpi/retrospectives.js)
+const RETRO_STATUSES = ['missed', 'partial', 'not_reported'];
 const key = (id) => String(id);
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 
@@ -157,6 +160,12 @@ function canEditResult(viewer, result, def, now) {
   return now.getTime() < new Date(result.periodEnd).getTime() + LATE_ENTRY_GRACE_DAYS * DAY_MS;
 }
 
+// The owner or a KPI manager may write the retrospective of a closed period that ended below target
+function canRetro(viewer, result, status) {
+  if (!viewer || result.state !== 'closed' || !RETRO_STATUSES.includes(status)) return false;
+  return isManager(viewer) || key(result.owner) === key(viewer._id);
+}
+
 // Turn stored results into view models (the only shape the API returns for a result).
 // ctx: { viewer, defs: Map, owners: Map } (defs/owners are loaded here when not supplied)
 async function resolve(results, now = new Date(), ctx = {}) {
@@ -165,7 +174,7 @@ async function resolve(results, now = new Date(), ctx = {}) {
   let people = ctx.owners;
   if (!people) {
     const ids = new Set();
-    results.forEach((r) => { ids.add(key(r.owner)); if (r.lastUpdatedBy) ids.add(key(r.lastUpdatedBy)); });
+    results.forEach((r) => { ids.add(key(r.owner)); if (r.lastUpdatedBy) ids.add(key(r.lastUpdatedBy)); if (r.retrospective && r.retrospective.by) ids.add(key(r.retrospective.by)); });
     people = new Map((await User.find({ _id: { $in: [...ids] } }).select('firstName lastName jobRole').lean()).map((u) => [key(u._id), u]));
   }
   const actuals = await computeActuals(results, defsById, now, { live: true });
@@ -186,7 +195,7 @@ async function resolve(results, now = new Date(), ctx = {}) {
     const status = unavailable ? 'unavailable' : (r.state === 'closed' && r.status ? r.status : ev.status);
     const period = getPeriod(r.frequency, r.periodStart);
     const owner = people.get(key(r.owner));
-    return {
+    const row = {
       id: key(r._id),
       assignmentId: key(r.assignment),
       owner: owner ? userView(owner) : (showDeleted ? DELETED_USER : null),
@@ -214,8 +223,14 @@ async function resolve(results, now = new Date(), ctx = {}) {
       lastUpdatedAt: r.lastUpdatedAt || null,
       lastUpdatedBy: r.lastUpdatedBy ? userView(people.get(key(r.lastUpdatedBy))) : null,
       closedAt: r.closedAt || null,
-      canEdit: canEditResult(ctx.viewer, r, def, now)
+      canEdit: canEditResult(ctx.viewer, r, def, now),
+      retrospective: r.retrospective && r.retrospective.text
+        ? { text: r.retrospective.text, at: r.retrospective.at, by: userView(people.get(key(r.retrospective.by))) }
+        : null,
+      canRetro: canRetro(ctx.viewer, r, status)
     };
+    row.points = pointsFor(row); // leaderboard points (services/kpi/points.js); null when the result can't be judged yet
+    return row;
   });
 }
 
@@ -472,6 +487,7 @@ async function assignmentDetail(viewer, assignmentId, { history = 12, period: pe
 
   const owner = await User.findById(assignment.owner).select('firstName lastName jobRole').lean();
   const metric = def.source === 'auto' ? CATALOGUE[def.metricKey] : null;
+  const events = await require('./events').list({ definitionId: def._id, from: periods[periods.length - 1].start, to: periods[0].end });
   return {
     assignment: { id: key(assignment._id), owner: owner ? userView(owner) : (canViewAll(viewer) ? DELETED_USER : null), target: assignment.target == null ? null : assignment.target, origin: assignment.origin, isActive: assignment.isActive, startedAt: assignment.startedAt, endedAt: assignment.endedAt },
     definition: {
@@ -484,12 +500,13 @@ async function assignmentDetail(viewer, assignmentId, { history = 12, period: pe
     selected: selectedRow,
     history: rows,
     entries,
-    sourceRecords
+    sourceRecords,
+    events
   };
 }
 
 module.exports = {
-  isManager, canViewAll,
+  RETRO_STATUSES, isManager, canViewAll,
   ensureResult, ensureForAssignments, ensureCurrentPeriods, closeDuePeriods,
   resolve, listForOwners, listForPeriods, historyStart, addEntry, assignmentDetail, byAttention
 };

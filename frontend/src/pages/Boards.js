@@ -20,12 +20,12 @@ function BoardTile({ board, onToggleStar }) {
     <div className="group relative">
       <Link
         to={`/boards/${board._id}`}
-        className="block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-gray-700 dark:bg-gray-800 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        className="glass block overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        style={{ backgroundImage: `linear-gradient(150deg, ${hex}26, transparent 60%)` }}
       >
-        <div className="h-2" style={{ background: hex }} aria-hidden="true" />
-        <div className="space-y-3 p-4">
+        <div className="space-y-4 p-5">
           <div>
-            <h3 className="truncate pr-6 font-semibold text-gray-900 dark:text-white">{board.name}</h3>
+            <h3 className="flex items-center gap-2 truncate pr-6 font-semibold tracking-tight text-ink dark:text-white"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: hex }} aria-hidden="true" />{board.name}</h3>
             <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-gray-500 dark:text-gray-400">
               <BuildingOfficeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {board.client?.companyName || 'No client'}
@@ -34,7 +34,7 @@ function BoardTile({ board, onToggleStar }) {
           <div className="flex items-center justify-between gap-2">
             <AvatarStack users={members} max={4} />
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-gray-600 dark:text-gray-300">{board.openCards} open</span>
+              <span className="rounded-full bg-slate-900/[0.06] px-2 py-0.5 font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{board.openCards} open</span>
               {board.overdueCards > 0 && (
                 <span className="inline-flex items-center gap-1 font-semibold text-flare-red">
                   <ExclamationTriangleIcon className="h-3.5 w-3.5" aria-hidden="true" />{board.overdueCards} overdue
@@ -49,7 +49,7 @@ function BoardTile({ board, onToggleStar }) {
         onClick={() => onToggleStar(board)}
         aria-label={board.starred ? `Unstar ${board.name}` : `Star ${board.name}`}
         aria-pressed={board.starred}
-        className={`absolute right-2 top-4 rounded p-1 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${board.starred ? 'text-flare-yellow' : 'text-gray-400 opacity-0 hover:text-flare-yellow group-hover:opacity-100'}`}
+        className={`absolute right-3 top-4 rounded-full p-1 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${board.starred ? 'text-flare-yellow' : 'text-gray-400 opacity-0 hover:text-flare-yellow group-hover:opacity-100'}`}
       >
         {board.starred ? <StarSolid className="h-5 w-5" /> : <StarOutline className="h-5 w-5" />}
       </button>

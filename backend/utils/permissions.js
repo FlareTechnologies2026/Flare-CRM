@@ -10,13 +10,13 @@ const PERMISSIONS = [
   'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
   'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
   'leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override',
-  'reports.view', 'reports.export',
+  'reports.view', 'reports.export', 'reports.send',
   'team.view', 'team.manage',
   'settings.view', 'settings.manage',
   'users.view', 'users.create', 'users.edit', 'users.delete',
   'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
   'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
-  'kpis.view_all', 'kpis.manage',
+  'kpis.view_all', 'kpis.manage', 'kpis.review',
   'agreements.view', 'agreements.create', 'agreements.delete'
 ];
 

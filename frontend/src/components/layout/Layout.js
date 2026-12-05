@@ -1,32 +1,26 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
-import { getTheme } from '../../theme/roleThemes';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import IconRail from './IconRail';
+import MobileTabBar from './MobileTabBar';
+import PageTransition from './PageTransition';
 
+// The app shell: glass top bar, icon rail (desktop), drawer + bottom bar (phones), and the animated page.
+// The body carries the background wash (index.css), so the shell itself stays transparent.
 const Layout = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user } = useAuth();
-  const { isDarkMode } = useTheme();
-  const theme = getTheme(user?.role, isDarkMode);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
-    <div className="flex h-screen" style={{ background: theme.pageBg }}>
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-20 bg-black bg-opacity-60 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex flex-col flex-1 overflow-hidden lg:ml-72">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-6" style={{ background: theme.pageBg }}>
-          <Outlet />
-        </main>
-      </div>
+    <div className="min-h-screen">
+      <Header onMenuClick={() => setDrawerOpen(true)} />
+      <IconRail />
+      <Sidebar isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <main className="px-4 pb-28 pt-5 sm:px-6 lg:pb-8 lg:pl-24 lg:pr-8">
+        {/* Pages may render their title here (createPortal into #header-page-title) */}
+        <div id="header-page-title" className="mb-1 empty:hidden" />
+        <PageTransition />
+      </main>
+      <MobileTabBar onMore={() => setDrawerOpen(true)} />
     </div>
   );
 };

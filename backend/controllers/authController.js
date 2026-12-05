@@ -152,6 +152,18 @@ exports.updateDetails = asyncHandler(async (req, res, next) => {
   });
 });
 
+// @desc    Update the signed-in person's own email preferences
+// @route   PUT /api/auth/preferences
+// @access  Private (only ever changes the caller's own record)
+exports.updatePreferences = asyncHandler(async (req, res) => {
+  const user = await User.findByIdAndUpdate(
+    req.user.id,
+    { kpiReminderEmails: req.body.kpiReminderEmails },
+    { new: true, runValidators: true }
+  );
+  res.status(200).json({ success: true, data: user });
+});
+
 // @desc    Update password
 // @route   PUT /api/auth/updatepassword
 // @access  Private

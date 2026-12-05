@@ -199,7 +199,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
           </p>
         </div>
 
-        {submitError && <p className="rounded-md bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{submitError}</p>}
+        {submitError && <p className="rounded-2xl bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{submitError}</p>}
 
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>Cancel</button>

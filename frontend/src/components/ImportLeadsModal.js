@@ -162,7 +162,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
       <ol className="flex items-center gap-2 mb-5 text-sm" aria-label="Import steps">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? 'step' : undefined} className={`flex items-center gap-2 ${i === step ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${i <= step ? 'bg-primary-700 text-white' : 'bg-gray-200 dark:bg-gray-700'}`}>{i + 1}</span>
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${i <= step ? 'bg-ink text-white dark:bg-white dark:text-ink' : 'border border-ink-line bg-white text-slate-500 dark:border-white/10 dark:bg-white/[0.06]'}`}>{i + 1}</span>
             <span className={i === step ? '' : 'hidden sm:inline'}>{label}</span>
             {i < STEPS.length - 1 && <span aria-hidden="true" className="text-gray-400">/</span>}
           </li>
@@ -196,7 +196,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
             <div className="flex flex-wrap gap-2">
               {services.map((s) => {
                 const on = defaults.servicesInterested.includes(s._id);
-                return <button key={s._id} type="button" aria-pressed={on} onClick={() => toggleService(s._id)} className={`min-h-[36px] px-3 rounded-lg text-sm font-medium border ${on ? 'bg-primary-700 text-white border-primary-700' : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border-gray-300 dark:border-gray-600'}`}>{s.name}</button>;
+                return <button key={s._id} type="button" aria-pressed={on} onClick={() => toggleService(s._id)} className={`min-h-[36px] rounded-full border px-4 text-sm font-medium transition-all ${on ? 'border-ink bg-ink text-white shadow-pill dark:border-white dark:bg-white dark:text-ink' : 'border-ink-line bg-white/80 text-ink hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'}`}>{s.name}</button>;
               })}
             </div>
             {errors.servicesInterested && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.servicesInterested}</p>}
@@ -205,7 +205,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
             <input {...describe('imp-close', { error: errors.expectedCloseDate })} type="date" min={todayKey()} value={defaults.expectedCloseDate} onChange={(e) => setDefault({ expectedCloseDate: e.target.value })} className="input sm:max-w-xs" />
           </Field>
           <FollowUpPicker id="imp-next" value={defaults.nextFollowUpDate} onChange={(v) => setDefault({ nextFollowUpDate: v })} error={errors.nextFollowUpDate} />
-          <div className="flex justify-between gap-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-between gap-3 pt-2">
             <button type="button" onClick={reset} className="btn btn-secondary">Choose a different file</button>
             <button type="button" onClick={checkDefaults} className="btn btn-primary">Review rows</button>
           </div>
@@ -215,14 +215,14 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
       {step === 2 && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-            <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3"><p className="text-2xl font-bold text-green-800 dark:text-green-300">{review.valid.length}</p><p className="text-green-900 dark:text-green-200">ready to import</p></div>
-            <div className="rounded-lg bg-red-50 dark:bg-red-900/20 p-3"><p className="text-2xl font-bold text-red-800 dark:text-red-300">{review.rejected.length}</p><p className="text-red-900 dark:text-red-200">will be rejected</p></div>
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3"><p className="text-2xl font-bold text-amber-900 dark:text-amber-300">{review.repeats.length}</p><p className="text-amber-900 dark:text-amber-200">repeated inside the file</p></div>
+            <div className="rounded-2xl bg-green-50 dark:bg-green-900/20 p-3"><p className="text-2xl font-bold text-green-800 dark:text-green-300">{review.valid.length}</p><p className="text-green-900 dark:text-green-200">ready to import</p></div>
+            <div className="rounded-2xl bg-red-50 dark:bg-red-900/20 p-3"><p className="text-2xl font-bold text-red-800 dark:text-red-300">{review.rejected.length}</p><p className="text-red-900 dark:text-red-200">will be rejected</p></div>
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-900/20 p-3"><p className="text-2xl font-bold text-amber-900 dark:text-amber-300">{review.repeats.length}</p><p className="text-amber-900 dark:text-amber-200">repeated inside the file</p></div>
           </div>
           {review.rejected.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Rejected rows</h3>
-              <div className="max-h-56 overflow-auto border border-red-200 dark:border-red-800 rounded-lg">
+              <div className="max-h-56 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
                 <table className="min-w-full text-sm">
                   <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0"><tr className="text-left text-red-900 dark:text-red-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Why</th></tr></thead>
                   <tbody className="divide-y divide-red-100 dark:divide-red-900/40">
@@ -237,10 +237,10 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
               Possible duplicates inside the file: {review.repeats.slice(0, 6).map((r) => `row ${r.row} repeats row ${r.with} (${r.field})`).join(', ')}{review.repeats.length > 6 ? '...' : ''}. They are still imported, and flagged afterwards. Duplicates of leads already in the CRM are reported once the import finishes.
             </p>
           )}
-          <div className="max-h-56 overflow-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+          <div className="max-h-56 overflow-auto rounded-2xl border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
             <table className="min-w-full text-sm">
               <caption className="sr-only">Rows ready to import</caption>
-              <thead className="bg-gray-50 dark:bg-gray-700/50 sticky top-0"><tr className="text-left text-gray-700 dark:text-gray-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Company</th><th scope="col" className="px-3 py-2">Email</th><th scope="col" className="px-3 py-2">Source</th></tr></thead>
+              <thead className="sticky top-0 bg-[#f3f5f9] dark:bg-[#15171d]"><tr className="text-left text-gray-700 dark:text-gray-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Company</th><th scope="col" className="px-3 py-2">Email</th><th scope="col" className="px-3 py-2">Source</th></tr></thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                 {review.valid.map((r) => <tr key={r.rowNumber} className="text-gray-900 dark:text-gray-100"><td className="px-3 py-1.5">{r.rowNumber}</td><td className="px-3 py-1.5">{r.rawName}</td><td className="px-3 py-1.5">{r.fields.company}</td><td className="px-3 py-1.5">{r.fields.email}</td><td className="px-3 py-1.5">{sourceLabel(r.fields.source || defaults.source)}</td></tr>)}
               </tbody>
@@ -248,11 +248,11 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
           </div>
           {importing && (
             <div role="progressbar" aria-valuenow={progress.done} aria-valuemin={0} aria-valuemax={progress.total} aria-label="Import progress">
-              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2"><div className="bg-primary-700 h-2 rounded-full transition-all" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} /></div>
+              <div className="progress-bar w-full"><div className="progress-bar-fill" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} /></div>
               <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">Importing {progress.done} of {progress.total}...</p>
             </div>
           )}
-          <div className="flex justify-between gap-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-between gap-3 pt-2">
             <button type="button" disabled={importing} onClick={() => setStep(1)} className="btn btn-secondary">Back</button>
             <button type="button" disabled={importing || review.valid.length === 0} onClick={run} className="btn btn-primary">Import {review.valid.length} lead{review.valid.length === 1 ? '' : 's'}</button>
           </div>
@@ -268,7 +268,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
           </p>
           {result.duplicates.length > 0 && <p className="text-sm text-amber-900 dark:text-amber-200">Possible duplicates were imported and flagged. Use the "Possible duplicate" filter on the Leads page to review them.</p>}
           {result.rejected.length > 0 && (
-            <div className="max-h-56 overflow-auto border border-red-200 dark:border-red-800 rounded-lg">
+            <div className="max-h-56 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0"><tr className="text-left text-red-900 dark:text-red-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Why</th></tr></thead>
                 <tbody className="divide-y divide-red-100 dark:divide-red-900/40">
@@ -277,7 +277,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
               </table>
             </div>
           )}
-          <div className="flex justify-end gap-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-end gap-3 pt-2">
             {result.rejected.length > 0 && <button type="button" onClick={downloadRejected} className="btn btn-secondary inline-flex items-center"><ArrowDownTrayIcon className="h-4 w-4 mr-2" aria-hidden="true" />Download rejected rows</button>}
             <button type="button" onClick={close} className="btn btn-primary">Done</button>
           </div>

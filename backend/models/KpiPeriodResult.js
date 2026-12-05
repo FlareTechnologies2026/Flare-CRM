@@ -31,7 +31,16 @@ const kpiPeriodResultSchema = new Schema({
   closedAt: { type: Date },
   lastUpdatedAt: { type: Date },
   lastUpdatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
-  entries: { type: [entrySchema], default: [] }
+  entries: { type: [entrySchema], default: [] },
+  // A short "what happened / next step" note on a period that ended below target (services/kpi/retrospectives.js)
+  retrospective: {
+    type: new Schema({
+      text: { type: String, trim: true, maxlength: 500, required: true },
+      by: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+      at: { type: Date, required: true }
+    }, { _id: false }),
+    default: null
+  }
 }, { timestamps: true, minimize: false });
 
 kpiPeriodResultSchema.index({ assignment: 1, periodStart: 1 }, { unique: true });

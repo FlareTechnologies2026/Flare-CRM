@@ -17,7 +17,7 @@ const Table = ({ caption, head, children, empty }) => (
     <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
       <table className="w-full min-w-[32rem] text-sm">
         <thead className="bg-gray-50 dark:bg-gray-700/50"><tr>{head.map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-gray-100 bg-white dark:divide-gray-700 dark:bg-gray-800">
+        <tbody className="divide-y divide-white/70 dark:divide-white/[0.06]">
           {children}
           {empty && <tr><td colSpan={head.length} className="px-3 py-6 text-center text-gray-500">{empty}</td></tr>}
         </tbody>

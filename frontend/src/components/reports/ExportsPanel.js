@@ -33,7 +33,7 @@ const ExportsPanel = () => {
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-500 dark:text-gray-400">Download the current records as a CSV file. The KPI review has its own download in the KPI review report.</p>
-      <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800">
+      <ul className="glass divide-y divide-gray-100 rounded-3xl dark:divide-gray-700">
         {EXPORTS.map((e) => (
           <li key={e.type} className="flex items-center justify-between gap-3 px-4 py-3">
             <div>

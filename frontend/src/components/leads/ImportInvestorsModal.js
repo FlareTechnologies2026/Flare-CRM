@@ -96,7 +96,6 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
     URL.revokeObjectURL(url);
   };
 
-  const btn = 'px-4 py-2 text-sm font-medium rounded-lg';
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Import Investors from CSV" size="xl">
@@ -113,7 +112,7 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
           </ul>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={handleFile} className="hidden" />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg shadow-sm transition-all">
+            <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-primary">
               <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
               Choose CSV file
             </button>
@@ -132,9 +131,9 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
             <span className="font-semibold text-green-600 dark:text-green-400">{importable.length}</span> ready to import
             {skipped > 0 && <>, <span className="font-semibold text-amber-600 dark:text-amber-400">{skipped}</span> will be skipped</>}.
           </div>
-          <div className="max-h-80 overflow-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+          <div className="max-h-80 overflow-auto rounded-2xl border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
             <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-700/50 sticky top-0">
+              <thead className="sticky top-0 bg-[#f3f5f9] dark:bg-[#15171d]">
                 <tr className="text-left text-gray-500 dark:text-gray-300">
                   <th className="px-3 py-2 font-medium">Name / company</th>
                   <th className="px-3 py-2 font-medium">Email</th>
@@ -156,11 +155,11 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
               </tbody>
             </table>
           </div>
-          <div className="flex justify-end gap-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-            <button type="button" onClick={reset} className={`${btn} text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700`}>
+          <div className="flex justify-end gap-3 pt-2">
+            <button type="button" onClick={reset} className="btn btn-secondary">
               Choose different file
             </button>
-            <button type="button" onClick={runImport} disabled={importable.length === 0} className={`${btn} text-white bg-primary-600 hover:bg-primary-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed`}>
+            <button type="button" onClick={runImport} disabled={importable.length === 0} className="btn btn-primary">
               Import {importable.length} investor{importable.length === 1 ? '' : 's'}
             </button>
           </div>
@@ -170,8 +169,8 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
       {stage === 'importing' && (
         <div className="space-y-3 py-4">
           <p className="text-sm text-gray-700 dark:text-gray-200">Importing {progress.done} / {progress.total}…</p>
-          <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-            <div className="bg-primary-600 h-2 rounded-full transition-all" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+          <div className="progress-bar w-full">
+            <div className="progress-bar-fill" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
           </div>
         </div>
       )}
@@ -184,7 +183,7 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
             {skipped > 0 && <>, <span className="font-semibold text-amber-600 dark:text-amber-400">{skipped}</span> skipped</>}.
           </p>
           {results.failed.length > 0 && (
-            <div className="max-h-64 overflow-auto border border-red-200 dark:border-red-800 rounded-lg">
+            <div className="max-h-64 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0">
                   <tr className="text-left text-red-700 dark:text-red-300"><th className="px-3 py-2 font-medium">Row</th><th className="px-3 py-2 font-medium">Reason</th></tr>
@@ -197,8 +196,8 @@ const ImportInvestorsModal = ({ isOpen, onClose, onComplete }) => {
               </table>
             </div>
           )}
-          <div className="flex justify-end gap-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-            <button type="button" onClick={() => { onComplete?.(); handleClose(); }} className={`${btn} text-white bg-primary-600 hover:bg-primary-700 shadow-sm`}>
+          <div className="flex justify-end gap-3 pt-2">
+            <button type="button" onClick={() => { onComplete?.(); handleClose(); }} className="btn btn-primary">
               Done
             </button>
           </div>

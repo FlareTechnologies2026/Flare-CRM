@@ -1,144 +1,36 @@
-// Role-based themes — Flare Technologies
-// Logo: Red #FF4500, Orange #FF8C00, Teal #00C9B1, Purple #7B2FBE
+// The app's colour theme, read by pages that style with inline values (getTheme(role, isDark)).
+// One monochrome "glass" look for every role: near-black ink for the active navigation, pills and accents in light
+// mode, near-white in dark mode; translucent white surfaces on a pale blue-grey wash. Role colours (from the logo) are
+// no longer used for chrome; the keys stay so every caller keeps working.
+// `accent` must stay a 6-digit hex: callers append an alpha (`${theme.accent}18`).
 
-export const roleThemes = {
-  superadmin: {
-    sidebar: {
-      dark:  'linear-gradient(180deg, #0D0D1A 0%, #12102A 60%, #0D0D1A 100%)',
-      light: 'linear-gradient(180deg, #1a1a2e 0%, #16213e 60%, #1a1a2e 100%)',
-    },
-    sidebarBorder: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(255,255,255,0.1)' },
-    activeNav: 'linear-gradient(90deg, #FF4500, #FF8C00, #FFD700)',
-    activeNavShadow: 'rgba(255,69,0,0.3)',
-    activeNavText: '#fff',
-    accent: '#E84000',           // darker orange — readable on both bg
-    accentLight: '#FF6B35',      // lighter for dark bg icons
-    headerBg: { dark: '#0D0D1A', light: '#ffffff' },
-    headerBorder: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(0,0,0,0.08)' },
-    avatarBg: 'linear-gradient(135deg, #FF4500, #FF8C00)',
-    avatarText: '#fff',
-    cardBg: { dark: '#13111F', light: '#ffffff' },
-    cardBorder: { dark: 'rgba(255,255,255,0.07)', light: 'rgba(0,0,0,0.09)' },
-    pageBg: { dark: '#0D0D1A', light: '#f5f5f7' },
-    rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(0,0,0,0.03)' },
-    textPrimary: { dark: '#ffffff', light: '#111111' },
-    textSecondary: { dark: 'rgba(255,255,255,0.45)', light: 'rgba(0,0,0,0.55)' },
-    textMuted: { dark: 'rgba(255,255,255,0.25)', light: 'rgba(0,0,0,0.35)' },
-    chartTick: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(0,0,0,0.45)' },
-    chartGrid: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(0,0,0,0.06)' },
-    iconBg: { dark: 'rgba(255,69,0,0.15)', light: 'rgba(255,69,0,0.1)' },
-    label: 'superadmin',
-  },
-  sales: {
-    sidebar: {
-      dark:  'linear-gradient(180deg, #1A0A05 0%, #2D1205 60%, #1A0A05 100%)',
-      light: 'linear-gradient(180deg, #2D1205 0%, #3d1a07 60%, #2D1205 100%)',
-    },
-    sidebarBorder: { dark: 'rgba(255,107,53,0.12)', light: 'rgba(255,107,53,0.15)' },
-    activeNav: 'linear-gradient(90deg, #FF4500, #FF6B35)',
-    activeNavShadow: 'rgba(255,69,0,0.3)',
-    activeNavText: '#fff',
-    accent: '#D93B00',
-    accentLight: '#FF6B35',
-    headerBg: { dark: '#1A0A05', light: '#ffffff' },
-    headerBorder: { dark: 'rgba(255,107,53,0.1)', light: 'rgba(0,0,0,0.08)' },
-    avatarBg: 'linear-gradient(135deg, #FF4500, #FF6B35)',
-    avatarText: '#fff',
-    cardBg: { dark: '#1E0D07', light: '#ffffff' },
-    cardBorder: { dark: 'rgba(255,107,53,0.1)', light: 'rgba(0,0,0,0.09)' },
-    pageBg: { dark: '#1A0A05', light: '#fff8f5' },
-    rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(0,0,0,0.03)' },
-    textPrimary: { dark: '#ffffff', light: '#111111' },
-    textSecondary: { dark: 'rgba(255,255,255,0.45)', light: 'rgba(0,0,0,0.55)' },
-    textMuted: { dark: 'rgba(255,255,255,0.25)', light: 'rgba(0,0,0,0.35)' },
-    chartTick: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(0,0,0,0.45)' },
-    chartGrid: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(0,0,0,0.06)' },
-    iconBg: { dark: 'rgba(255,69,0,0.15)', light: 'rgba(255,69,0,0.1)' },
-    label: 'sales',
-  },
-  developer: {
-    sidebar: {
-      dark:  'linear-gradient(180deg, #021A18 0%, #042E2A 60%, #021A18 100%)',
-      light: 'linear-gradient(180deg, #042E2A 0%, #063d38 60%, #042E2A 100%)',
-    },
-    sidebarBorder: { dark: 'rgba(0,201,177,0.12)', light: 'rgba(0,201,177,0.15)' },
-    activeNav: 'linear-gradient(90deg, #00C9B1, #0099FF)',
-    activeNavShadow: 'rgba(0,201,177,0.3)',
-    activeNavText: '#fff',
-    accent: '#009984',
-    accentLight: '#00C9B1',
-    headerBg: { dark: '#021A18', light: '#ffffff' },
-    headerBorder: { dark: 'rgba(0,201,177,0.1)', light: 'rgba(0,0,0,0.08)' },
-    avatarBg: 'linear-gradient(135deg, #00C9B1, #0099FF)',
-    avatarText: '#fff',
-    cardBg: { dark: '#031F1C', light: '#ffffff' },
-    cardBorder: { dark: 'rgba(0,201,177,0.1)', light: 'rgba(0,0,0,0.09)' },
-    pageBg: { dark: '#021A18', light: '#f0fffe' },
-    rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(0,0,0,0.03)' },
-    textPrimary: { dark: '#ffffff', light: '#111111' },
-    textSecondary: { dark: 'rgba(255,255,255,0.45)', light: 'rgba(0,0,0,0.55)' },
-    textMuted: { dark: 'rgba(255,255,255,0.25)', light: 'rgba(0,0,0,0.35)' },
-    chartTick: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(0,0,0,0.45)' },
-    chartGrid: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(0,0,0,0.06)' },
-    iconBg: { dark: 'rgba(0,201,177,0.15)', light: 'rgba(0,153,132,0.1)' },
-    label: 'developer',
-  },
-  fte: {
-    // Reuses the 'developer' theme's values as a starting point — see buildspec-14
-    sidebar: {
-      dark:  'linear-gradient(180deg, #021A18 0%, #042E2A 60%, #021A18 100%)',
-      light: 'linear-gradient(180deg, #042E2A 0%, #063d38 60%, #042E2A 100%)',
-    },
-    sidebarBorder: { dark: 'rgba(0,201,177,0.12)', light: 'rgba(0,201,177,0.15)' },
-    activeNav: 'linear-gradient(90deg, #00C9B1, #0099FF)',
-    activeNavShadow: 'rgba(0,201,177,0.3)',
-    activeNavText: '#fff',
-    accent: '#009984',
-    accentLight: '#00C9B1',
-    headerBg: { dark: '#021A18', light: '#ffffff' },
-    headerBorder: { dark: 'rgba(0,201,177,0.1)', light: 'rgba(0,0,0,0.08)' },
-    avatarBg: 'linear-gradient(135deg, #00C9B1, #0099FF)',
-    avatarText: '#fff',
-    cardBg: { dark: '#031F1C', light: '#ffffff' },
-    cardBorder: { dark: 'rgba(0,201,177,0.1)', light: 'rgba(0,0,0,0.09)' },
-    pageBg: { dark: '#021A18', light: '#f0fffe' },
-    rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(0,0,0,0.03)' },
-    textPrimary: { dark: '#ffffff', light: '#111111' },
-    textSecondary: { dark: 'rgba(255,255,255,0.45)', light: 'rgba(0,0,0,0.55)' },
-    textMuted: { dark: 'rgba(255,255,255,0.25)', light: 'rgba(0,0,0,0.35)' },
-    chartTick: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(0,0,0,0.45)' },
-    chartGrid: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(0,0,0,0.06)' },
-    iconBg: { dark: 'rgba(0,201,177,0.15)', light: 'rgba(0,153,132,0.1)' },
-    label: 'fte',
-  },
-  intern: {
-    sidebar: {
-      dark:  'linear-gradient(180deg, #0F0A1F 0%, #1A1035 60%, #0F0A1F 100%)',
-      light: 'linear-gradient(180deg, #1A1035 0%, #241848 60%, #1A1035 100%)',
-    },
-    sidebarBorder: { dark: 'rgba(123,47,190,0.15)', light: 'rgba(123,47,190,0.18)' },
-    activeNav: 'linear-gradient(90deg, #7B2FBE, #A855F7)',
-    activeNavShadow: 'rgba(123,47,190,0.3)',
-    activeNavText: '#fff',
-    accent: '#7B2FBE',
-    accentLight: '#A855F7',
-    headerBg: { dark: '#0F0A1F', light: '#ffffff' },
-    headerBorder: { dark: 'rgba(123,47,190,0.1)', light: 'rgba(0,0,0,0.08)' },
-    avatarBg: 'linear-gradient(135deg, #7B2FBE, #A855F7)',
-    avatarText: '#fff',
-    cardBg: { dark: '#130E25', light: '#ffffff' },
-    cardBorder: { dark: 'rgba(123,47,190,0.1)', light: 'rgba(0,0,0,0.09)' },
-    pageBg: { dark: '#0F0A1F', light: '#faf5ff' },
-    rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(0,0,0,0.03)' },
-    textPrimary: { dark: '#ffffff', light: '#111111' },
-    textSecondary: { dark: 'rgba(255,255,255,0.45)', light: 'rgba(0,0,0,0.55)' },
-    textMuted: { dark: 'rgba(255,255,255,0.25)', light: 'rgba(0,0,0,0.35)' },
-    chartTick: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(0,0,0,0.45)' },
-    chartGrid: { dark: 'rgba(255,255,255,0.05)', light: 'rgba(0,0,0,0.06)' },
-    iconBg: { dark: 'rgba(123,47,190,0.15)', light: 'rgba(123,47,190,0.1)' },
-    label: 'intern',
-  },
+const MONO = {
+  sidebar: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(255,255,255,0.55)' },
+  sidebarBorder: { dark: 'rgba(255,255,255,0.08)', light: 'rgba(255,255,255,0.7)' },
+  activeNav: { dark: '#f2f3f5', light: '#111318' },
+  activeNavShadow: { dark: 'rgba(0,0,0,0.5)', light: 'rgba(17,19,24,0.35)' },
+  activeNavText: { dark: '#111318', light: '#ffffff' },
+  accent: '#111318',            // light mode
+  accentLight: '#e9ebf0',       // dark mode
+  headerBg: { dark: 'rgba(12,13,17,0.6)', light: 'rgba(238,241,246,0.65)' },
+  headerBorder: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(255,255,255,0.7)' },
+  avatarBg: { dark: '#f2f3f5', light: '#111318' },
+  avatarText: { dark: '#111318', light: '#ffffff' },
+  cardBg: { dark: 'rgba(255,255,255,0.04)', light: 'rgba(255,255,255,0.72)' },
+  cardBorder: { dark: 'rgba(255,255,255,0.08)', light: 'rgba(255,255,255,0.75)' },
+  pageBg: { dark: 'transparent', light: 'transparent' }, // the body carries the wash (src/index.css --page-wash)
+  rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(255,255,255,0.55)' },
+  textPrimary: { dark: '#ffffff', light: '#111318' },
+  textSecondary: { dark: 'rgba(255,255,255,0.55)', light: 'rgba(17,19,24,0.55)' },
+  textMuted: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(17,19,24,0.35)' },
+  chartTick: { dark: 'rgba(255,255,255,0.35)', light: 'rgba(17,19,24,0.45)' },
+  chartGrid: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(17,19,24,0.06)' },
+  iconBg: { dark: 'rgba(255,255,255,0.08)', light: 'rgba(17,19,24,0.06)' }
 };
+
+export const roleThemes = Object.fromEntries(
+  ['superadmin', 'sales', 'developer', 'fte', 'intern'].map((label) => [label, { ...MONO, label }])
+);
 
 export const getTheme = (role, isDark = true) => {
   const t = roleThemes[role] || roleThemes.intern;
@@ -146,21 +38,25 @@ export const getTheme = (role, isDark = true) => {
   return {
     ...t,
     // resolved flat values
-    sidebar:        r('sidebar'),
-    sidebarBorder:  r('sidebarBorder'),
-    headerBg:       r('headerBg'),
-    headerBorder:   r('headerBorder'),
-    cardBg:         r('cardBg'),
-    cardBorder:     r('cardBorder'),
-    pageBg:         r('pageBg'),
-    rowBg:          r('rowBg'),
-    textPrimary:    r('textPrimary'),
-    textSecondary:  r('textSecondary'),
-    textMuted:      r('textMuted'),
-    chartTick:      r('chartTick'),
-    chartGrid:      r('chartGrid'),
-    iconBg:         r('iconBg'),
-    // accent: use darker version in light mode for readability
-    accent: isDark ? t.accentLight : t.accent,
+    sidebar: r('sidebar'),
+    sidebarBorder: r('sidebarBorder'),
+    activeNav: r('activeNav'),
+    activeNavShadow: r('activeNavShadow'),
+    activeNavText: r('activeNavText'),
+    headerBg: r('headerBg'),
+    headerBorder: r('headerBorder'),
+    avatarBg: r('avatarBg'),
+    avatarText: r('avatarText'),
+    cardBg: r('cardBg'),
+    cardBorder: r('cardBorder'),
+    pageBg: r('pageBg'),
+    rowBg: r('rowBg'),
+    textPrimary: r('textPrimary'),
+    textSecondary: r('textSecondary'),
+    textMuted: r('textMuted'),
+    chartTick: r('chartTick'),
+    chartGrid: r('chartGrid'),
+    iconBg: r('iconBg'),
+    accent: isDark ? t.accentLight : t.accent
   };
 };

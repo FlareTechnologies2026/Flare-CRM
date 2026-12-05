@@ -14,7 +14,7 @@ function MenuItem({ children, onClick, danger = false }) {
         <button
           type="button"
           onClick={onClick}
-          className={`block w-full px-3 py-1.5 text-left text-sm ${active ? 'bg-gray-100 dark:bg-gray-700' : ''} ${danger ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-200'}`}
+          className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''} ${danger ? 'text-red-600 dark:text-red-400' : 'text-ink dark:text-slate-200'}`}
         >
           {children}
         </button>
@@ -45,7 +45,7 @@ function ListTitle({ list, canEdit, onRename }) {
           type="button"
           disabled={!canEdit}
           onClick={() => setEditing(true)}
-          className="w-full truncate rounded px-1.5 py-0.5 text-left text-sm font-semibold text-gray-900 hover:bg-gray-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-default disabled:hover:bg-transparent dark:text-white dark:hover:bg-gray-700"
+          className="w-full truncate rounded-full px-2 py-0.5 text-left text-sm font-semibold text-current hover:bg-slate-900/[0.05] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-white/[0.08]"
           title={canEdit ? 'Rename list' : list.name}
         >
           {list.name}
@@ -56,7 +56,7 @@ function ListTitle({ list, canEdit, onRename }) {
   return (
     <input
       ref={input}
-      className="input min-w-0 flex-1 py-0.5 text-sm font-semibold"
+      className="input min-w-0 flex-1 !py-0.5 text-sm font-semibold"
       value={value}
       maxLength={80}
       aria-label="List name"
@@ -93,7 +93,7 @@ export function AddCardComposer({ list, onAdd, onClose }) {
     <div className="space-y-2 px-1 pb-1">
       <textarea
         ref={ref}
-        className="input w-full resize-none text-sm"
+        className="input w-full resize-none rounded-2xl text-sm"
         rows={2}
         placeholder="Enter a title for this card…"
         aria-label="Card title"
@@ -114,15 +114,15 @@ export function AddCardComposer({ list, onAdd, onClose }) {
       )}
       {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex items-center gap-2">
-        <button type="button" className="btn btn-primary px-3 py-1 text-sm" onClick={submit} disabled={busy}>Add card</button>
-        <button type="button" className="text-sm text-gray-500 hover:underline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-primary !px-4 !py-1.5" onClick={submit} disabled={busy}>Add card</button>
+        <button type="button" className="btn btn-ghost !px-3 !py-1.5" onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
 }
 
 export default function ListColumn({
-  list, cards, totalCards, labels, perms, filtering, canDrag, busyIds, now, composerOpen,
+  list, cards, totalCards, labels, perms, filtering, canDrag, busyIds, now, composerOpen, isTarget = false, landedId = null,
   onOpenComposer, onCloseComposer, onAddCard, onOpenCard, onToggleComplete,
   onRename, onToggleFlag, onArchive, onMoveDialog, onFocusList
 }) {
@@ -143,21 +143,29 @@ export default function ListColumn({
       data-list-id={list._id}
       onMouseEnter={() => onFocusList(list._id)}
       onFocusCapture={() => onFocusList(list._id)}
-      className={`flex max-h-full w-[85vw] shrink-0 snap-center flex-col rounded-xl bg-gray-100 shadow-sm dark:bg-gray-900/60 sm:w-[272px] ${isDragging ? 'opacity-50' : ''}`}
+      className={`flex max-h-full w-[85vw] shrink-0 snap-center flex-col rounded-[26px] border backdrop-blur-md transition-[background-color,box-shadow,border-color] duration-300 sm:w-[272px] ${
+        isTarget ? 'border-primary-200 bg-primary-50/70 shadow-lift ring-2 ring-primary-300/70 dark:border-primary-400/30 dark:bg-primary-500/10' : 'border-white/70 bg-white/45 shadow-glass dark:border-white/[0.06] dark:bg-white/[0.03] dark:shadow-glass-dark'
+      } ${isDragging ? 'opacity-50' : ''}`}
     >
-      <header className="flex items-center gap-1 px-2 pb-1 pt-2" {...(perms.canAdminBoard && !filtering ? { ...attributes, ...listeners } : {})}>
-        {perms.canAdminBoard && !filtering && <Bars2Icon className="h-4 w-4 shrink-0 cursor-grab text-gray-400" aria-hidden="true" />}
+      {/* The pill header (the video's "New Cases"); it turns ink while a card from another list is over this one */}
+      <header
+        className={`mx-2 mt-2 flex items-center gap-1 rounded-full border py-1 pl-2 pr-1 transition-colors duration-300 ${
+          isTarget ? 'border-ink bg-ink text-white dark:border-white dark:bg-white dark:text-ink' : 'border-white/80 bg-white/75 text-ink dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-white'
+        }`}
+        {...(perms.canAdminBoard && !filtering ? { ...attributes, ...listeners } : {})}
+      >
+        {perms.canAdminBoard && !filtering && <Bars2Icon className="h-4 w-4 shrink-0 cursor-grab opacity-50" aria-hidden="true" />}
         <ListTitle list={list} canEdit={perms.canAdminBoard} onRename={onRename} />
         {list.completesCards && <span title="Cards moved here are complete" aria-label="Completion list"><CheckBadgeIcon className="h-4 w-4 text-flare-green" /></span>}
         {list.requireDueDate && <span title="A due date is required" aria-label="Due date required"><ClockIcon className="h-4 w-4 text-amber-500" /></span>}
-        <span className="px-1 text-xs text-gray-500 dark:text-gray-400" aria-label={`${countText} cards`}>{countText}</span>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${isTarget ? 'bg-white/20' : 'bg-slate-900/[0.06] text-slate-600 dark:bg-white/10 dark:text-slate-300'}`} aria-label={`${countText} cards`}>{countText}</span>
         {(perms.canEditCards || perms.canAdminBoard) && (
           <Menu as="div" className="relative">
-            <Menu.Button className="icon-btn" aria-label={`List actions for ${list.name}`} onPointerDown={(e) => e.stopPropagation()}>
+            <Menu.Button className={`icon-btn !h-8 !w-8 ${isTarget ? '!border-transparent !bg-white/15 !text-current' : ''}`} aria-label={`List actions for ${list.name}`} onPointerDown={(e) => e.stopPropagation()}>
               <EllipsisHorizontalIcon className="h-5 w-5" />
             </Menu.Button>
             <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition ease-in duration-75" leaveFrom="opacity-100" leaveTo="opacity-0">
-              <Menu.Items className="absolute right-0 z-30 mt-1 w-56 origin-top-right rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none dark:bg-gray-800 dark:ring-white/10">
+              <Menu.Items className="absolute right-0 z-30 mt-2 w-60 origin-top-right rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-[#1b1d24]/95">
                 {perms.canEditCards && <MenuItem onClick={() => onOpenComposer(list._id)}>Add card</MenuItem>}
                 {perms.canAdminBoard && <MenuItem onClick={() => onMoveDialog(list)}>Move list…</MenuItem>}
                 {perms.canAdminBoard && (
@@ -177,7 +185,7 @@ export default function ListColumn({
         )}
       </header>
 
-      <div ref={setDropRef} className="board-scrollbar min-h-[2.5rem] flex-1 space-y-2 overflow-y-auto px-2 py-1">
+      <div ref={setDropRef} className="board-scrollbar min-h-[2.5rem] flex-1 space-y-2 overflow-y-auto px-2 pb-1 pt-2.5">
         <SortableContext items={cards.map((c) => c._id)} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
             <CardTile
@@ -187,13 +195,14 @@ export default function ListColumn({
               now={now}
               canEdit={perms.canEditCards}
               canDrag={canDrag && perms.canEditCards && !(busyIds && busyIds.has(card._id))}
+              landed={landedId === card._id}
               onOpen={onOpenCard}
               onToggleComplete={onToggleComplete}
             />
           ))}
         </SortableContext>
         {cards.length === 0 && !composerOpen && (
-          <p className="px-1 py-2 text-center text-xs text-gray-500 dark:text-gray-400">{filtering ? 'No matching cards' : 'No cards yet'}</p>
+          <p className="rounded-2xl border border-dashed border-slate-300/80 px-1 py-3 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{filtering ? 'No matching cards' : 'No cards yet'}</p>
         )}
       </div>
 
@@ -202,7 +211,7 @@ export default function ListColumn({
           <AddCardComposer list={list} onAdd={onAddCard} onClose={onCloseComposer} />
         ) : (
           perms.canEditCards && (
-            <button type="button" onClick={() => onOpenComposer(list._id)} className="flex w-full items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-300 dark:hover:bg-gray-700">
+            <button type="button" onClick={() => onOpenComposer(list._id)} className="flex w-full items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-white/80 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white">
               <PlusIcon className="h-4 w-4" /> Add a card
             </button>
           )

@@ -58,11 +58,11 @@ function describe(a, board) {
 function Pop({ label, icon: Icon, children, disabled }) {
   return (
     <Popover className="relative">
-      <Popover.Button disabled={disabled} className="btn btn-secondary inline-flex items-center gap-1 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50">
+      <Popover.Button disabled={disabled} className="btn btn-secondary inline-flex items-center gap-1 !py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">
         <Icon className="h-4 w-4" aria-hidden="true" /> {label}
       </Popover.Button>
       <Transition as={Fragment} enter="transition duration-100 ease-out" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition duration-75 ease-in" leaveFrom="opacity-100" leaveTo="opacity-0">
-        <Popover.Panel className="absolute left-0 z-30 mt-1 w-72 rounded-xl bg-white p-3 shadow-xl ring-1 ring-black/10 dark:bg-gray-800 dark:ring-white/10">
+        <Popover.Panel className="absolute left-0 z-30 mt-2 w-72 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-lift backdrop-blur-xl dark:border-white/10 dark:bg-[#1b1d24]/95">
           {({ close }) => children(close)}
         </Popover.Panel>
       </Transition>
@@ -245,11 +245,11 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
     return (
       <>
         {/* header */}
-        <div className="flex items-start gap-3 border-b border-gray-200 p-4 dark:border-gray-700 sm:p-6">
+        <div className="flex items-start gap-3 border-b border-ink-line/70 p-4 dark:border-white/[0.06] sm:p-6">
           <div className="pt-1.5"><CompleteCircle done={Boolean(card.doneAt)} alwaysVisible disabled={!perms.canEditCards || Boolean(card.archivedAt)} onToggle={toggleComplete} size="h-6 w-6" /></div>
           <div className="min-w-0 flex-1">
             <input
-              className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xl font-semibold text-gray-900 hover:border-gray-300 focus:border-primary-500 focus:outline-none dark:text-white dark:hover:border-gray-600"
+              className="w-full rounded-2xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold tracking-tight text-ink transition-colors hover:border-ink-line hover:bg-white/70 focus:border-ink/30 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink/[0.06] dark:text-white dark:hover:border-white/10 dark:hover:bg-white/[0.04] dark:focus:bg-white/[0.06]"
               value={titleDraft}
               maxLength={512}
               disabled={locked}
@@ -271,11 +271,11 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
           <Menu as="div" className="relative">
             <Menu.Button className="icon-btn" aria-label="Card actions"><EllipsisHorizontalIcon className="h-6 w-6" /></Menu.Button>
             <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition ease-in duration-75" leaveFrom="opacity-100" leaveTo="opacity-0">
-              <Menu.Items className="absolute right-0 z-30 mt-1 w-52 origin-top-right rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none dark:bg-gray-800 dark:ring-white/10">
-                {perms.canEditCards && !card.archivedAt && <Menu.Item>{({ active }) => <button type="button" onClick={() => setMoving(true)} className={`block w-full px-3 py-1.5 text-left text-sm ${active ? 'bg-gray-100 dark:bg-gray-700' : ''}`}>Move…</button>}</Menu.Item>}
-                <Menu.Item>{({ active }) => <button type="button" onClick={copyLink} className={`block w-full px-3 py-1.5 text-left text-sm ${active ? 'bg-gray-100 dark:bg-gray-700' : ''}`}>Copy link to card</button>}</Menu.Item>
-                {perms.canEditCards && <Menu.Item>{({ active }) => <button type="button" onClick={archiveToggle} className={`block w-full px-3 py-1.5 text-left text-sm ${active ? 'bg-gray-100 dark:bg-gray-700' : ''}`}>{card.archivedAt ? 'Restore card' : 'Archive card'}</button>}</Menu.Item>}
-                {card.archivedAt && perms.canDeleteItems && <Menu.Item>{({ active }) => <button type="button" onClick={() => setConfirm('delete')} className={`block w-full px-3 py-1.5 text-left text-sm text-red-600 ${active ? 'bg-gray-100 dark:bg-gray-700' : ''}`}>Delete permanently…</button>}</Menu.Item>}
+              <Menu.Items className="absolute right-0 z-30 mt-1 w-52 origin-top-right rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-[#1b1d24]/95">
+                {perms.canEditCards && !card.archivedAt && <Menu.Item>{({ active }) => <button type="button" onClick={() => setMoving(true)} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>Move…</button>}</Menu.Item>}
+                <Menu.Item>{({ active }) => <button type="button" onClick={copyLink} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>Copy link to card</button>}</Menu.Item>
+                {perms.canEditCards && <Menu.Item>{({ active }) => <button type="button" onClick={archiveToggle} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>{card.archivedAt ? 'Restore card' : 'Archive card'}</button>}</Menu.Item>}
+                {card.archivedAt && perms.canDeleteItems && <Menu.Item>{({ active }) => <button type="button" onClick={() => setConfirm('delete')} className={`block w-full rounded-xl px-3 py-2 text-left text-sm text-red-600 ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>Delete permanently…</button>}</Menu.Item>}
               </Menu.Items>
             </Transition>
           </Menu>
@@ -301,7 +301,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                     <ul className="max-h-56 space-y-1 overflow-y-auto">
                       {members.filter((m) => m.user.isActive !== false || assigneeIds.includes(m.user._id)).map((m) => (
                         <li key={m.user._id}>
-                          <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-gray-100 dark:hover:bg-gray-700">
+                          <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-white/[0.08]">
                             <input type="checkbox" checked={assigneeIds.includes(m.user._id)} onChange={() => setAssignees(assigneeIds.includes(m.user._id) ? assigneeIds.filter((i) => i !== m.user._id) : [...assigneeIds, m.user._id])} />
                             <Avatar user={m.user} size="xs" /> <span className="truncate">{fullName(m.user)}</span>
                           </label>
@@ -320,7 +320,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                     <ul className="max-h-56 space-y-1 overflow-y-auto">
                       {(board.labels || []).map((l) => (
                         <li key={l._id}>
-                          <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-gray-100 dark:hover:bg-gray-700">
+                          <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-white/[0.08]">
                             <input type="checkbox" checked={(card.labels || []).includes(l._id)} onChange={() => setLabels((card.labels || []).includes(l._id) ? card.labels.filter((i) => i !== l._id) : [...card.labels, l._id])} />
                             <span className="min-w-0 flex-1"><LabelChip label={l} /></span>
                           </label>
@@ -354,7 +354,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
               <div className="flex flex-wrap gap-x-6 gap-y-3">
                 {card.assignees.length > 0 && (
                   <div><h4 className="mb-1 text-xs font-semibold uppercase text-gray-500">Members</h4>
-                    <div className="flex flex-wrap gap-1">{card.assignees.map((a) => <span key={a._id} className="inline-flex items-center gap-1 rounded-full bg-gray-100 py-0.5 pl-0.5 pr-2 text-xs dark:bg-gray-700"><Avatar user={a} size="xs" />{fullName(a)}</span>)}</div></div>
+                    <div className="flex flex-wrap gap-1">{card.assignees.map((a) => <span key={a._id} className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/80 py-0.5 pl-0.5 pr-2.5 text-xs dark:border-white/[0.06] dark:bg-white/[0.06]"><Avatar user={a} size="xs" />{fullName(a)}</span>)}</div></div>
                 )}
                 {(card.labels || []).length > 0 && (
                   <div><h4 className="mb-1 text-xs font-semibold uppercase text-gray-500">Labels</h4>
@@ -379,7 +379,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
               <h3 id="desc-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><Bars3BottomLeftIcon className="h-5 w-5" aria-hidden="true" /> Description</h3>
               {editingDesc ? (
                 <div className="space-y-2">
-                  <textarea className="input min-h-[8rem]" aria-label="Description" value={descDraft} maxLength={10000} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
+                  <textarea className="input min-h-[8rem] rounded-3xl" aria-label="Description" value={descDraft} maxLength={10000} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
                   <div className="flex items-center gap-2">
                     <button type="button" className="btn btn-primary py-1" onClick={async () => { const n = await save(() => cardAPI.update(cardId, { description: descDraft }), { silent: true }); if (n) { drafts.delete(`desc:${cardId}`); setEditingDesc(false); } }}>Save</button>
                     <button type="button" className="btn btn-secondary py-1" onClick={() => { drafts.delete(`desc:${cardId}`); setDescDraft(card.description || ''); setEditingDesc(false); }}>Cancel</button>
@@ -387,11 +387,11 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                   </div>
                 </div>
               ) : card.description ? (
-                <div className={`rounded-lg p-2 text-sm text-gray-800 dark:text-gray-200 ${locked ? '' : 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700/50'}`} onClick={() => !locked && setEditingDesc(true)}>
+                <div className={`rounded-2xl border border-white/80 bg-white/60 p-3 text-sm text-gray-800 transition-colors dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-gray-200 ${locked ? '' : 'cursor-pointer hover:bg-white dark:hover:bg-white/[0.06]'}`} onClick={() => !locked && setEditingDesc(true)}>
                   <Linkified text={card.description} />
                 </div>
               ) : (
-                <button type="button" disabled={locked} className="w-full rounded-lg bg-gray-100 px-3 py-4 text-left text-sm text-gray-500 hover:bg-gray-200 disabled:cursor-not-allowed dark:bg-gray-700/60 dark:hover:bg-gray-700" onClick={() => setEditingDesc(true)}>Add a more detailed description…</button>
+                <button type="button" disabled={locked} className="w-full rounded-2xl border border-dashed border-slate-300/90 bg-white/50 px-4 py-5 text-left text-sm text-slate-500 transition hover:border-solid hover:border-white hover:bg-white hover:shadow-glass disabled:cursor-not-allowed dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]" onClick={() => setEditingDesc(true)}>Add a more detailed description…</button>
               )}
             </section>
 
@@ -409,7 +409,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                   </div>
                   <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
                     <span className="w-8 text-right">{pct}%</span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${cl.title} progress`}>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-line/80 dark:bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${cl.title} progress`}>
                       <div className={`h-full ${pct === 100 ? 'bg-flare-green' : 'bg-primary-500'}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -425,7 +425,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                   </ul>
                   {!locked && (
                     <form className="mt-2 flex gap-2" onSubmit={async (e) => { e.preventDefault(); const text = (newItem[cl._id] || '').trim(); if (!text) return; if (await save(() => cardAPI.addItem(cardId, cl._id, { text }), { silent: true })) setNewItem({ ...newItem, [cl._id]: '' }); }}>
-                      <input className="input flex-1 py-1 text-sm" placeholder="Add an item" aria-label={`Add an item to ${cl.title}`} maxLength={500} value={newItem[cl._id] || ''} onChange={(e) => setNewItem({ ...newItem, [cl._id]: e.target.value })} />
+                      <input className="input flex-1 !py-1.5 text-sm" placeholder="Add an item" aria-label={`Add an item to ${cl.title}`} maxLength={500} value={newItem[cl._id] || ''} onChange={(e) => setNewItem({ ...newItem, [cl._id]: e.target.value })} />
                       <button type="submit" className="btn btn-secondary py-1 text-sm">Add</button>
                     </form>
                   )}
@@ -439,7 +439,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                 <h3 id="links-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><LinkIcon className="h-5 w-5" aria-hidden="true" /> Links</h3>
                 <ul className="space-y-1">
                   {card.links.map((l) => (
-                    <li key={l._id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-700/50">
+                    <li key={l._id} className="flex items-center gap-2 rounded-2xl border border-white/80 bg-white/70 py-1.5 pl-4 pr-1.5 text-sm dark:border-white/[0.06] dark:bg-white/[0.04]">
                       <div className="min-w-0 flex-1">
                         <a href={l.url} target="_blank" rel="noopener noreferrer" className="block truncate font-medium text-primary-600 hover:underline dark:text-primary-400">{l.title || safeHost(l.url)}</a>
                         {l.title && <span className="block truncate text-xs text-gray-500">{safeHost(l.url)}</span>}
@@ -457,14 +457,14 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
           </div>
 
           {/* comments and activity */}
-          <aside className="min-w-0 lg:border-l lg:border-gray-200 lg:pl-6 dark:lg:border-gray-700" aria-label="Comments and activity">
+          <aside className="min-w-0 lg:border-l lg:border-ink-line/70 lg:pl-6 dark:lg:border-white/[0.06]" aria-label="Comments and activity">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><ChatBubbleLeftEllipsisIcon className="h-5 w-5" aria-hidden="true" /> Comments and activity</h3>
               <button type="button" className="text-xs text-primary-600 hover:underline" onClick={() => setShowDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Show details'}</button>
             </div>
             {perms.canEditCards && !card.archivedAt && (
               <div className="mb-4 space-y-2">
-                <textarea className="input text-sm" rows={2} placeholder="Write a comment…" aria-label="Write a comment" maxLength={5000} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)}
+                <textarea className="input rounded-3xl text-sm" rows={2} placeholder="Write a comment…" aria-label="Write a comment" maxLength={5000} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addComment(); } }} />
                 <button type="button" className="btn btn-primary py-1 text-sm" disabled={!commentDraft.trim()} onClick={addComment}>Save comment</button>
               </div>
@@ -484,7 +484,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                               <div className="flex gap-2"><button type="button" className="btn btn-primary py-0.5 text-xs" onClick={saveComment}>Save</button><button type="button" className="btn btn-secondary py-0.5 text-xs" onClick={() => setEditingComment(null)}>Cancel</button></div>
                             </div>
                           ) : (
-                            <div className="mt-0.5 rounded-lg bg-gray-100 px-3 py-2 text-gray-800 dark:bg-gray-700 dark:text-gray-100"><Linkified text={item.body} /></div>
+                            <div className="mt-1 rounded-2xl rounded-tl-md border border-white/80 bg-white/85 px-3.5 py-2 text-gray-800 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.06] dark:text-gray-100"><Linkified text={item.body} /></div>
                           )}
                           {editingComment?.id !== item._id && (
                             <p className="mt-0.5 space-x-2 text-xs text-gray-500">
@@ -513,13 +513,13 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
     <>
       <Transition appear show as={Fragment}>
         <Dialog as="div" className="relative z-50" onClose={() => { if (!moving && !confirm && !closing) requestClose(); }}>
-          <Transition.Child as={Fragment} enter="ease-out duration-150" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-100" leaveFrom="opacity-100" leaveTo="opacity-0">
-            <div className="fixed inset-0 bg-black/40" />
+          <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+            <div className="fixed inset-0 bg-slate-900/20 backdrop-blur-md dark:bg-black/50" />
           </Transition.Child>
           <div className="fixed inset-0 overflow-y-auto">
             <div className="flex min-h-full items-start justify-center sm:p-6">
-              <Transition.Child as={Fragment} enter="ease-out duration-150" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="ease-in duration-100" leaveFrom="opacity-100" leaveTo="opacity-0">
-                <Dialog.Panel className="min-h-screen w-full max-w-4xl bg-white text-left shadow-xl dark:bg-gray-800 sm:min-h-0 sm:rounded-2xl">
+              <Transition.Child as={Fragment} enter="ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[420ms]" enterFrom="opacity-0 scale-95 translate-y-4" enterTo="opacity-100 scale-100 translate-y-0" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0 scale-95">
+                <Dialog.Panel className="min-h-screen w-full max-w-4xl bg-[#f3f5f9] text-left shadow-lift dark:bg-[#15171d] sm:min-h-0 sm:rounded-[28px] sm:border sm:border-white/80 sm:bg-[#f3f5f9]/95 sm:backdrop-blur-xl dark:sm:border-white/[0.08] dark:sm:bg-[#15171d]/95">
                   <Dialog.Title className="sr-only">{card ? card.title : 'Card'}</Dialog.Title>
                   {body}
                 </Dialog.Panel>
@@ -651,7 +651,7 @@ function RecurrenceForm({ value, onSave }) {
         <div className="flex flex-wrap gap-1" role="group" aria-label="Weekdays">
           {WEEKDAYS.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={days.includes(v)} onClick={() => setDays(days.includes(v) ? days.filter((d) => d !== v) : [...days, v].sort())}
-              className={`rounded-full px-2 py-1 text-xs ${days.includes(v) ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}`}>{label}</button>
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${days.includes(v) ? 'border-ink bg-ink text-white dark:border-white dark:bg-white dark:text-ink' : 'border-ink-line bg-white/80 text-ink dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'}`}>{label}</button>
           ))}
         </div>
       )}
@@ -671,7 +671,7 @@ function ChecklistTitle({ value, disabled, onSave }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
-    <input className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-sm font-semibold text-gray-900 hover:border-gray-300 focus:border-primary-500 focus:outline-none dark:text-white" value={v} disabled={disabled} maxLength={120} aria-label="Checklist title"
+    <input className="min-w-0 flex-1 rounded-full border border-transparent bg-transparent px-2 text-sm font-semibold text-ink hover:border-ink-line hover:bg-white/70 focus:border-ink/30 focus:bg-white focus:outline-none dark:text-white dark:hover:border-white/10 dark:hover:bg-white/[0.04]" value={v} disabled={disabled} maxLength={120} aria-label="Checklist title"
       onChange={(e) => setV(e.target.value)} onBlur={() => { const t = v.trim(); if (t && t !== value) onSave(t); else setV(value); }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setV(value); } }} />
   );
@@ -682,7 +682,7 @@ function ChecklistItem({ item, disabled, isFirst, isLast, onTick, onSave, onDele
   const [v, setV] = useState(item.text);
   useEffect(() => setV(item.text), [item.text]);
   return (
-    <li className="group flex items-start gap-2 rounded px-1 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+    <li className="group flex items-start gap-2 rounded-xl px-2 py-1 hover:bg-white/70 dark:hover:bg-white/[0.04]">
       <input type="checkbox" className="mt-1" checked={item.done} disabled={disabled} onChange={onTick} aria-label={item.text} />
       {editing ? (
         <input className="input flex-1 py-0.5 text-sm" value={v} autoFocus maxLength={500} aria-label="Item text" onChange={(e) => setV(e.target.value)}

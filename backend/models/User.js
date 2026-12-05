@@ -46,13 +46,13 @@ const userSchema = new mongoose.Schema({
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
       'leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override',
-      'reports.view', 'reports.export',
+      'reports.view', 'reports.export', 'reports.send',
       'team.view', 'team.manage',
       'settings.view', 'settings.manage',
       'users.view', 'users.create', 'users.edit', 'users.delete',
       'broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send',
       'calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete',
-      'kpis.view_all', 'kpis.manage',
+      'kpis.view_all', 'kpis.manage', 'kpis.review',
       'agreements.view', 'agreements.create', 'agreements.delete'
     ]
   }],
@@ -94,6 +94,12 @@ const userSchema = new mongoose.Schema({
   isServiceAccount: {
     type: Boolean,
     default: false
+  },
+  // KPI reminder and alert emails (services/kpi/reminders.js), including the managers' Monday digest.
+  // People turn them off on their Profile page; a missing value means on.
+  kpiReminderEmails: {
+    type: Boolean,
+    default: true
   },
   lastLogin: {
     type: Date

@@ -113,7 +113,7 @@ const ReviewReport = ({ state, setState, can }) => {
                         const expanded = Boolean(open[id]);
                         const text = aggregateText(g);
                         return (
-                          <tbody key={id} className="divide-y divide-gray-100 border-t border-gray-100 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800">
+                          <tbody key={id} className="divide-y border-t border-gray-100 dark:border-gray-700 divide-white/70 dark:divide-white/[0.06]">
                             <tr>
                               <th scope="row" className="px-3 py-3 text-left font-medium text-gray-900 dark:text-white">
                                 <button type="button" aria-expanded={expanded} onClick={() => setOpen((o) => ({ ...o, [id]: !o[id] }))} className="inline-flex items-center gap-1 text-left">

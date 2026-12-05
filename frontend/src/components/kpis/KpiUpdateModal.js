@@ -43,7 +43,8 @@ const KpiUpdateModal = ({ isOpen, onClose, row, periods: given, onSaved }) => {
     try {
       const res = await kpiAPI.addEntry(row.assignmentId, { value: n, note: note.trim() || undefined, periodStart: picked.period.start });
       const saved = res.data.data;
-      toast.success(`Saved · ${statusMeta(saved.status).label}`);
+      const pts = saved.points === null || saved.points === undefined ? '' : ` · ${saved.points} pts${saved.state === 'closed' ? '' : ' (provisional)'}`;
+      toast.success(`Saved · ${statusMeta(saved.status).label}${pts}`);
       onSaved(saved);
       onClose();
     } catch (err) {

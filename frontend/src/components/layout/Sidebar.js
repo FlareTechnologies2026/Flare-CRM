@@ -1,221 +1,71 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { Fragment } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { Dialog, Transition } from '@headlessui/react';
+import { XMarkIcon, ArrowRightOnRectangleIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getTheme } from '../../theme/roleThemes';
-import {
-  HomeIcon,
-  UserGroupIcon,
-  BuildingOfficeIcon,
-  Squares2X2Icon,
-  DocumentTextIcon,
-  CurrencyDollarIcon,
-  CalendarDaysIcon,
-  UsersIcon,
-  ChartBarIcon,
-  Cog6ToothIcon,
-  XMarkIcon,
-  ArrowRightOnRectangleIcon,
-  ShieldCheckIcon,
-  MegaphoneIcon,
-  CalendarIcon,
-  PresentationChartLineIcon,
-  DocumentCheckIcon,
-} from '@heroicons/react/24/outline';
 import { useJobRoles } from '../../context/JobRolesContext';
+import { navFor, isActivePath, roleLabelFor, initialsOf } from './navItems';
 
-import { BILLING_ENABLED } from '../../config/features';
-
-const BILLING_NAV = new Set(['/quotes', '/invoices']);
-
-const ALL_NAV_ITEMS = [
-  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, permission: null },
-  { name: 'KPIs', href: '/kpis', icon: PresentationChartLineIcon, permission: null },
-  { name: 'Leads and Investors', href: '/leads', icon: UserGroupIcon, permission: 'leads.view' },
-  { name: 'Clients', href: '/clients', icon: BuildingOfficeIcon, permission: 'clients.view' },
-  { name: 'Boards', href: '/boards', icon: Squares2X2Icon, permission: 'boards.view' },
-  { name: 'Quotes', href: '/quotes', icon: DocumentTextIcon, permission: 'quotes.view' },
-  { name: 'Invoices', href: '/invoices', icon: CurrencyDollarIcon, permission: 'invoices.view' },
-  { name: 'Expenses', href: '/expenses', icon: CurrencyDollarIcon, permission: 'expenses.view' },
-  { name: 'Calendar', href: '/calendar', icon: CalendarIcon, permission: 'calendar.view' },
-  { name: 'Broadcasts', href: '/broadcasts', icon: MegaphoneIcon, permission: 'broadcasts.view' },
-  { name: 'Leave', href: '/leave', icon: CalendarDaysIcon, permission: 'leaves.view' },
-  { name: 'Agreements', href: '/agreements', icon: DocumentCheckIcon, permission: 'agreements.view' },
-  { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
-  { name: 'Reports', href: '/reports', icon: ChartBarIcon, permission: 'reports.view' },
-];
-
-const VISIBLE_NAV_ITEMS = ALL_NAV_ITEMS.filter((item) => BILLING_ENABLED || !BILLING_NAV.has(item.href));
-
-const hasPermission = (user, perm) =>
-  !perm || user?.role === 'superadmin' || (user?.permissions || []).includes(perm);
-
-const adminNav = [
-  { name: 'Settings', href: '/settings', icon: Cog6ToothIcon, permission: 'settings.view' },
-];
-
-const superadminNav = [
-  { name: 'User Management', href: '/user-management', icon: ShieldCheckIcon, permission: 'users.view' },
-];
-
+// Phones and tablets: every section in a glass drawer that slides in from the left (desktop uses the top bar + rail).
 const Sidebar = ({ isOpen, onClose }) => {
-  const { jobRoleLabel } = useJobRoles();
   const { user, logout } = useAuth();
-  const { isDarkMode } = useTheme();
-  const theme = getTheme(user?.role, isDarkMode);
-  const navItems = VISIBLE_NAV_ITEMS.filter(item => hasPermission(user, item.permission));
+  const { isDarkMode, toggleDarkMode } = useTheme();
+  const { jobRoleLabel } = useJobRoles();
+  const { pathname } = useLocation();
+  const { primary, utility, admin } = navFor(user);
 
-  const adminItems = [...adminNav, ...superadminNav].filter(item =>
-    hasPermission(user, item.permission)
+  const group = (title, items) => items.length > 0 && (
+    <div className="space-y-1">
+      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{title}</p>
+      {items.map((item) => {
+        const active = isActivePath(pathname, item.href);
+        return (
+          <NavLink key={item.href} to={item.href} onClick={onClose} aria-current={active ? 'page' : undefined}
+            className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all ${active ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:bg-white/80 dark:text-slate-300 dark:hover:bg-white/[0.06]'}`}>
+            <item.icon className="h-5 w-5 flex-shrink-0" /> {item.name}
+          </NavLink>
+        );
+      })}
+    </div>
   );
 
-  const jobLabel = jobRoleLabel(user?.jobRole); // what they do (drives their KPIs); preferred over the access level
-  const roleLabel = (user?.role === 'superadmin' ? 'CEO · Super Admin' : jobLabel) || {
-    admin: 'Admin',
-    fte: user?.title || 'Team Member',
-    project_manager: user?.title || 'Project Manager',
-    sales: 'Growth & Data Lead',
-    developer: user?.title || 'Developer',
-    intern: user?.title || 'Intern',
-  }[user?.role] || user?.roleName || user?.role;
-
   return (
-    <div
-      className={`fixed inset-y-0 left-0 z-30 w-72 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
-        isOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}
-      style={{ background: theme.sidebar }}
-    >
-      <div className="flex flex-col h-full">
-
-        {/* Logo */}
-        <div
-          className="flex items-center gap-3 h-20 px-6"
-          style={{ borderBottom: `1px solid ${theme.sidebarBorder}` }}
-        >
-          <img
-            src="/admin/logo.png.png"
-            alt="Flare"
-            className="h-10 w-10 object-contain rounded-xl flex-shrink-0"
-          />
-          <div className="flex-1 min-w-0">
-            <p className="text-white font-bold text-sm leading-tight">Flare Technologies</p>
-            <p className="text-xs leading-tight" style={{ color: theme.accent }}>CRM Portal</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg"
-          >
-            <XMarkIcon className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 px-4 py-5 space-y-1 overflow-y-auto">
-          <p className="px-3 mb-3 text-xs font-semibold uppercase tracking-wider"
-            style={{ color: 'rgba(255,255,255,0.3)' }}>
-            Menu
-          </p>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.name}
-              to={item.href}
-              onClick={onClose}
-              className="flex items-center px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200"
-              style={({ isActive }) => isActive
-                ? {
-                    background: theme.activeNav,
-                    color: theme.activeNavText,
-                    boxShadow: `0 4px 14px ${theme.activeNavShadow}`,
-                  }
-                : { color: 'rgba(255,255,255,0.55)' }
-              }
-              onMouseEnter={e => {
-                if (!e.currentTarget.classList.contains('active')) {
-                  e.currentTarget.style.color = '#fff';
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-                }
-              }}
-              onMouseLeave={e => {
-                if (!e.currentTarget.getAttribute('aria-current')) {
-                  e.currentTarget.style.color = 'rgba(255,255,255,0.55)';
-                  e.currentTarget.style.background = 'transparent';
-                }
-              }}
-            >
-              <item.icon className="h-5 w-5 mr-3 flex-shrink-0" />
-              {item.name}
-            </NavLink>
-          ))}
-
-          {/* Admin section — shown when user has settings.view and/or users.view */}
-          {adminItems.length > 0 && (
-            <>
-              <div className="my-4" style={{ borderTop: `1px solid ${theme.sidebarBorder}` }} />
-              <p className="px-3 mb-3 text-xs font-semibold uppercase tracking-wider"
-                style={{ color: 'rgba(255,255,255,0.3)' }}>
-                Administration
-              </p>
-              {adminItems.map((item) => (
-                <NavLink
-                  key={item.name}
-                  to={item.href}
-                  onClick={onClose}
-                  className="flex items-center px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200"
-                  style={({ isActive }) => isActive
-                    ? { background: theme.activeNav, color: '#fff', boxShadow: `0 4px 14px ${theme.activeNavShadow}` }
-                    : { color: 'rgba(255,255,255,0.55)' }
-                  }
-                >
-                  <item.icon className="h-5 w-5 mr-3 flex-shrink-0" />
-                  {item.name}
-                </NavLink>
-              ))}
-            </>
-          )}
-        </nav>
-
-        {/* User card */}
-        <div className="p-4" style={{ borderTop: `1px solid ${theme.sidebarBorder}` }}>
-          <div
-            className="flex items-center gap-3 p-3 rounded-xl"
-            style={{ background: 'rgba(255,255,255,0.04)', border: `1px solid ${theme.sidebarBorder}` }}
-          >
-            <NavLink
-              to="/profile"
-              onClick={onClose}
-              title="Your profile"
-              className="flex items-center gap-3 flex-1 min-w-0"
-            >
-              <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 font-bold text-sm"
-                style={{ background: theme.avatarBg, color: theme.avatarText }}
-              >
-                {user?.firstName?.[0]}{user?.lastName?.[0] || user?.firstName?.[1] || ''}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {user?.firstName} {user?.lastName}
-                </p>
-                <p className="text-xs truncate" style={{ color: theme.accent }}>
-                  {roleLabel}
-                </p>
-              </div>
-            </NavLink>
-            <button
-              onClick={logout}
-              title="Logout"
-              className="p-1.5 rounded-lg transition-colors"
-              style={{ color: 'rgba(255,255,255,0.4)' }}
-              onMouseEnter={e => e.currentTarget.style.color = '#fff'}
-              onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.4)'}
-            >
-              <ArrowRightOnRectangleIcon className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Transition show={isOpen} as={Fragment}>
+      <Dialog as="div" className="relative z-50 lg:hidden" onClose={onClose}>
+        <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+          <div className="fixed inset-0 bg-slate-900/25 backdrop-blur-sm" />
+        </Transition.Child>
+        <Transition.Child as={Fragment} enter="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-300" enterFrom="-translate-x-full" enterTo="translate-x-0"
+          leave="transition ease-in duration-200" leaveFrom="translate-x-0" leaveTo="-translate-x-full">
+          <Dialog.Panel className="fixed inset-y-2 left-2 flex w-[min(20rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-[28px] border border-white/70 bg-[#eef1f6]/95 shadow-lift backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#111318]/95">
+            <div className="flex items-center gap-3 px-5 py-4">
+              <img src="/admin/logo.png.png" alt="" className="h-9 w-9 rounded-2xl bg-white object-contain p-0.5" />
+              <Dialog.Title className="flex-1 text-[15px] font-semibold text-ink dark:text-white">flare<span className="font-normal text-slate-400">crm</span></Dialog.Title>
+              <button type="button" onClick={onClose} className="icon-btn !h-9 !w-9" aria-label="Close the menu"><XMarkIcon className="h-5 w-5" /></button>
+            </div>
+            <nav aria-label="All sections" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+              {group('Main', primary)}
+              {group('More', utility)}
+              {group('Administration', admin)}
+            </nav>
+            <div className="flex items-center gap-3 border-t border-white/70 p-3 dark:border-white/[0.06]">
+              <NavLink to="/profile" onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white dark:bg-white dark:text-ink">{initialsOf(user)}</span>
+                <span className="min-w-0 text-xs">
+                  <span className="block truncate font-semibold text-ink dark:text-white">{user?.firstName} {user?.lastName}</span>
+                  <span className="block truncate text-slate-500">{roleLabelFor(user, jobRoleLabel)}</span>
+                </span>
+              </NavLink>
+              <button type="button" onClick={toggleDarkMode} className="icon-btn !h-9 !w-9" aria-label={isDarkMode ? 'Light mode' : 'Dark mode'}>
+                {isDarkMode ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
+              </button>
+              <button type="button" onClick={logout} className="icon-btn !h-9 !w-9" aria-label="Log out"><ArrowRightOnRectangleIcon className="h-5 w-5" /></button>
+            </div>
+          </Dialog.Panel>
+        </Transition.Child>
+      </Dialog>
+    </Transition>
   );
 };
 

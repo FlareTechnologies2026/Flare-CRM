@@ -27,6 +27,16 @@ const BroadcastAttachment = require('./BroadcastAttachment');
 const KpiDefinition = require('./KpiDefinition');
 const KpiAssignment = require('./KpiAssignment');
 const KpiPeriodResult = require('./KpiPeriodResult');
+const KpiMonthlyStanding = require('./KpiMonthlyStanding');
+const PerformanceReviewFlag = require('./PerformanceReviewFlag');
+const MonthlyReport = require('./MonthlyReport');
+const MonthlyReportRun = require('./MonthlyReportRun');
+const KpiNotice = require('./KpiNotice');
+const KpiEvent = require('./KpiEvent');
+const Goal = require('./Goal');
+const GoalCheckIn = require('./GoalCheckIn');
+const ClientKpi = require('./ClientKpi');
+const ClientKpiResult = require('./ClientKpiResult');
 const CardCompletion = require('./CardCompletion');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
@@ -64,6 +74,16 @@ module.exports = {
   KpiDefinition,
   KpiAssignment,
   KpiPeriodResult,
+  KpiMonthlyStanding,
+  PerformanceReviewFlag,
+  MonthlyReport,
+  MonthlyReportRun,
+  KpiNotice,
+  KpiEvent,
+  Goal,
+  GoalCheckIn,
+  ClientKpi,
+  ClientKpiResult,
   CardCompletion,
   StoredFile,
   DigestRun,

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlusIcon, MagnifyingGlassIcon, TrashIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
-import { Card, CardBody } from '../components/common/Card';
+import { Card } from '../components/common/Card';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../components/common/Table';
 import { StatusBadge } from '../components/common/Badge';
 import Modal from '../components/common/Modal';
@@ -92,34 +92,31 @@ const Clients = () => {
           {hasPerm(user, 'clients.create') && (
             <button
               onClick={() => setShowImport(true)}
-              className="inline-flex items-center px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+              className="btn btn-secondary"
             >
-              <ArrowUpTrayIcon className="h-4 w-4 mr-2" />
+              <ArrowUpTrayIcon className="h-4 w-4" />
               Import CSV
             </button>
           )}
           <button onClick={() => setShowModal(true)} className="btn btn-primary">
-            <PlusIcon className="h-5 w-5 mr-2" />
+            <PlusIcon className="h-5 w-5" />
             Add Client
           </button>
         </div>
       </div>
 
-      <Card>
-        <CardBody>
-          <div className="relative max-w-md">
-            <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && fetchClients()}
-              placeholder="Search clients..."
-              className="input pl-10"
-            />
-          </div>
-        </CardBody>
-      </Card>
+      <div className="relative max-w-md">
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && fetchClients()}
+          placeholder="Search clients..."
+          aria-label="Search clients"
+          className="input pl-11"
+        />
+      </div>
 
       <Card>
         <Table>
@@ -148,9 +145,14 @@ const Clients = () => {
               clients.map((client) => (
                 <TableRow key={client._id} onClick={() => navigate(`/clients/${client._id}`)}>
                   <TableCell>
-                    <div>
-                      <p className="font-medium">{client.companyName}</p>
-                      <p className="text-sm text-gray-500">{client.industry}</p>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-100 text-[11px] font-bold text-primary-800 dark:bg-primary-500/20 dark:text-primary-100" aria-hidden="true">
+                        {(client.companyName || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+                      </span>
+                      <div>
+                        <p className="font-medium">{client.companyName}</p>
+                        <p className="text-sm text-gray-500">{client.industry}</p>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -168,8 +170,9 @@ const Clients = () => {
                     <TableCell>
                       <button
                         onClick={(e) => handleDelete(e, client._id, client.companyName)}
-                        className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                        className="rounded-full p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-900/20"
                         title="Delete client"
+                        aria-label={`Delete ${client.companyName}`}
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>
@@ -235,7 +238,7 @@ const Clients = () => {
               />
             </div>
           </div>
-          <hr className="border-gray-200 dark:border-gray-700" />
+          <hr className="border-ink-line/70 dark:border-white/[0.06]" />
           <h4 className="font-medium">Primary Contact</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
