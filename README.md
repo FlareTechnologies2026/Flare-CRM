@@ -1,7 +1,7 @@
 # Flare CRM
 
 This repository contains:
-- frontend/: React CRM frontend
+- frontend/: React CRM FRONTEND
 - backend/: Node.js API and database models
 
 ## Safety
