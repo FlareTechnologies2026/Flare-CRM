@@ -11,6 +11,7 @@ import ImportInvestorsModal from '../components/leads/ImportInvestorsModal';
 import EntityTypeSwitch from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
 import LeadPipeline from '../components/leads/LeadPipeline';
+import BusinessLineLogos from '../components/leads/BusinessLineLogos';
 import PillTabs from '../components/ui/PillTabs';
 import { CategoryBadge } from '../components/leads/CategoryBadge';
 import LeadForm, { emptyLead } from '../components/leads/LeadForm';
@@ -105,11 +106,12 @@ const Leads = () => {
   }, [page, view, sort, urlSearch, searchParams.toString()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshSide = useCallback(async () => {
+    const category = filters.category || undefined; // the summary follows the selected business line
     try {
       const [l, i, open, overdue, today, won, flags] = await Promise.all([
         leadAPI.getAll({ limit: 1, view: 'all' }), investorAPI.getAll({ limit: 1 }),
-        leadAPI.getAll({ limit: 1, view: 'open' }), leadAPI.getAll({ limit: 1, followUp: 'overdue' }),
-        leadAPI.getAll({ limit: 1, followUp: 'due_today' }), leadAPI.getAll({ limit: 1, view: 'won' }),
+        leadAPI.getAll({ limit: 1, view: 'open', category }), leadAPI.getAll({ limit: 1, followUp: 'overdue', category }),
+        leadAPI.getAll({ limit: 1, followUp: 'due_today', category }), leadAPI.getAll({ limit: 1, view: 'won', category }),
         leadAPI.getFlagCounts({ view })
       ]);
       const total = (r) => r.data.pagination?.total ?? 0;
@@ -117,7 +119,7 @@ const Leads = () => {
       setCards({ open: total(open), overdue: total(overdue), dueToday: total(today), won: total(won) });
       setFlagCounts(flags.data.data);
     } catch (e) { /* decoration; the list reports its own errors */ }
-  }, [view]);
+  }, [view, filters.category]);
 
   useEffect(() => { if (tab === 'leads' && layout === 'list') fetchLeads(); }, [tab, layout, fetchLeads]);
   useEffect(() => { refreshSide(); }, [refreshSide]);
@@ -295,6 +297,8 @@ const Leads = () => {
               </tbody>
             </table>
           </div>
+
+          <BusinessLineLogos value={filters.category} onSelect={(category) => setParams({ category })} />
 
           {flagCounts && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Data quality filters">
