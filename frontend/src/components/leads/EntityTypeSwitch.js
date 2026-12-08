@@ -4,7 +4,7 @@ import { BuildingOffice2Icon, UserIcon } from '@heroicons/react/24/outline';
 export const ENTITY_LABELS = { individual: 'Individual', company: 'Company' };
 
 // Small badge showing whether a record is a person or an organisation.
-export const EntityBadge = ({ type }) => {
+export const EntityBadge = ({ type, className = '' }) => {
   const company = type === 'company';
   const Icon = company ? BuildingOffice2Icon : UserIcon;
   return (
@@ -13,7 +13,7 @@ export const EntityBadge = ({ type }) => {
         company
           ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
           : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-      }`}
+      } ${className}`}
     >
       <Icon className="h-3 w-3" aria-hidden="true" />
       {company ? 'Company' : 'Individual'}
