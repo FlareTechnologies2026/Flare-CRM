@@ -27,8 +27,7 @@
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .dark {
-  --page-wash: radial-gradient(1100px 560px at 8% -8%, rgba(112, 136, 207, 0.12) 0%, rgba(112, 136, 207, 0) 60%),
-               linear-gradient(165deg, #0c0d11 0%, #11131a 55%, #151821 100%);
+  --page-wash: #000000;
 }
 
 @layer base {
@@ -41,6 +40,19 @@
 
   * {
     @apply transition-colors duration-200;
+  }
+
+  /* Browser dropdown lists: readable in both themes (these lists cannot be see-through) */
+  select option, select optgroup {
+    background-color: #ffffff;
+    color: #000000;
+  }
+  .dark select {
+    color-scheme: dark;
+  }
+  .dark select option, .dark select optgroup {
+    background-color: #111111;
+    color: #ffffff;
   }
 
   ::selection {
@@ -80,6 +92,11 @@
 
   .btn-outline {
     @apply border border-ink text-ink bg-transparent hover:bg-ink hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-ink hover:-translate-y-0.5;
+  }
+
+  /* A button with no container: just the words */
+  .btn-plain {
+    @apply bg-transparent !px-0 text-ink underline-offset-4 hover:underline dark:text-white;
   }
 
   .btn-ghost {

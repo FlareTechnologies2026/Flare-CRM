@@ -41,7 +41,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           <Dialog.Panel className="fixed inset-y-2 left-2 flex w-[min(20rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-[28px] border border-white/70 bg-[#eef1f6]/95 shadow-lift backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#111318]/95">
             <div className="flex items-center gap-3 px-5 py-4">
               <img src="/admin/logo.png.png" alt="" className="h-9 w-9 rounded-2xl bg-white object-contain p-0.5" />
-              <Dialog.Title className="flex-1 text-[15px] font-semibold text-ink dark:text-white">flare<span className="font-normal text-slate-400">crm</span></Dialog.Title>
+              <Dialog.Title className="flex-1 text-[15px] font-semibold text-ink dark:text-white">FLARE <span className="font-normal text-slate-400">CRM</span></Dialog.Title>
               <button type="button" onClick={onClose} className="icon-btn !h-9 !w-9" aria-label="Close the menu"><XMarkIcon className="h-5 w-5" /></button>
             </div>
             <nav aria-label="All sections" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">

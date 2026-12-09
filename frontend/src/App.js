@@ -72,7 +72,7 @@ const ProtectedRoute = ({ children, page, permission }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen"
-        style={{ background: '#0D0D1A' }}>
+        style={{ background: '#000000' }}>
         <div className="text-center">
           <div
             className="animate-spin rounded-full h-12 w-12 border-2 mx-auto mb-4"

@@ -2,20 +2,20 @@ import React, { Fragment } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Menu, Transition } from '@headlessui/react';
 import { LayoutGroup, motion } from 'framer-motion';
-import { Bars3Icon, ArrowRightOnRectangleIcon, UserCircleIcon } from '@heroicons/react/24/outline';
+import { Bars3Icon, ArrowRightOnRectangleIcon, UserCircleIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
-import { useCurrency } from '../../context/CurrencyContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useJobRoles } from '../../context/JobRolesContext';
 import { navFor, isActivePath, roleLabelFor, initialsOf } from './navItems';
 
-// The top bar: brand, the main sections as pills (the active one is a black pill that slides between them), the currency
-// switch for Super Admins and the profile menu. On phones the sections move to the bottom bar and the menu button opens
+// The top bar: brand, the main sections as pills (the active one is a black pill that slides between them), the light /
+// dark switch and the profile menu. On phones the sections move to the bottom bar and the menu button opens
 // the full list (Sidebar).
 const spring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 };
 
 const Header = ({ onMenuClick }) => {
-  const { user, isSuperAdmin, logout } = useAuth();
-  const { currency, setCurrency } = useCurrency();
+  const { user, logout } = useAuth();
+  const { isDarkMode, toggleDarkMode } = useTheme();
   const { jobRoleLabel } = useJobRoles();
   const { pathname } = useLocation();
   const { primary } = navFor(user);
@@ -29,7 +29,7 @@ const Header = ({ onMenuClick }) => {
 
         <NavLink to="/dashboard" className="flex flex-shrink-0 items-center gap-2.5" aria-label="Flare CRM home">
           <img src="/admin/logo.png.png" alt="" className="h-9 w-9 rounded-2xl bg-white object-contain p-0.5 shadow-glass" />
-          <span className="hidden text-[15px] font-semibold tracking-tight text-ink dark:text-white sm:inline">flare<span className="font-normal text-slate-400">crm</span></span>
+          <span className="hidden text-[15px] font-semibold tracking-tight text-ink dark:text-white sm:inline">FLARE <span className="font-normal text-slate-400">CRM</span></span>
         </NavLink>
 
         {/* Main sections */}
@@ -53,16 +53,19 @@ const Header = ({ onMenuClick }) => {
         </LayoutGroup>
 
         <div className="ml-auto flex flex-shrink-0 items-center gap-2 lg:ml-0">
-          {isSuperAdmin && (
-            <div className="pill-tabs hidden !p-0.5 sm:inline-flex" role="group" aria-label="Currency">
-              {['INR', 'USD'].map((c) => (
-                <button key={c} type="button" onClick={() => setCurrency(c)} aria-pressed={currency === c}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${currency === c ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-500 hover:text-ink dark:text-slate-400 dark:hover:text-white'}`}>
-                  {c === 'INR' ? '₹ INR' : '$ USD'}
+          {/* Light / dark: two circles, the current one filled */}
+          <div className="flex items-center gap-1 rounded-full border border-white/70 bg-white/50 p-0.5 backdrop-blur dark:border-white/[0.08] dark:bg-white/[0.04]" role="group" aria-label="Appearance">
+            {[{ dark: true, Icon: MoonIcon, label: 'Dark mode' }, { dark: false, Icon: SunIcon, label: 'Light mode' }].map(({ dark, Icon, label }) => {
+              const on = isDarkMode === dark;
+              return (
+                <button key={label} type="button" aria-label={label} aria-pressed={on} onClick={() => { if (!on) toggleDarkMode(); }}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-colors ${on ? 'text-white dark:text-ink' : 'text-slate-500 hover:text-ink dark:text-slate-400 dark:hover:text-white'}`}>
+                  {on && <motion.span layoutId="theme-pill" transition={spring} className="absolute inset-0 rounded-full bg-ink shadow-pill dark:bg-white" />}
+                  <Icon className="relative h-4 w-4" />
                 </button>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
 
           <Menu as="div" className="relative">
             <Menu.Button className="flex items-center gap-2 rounded-full border border-white/70 bg-white/60 p-1 pr-1 backdrop-blur transition-all hover:shadow-glass dark:border-white/[0.08] dark:bg-white/[0.04] sm:pr-3" aria-label="Your account">
