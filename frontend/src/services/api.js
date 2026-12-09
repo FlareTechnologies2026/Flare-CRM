@@ -77,7 +77,6 @@ export const leadAPI = {
   convert: (id) => api.post(`/leads/${id}/convert`),
   delete: (id) => api.delete(`/leads/${id}`),
   getStats: () => api.get('/leads/stats'),
-  bulkCategory: (data) => api.patch('/leads/bulk-category', data),
   getFlagCounts: (params) => api.get('/leads/flag-counts', { params }),
   importRows: (data) => api.post('/leads/import', data),
   setFollowUp: (id, nextFollowUpDate) => api.put(`/leads/${id}/follow-up`, { nextFollowUpDate }),

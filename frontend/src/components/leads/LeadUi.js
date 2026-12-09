@@ -9,9 +9,9 @@ import { followUpInfo, QUICK_PICKS, addDays, todayKey, shortDate, personName, FL
 import { stageLabel } from '../../utils/leadStages';
 
 // Stage as a coloured pill (icon-free: the word is the signal, the colour only reinforces it)
-export const StageBadge = ({ stage, size }) => {
+export const StageBadge = ({ stage, size, className }) => {
   const cfg = statusConfig[stage] || { label: stageLabel(stage), variant: 'gray' };
-  return <Badge variant={cfg.variant} size={size}>{cfg.label}</Badge>;
+  return <Badge variant={cfg.variant} size={size} className={className}>{cfg.label}</Badge>;
 };
 
 // Next follow-up as a chip. Every state has an icon AND text, never colour alone.
@@ -47,7 +47,7 @@ const FLAG_ICON = {
 const FLAG_STYLE = 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-900/20 dark:text-amber-200 dark:border-amber-800';
 
 // One data-quality flag as a chip (also used as a filter button with a count)
-export const FlagChip = ({ flag, count, active, onClick }) => {
+export const FlagChip = ({ flag, count, active, onClick, plain }) => {
   const Icon = FLAG_ICON[flag] || ExclamationTriangleIcon;
   const label = FLAG_LABELS[flag] || flag;
   const body = (
@@ -58,6 +58,9 @@ export const FlagChip = ({ flag, count, active, onClick }) => {
     </>
   );
   const base = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${FLAG_STYLE} ${active ? 'ring-2 ring-primary-500' : ''}`;
+  if (plain) {
+    return <button type="button" onClick={onClick} aria-pressed={!!active} className={`inline-flex min-h-[32px] items-center gap-1.5 text-xs font-medium text-amber-800 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-amber-200 ${active ? 'underline' : ''}`}>{body}</button>;
+  }
   return onClick
     ? <button type="button" onClick={onClick} aria-pressed={!!active} className={`${base} min-h-[32px] hover:bg-amber-100 dark:hover:bg-amber-900/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500`}>{body}</button>
     : <span className={base}>{body}</span>;

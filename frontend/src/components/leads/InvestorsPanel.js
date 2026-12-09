@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  PlusIcon, MagnifyingGlassIcon, BanknotesIcon, TrashIcon, EnvelopeIcon,
+  PlusIcon, BanknotesIcon, TrashIcon, EnvelopeIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import { Card } from '../common/Card';
 import Modal from '../common/Modal';
 import EntityTypeSwitch, { EntityBadge } from './EntityTypeSwitch';
+import UnderlineTabs from '../ui/UnderlineTabs';
 import EmailActivity from '../common/EmailActivity';
 import { investorAPI, userAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -51,6 +51,8 @@ const ticketText = (t) => {
 };
 
 // The Investors tab of Leads and Investors: list, filters, and a create/edit modal.
+const plainSelect = 'cursor-pointer border-0 bg-transparent py-1.5 text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-white [&>option]:bg-white [&>option]:text-ink dark:[&>option]:bg-neutral-900 dark:[&>option]:text-white';
+
 const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKey, onChanged }) => {
   const { isAdmin } = useAuth();
   const [items, setItems] = useState([]);
@@ -193,38 +195,35 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="p-4 flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[14rem] max-w-md">
-            <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-            <input
-              type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="input pl-10"
-              placeholder="Search by name, email or company…" aria-label="Search investors"
-            />
-          </div>
-          <EntityTypeSwitch allowAll value={filters.entityType} onChange={(v) => setFilters((f) => ({ ...f, entityType: v }))} label="Show" />
-          <select aria-label="Status" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} className="input !w-auto">
-            <option value="">All statuses</option>
-            {Object.entries(INVESTOR_STATUSES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select aria-label="Investor type" value={filters.investorType} onChange={(e) => setFilters((f) => ({ ...f, investorType: e.target.value }))} className="input !w-auto">
-            <option value="">All investor types</option>
-            {Object.entries(INVESTOR_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </div>
-      </Card>
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+        <input
+          type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, email or company" aria-label="Search investors"
+          className="min-w-[14rem] max-w-md flex-1 border-0 border-b border-slate-300 bg-transparent px-0 py-1.5 text-sm text-ink placeholder:text-slate-500 focus:border-ink focus:outline-none dark:border-white/30 dark:text-white dark:placeholder:text-slate-400 dark:focus:border-white"
+        />
+        <UnderlineTabs label="Show" value={filters.entityType} onChange={(v) => setFilters((f) => ({ ...f, entityType: v }))}
+          options={[{ key: '', label: 'All' }, { key: 'individual', label: 'Individuals' }, { key: 'company', label: 'Companies' }]} />
+        <select aria-label="Status" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} className={plainSelect}>
+          <option value="">All statuses</option>
+          {Object.entries(INVESTOR_STATUSES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <select aria-label="Investor type" value={filters.investorType} onChange={(e) => setFilters((f) => ({ ...f, investorType: e.target.value }))} className={plainSelect}>
+          <option value="">All investor types</option>
+          {Object.entries(INVESTOR_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </div>
 
-      <Card>
+      <div>
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-white/40 dark:bg-white/[0.02]">
-              <tr>
+            <thead>
+              <tr className="border-b border-slate-300 dark:border-white/15">
                 {['Investor', 'Email', 'Type', 'Status', 'Ticket size', 'Added'].map((h) => (
-                  <th key={h} className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{h}</th>
+                  <th key={h} scope="col" className="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-ink-line/70 dark:divide-white/[0.06]">
+            <tbody className="divide-y divide-slate-300 border-b border-slate-300 dark:divide-white/10 dark:border-white/10">
               {loading ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center">
                   <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mx-auto mb-3" />
@@ -233,7 +232,7 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
               ) : error ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center" role="alert">
                   <p className="text-gray-900 dark:text-white font-medium mb-2">Couldn't load investors</p>
-                  <button type="button" onClick={load} className="btn btn-primary">Try again</button>
+                  <button type="button" onClick={load} className="btn btn-plain">Try again</button>
                 </td></tr>
               ) : items.length === 0 ? (
                 <tr><td colSpan={6} className="px-6 py-16 text-center">
@@ -241,40 +240,40 @@ const InvestorsPanel = ({ canCreate, canEdit, canDelete, createRequest, reloadKe
                   <p className="text-gray-900 dark:text-white font-medium mb-1">{hasFilters ? 'No investors match your search' : 'No investors yet'}</p>
                   <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">{hasFilters ? 'Try a different search or clear the filters.' : 'Add investors to keep them in the same place as your leads and include them in broadcasts.'}</p>
                   {canCreate && !hasFilters && (
-                    <button type="button" onClick={openCreate} className="btn btn-primary">
+                    <button type="button" onClick={openCreate} className="btn btn-plain">
                       <PlusIcon className="h-4 w-4 mr-2" />Add Investor
                     </button>
                   )}
                 </td></tr>
               ) : items.map((inv) => (
-                <tr key={inv._id} onClick={() => openEdit(inv)} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
-                  <td className="px-6 py-4 max-w-xs">
-                    <p className="font-medium text-gray-900 dark:text-white truncate">{inv.fullName}</p>
+                <tr key={inv._id} onClick={() => openEdit(inv)} className="cursor-pointer transition-colors hover:bg-white/60 dark:hover:bg-white/[0.04]">
+                  <td className="px-3 py-2 max-w-xs">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{inv.fullName}</p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <EntityBadge type={inv.entityType} />
-                      {inv.entityType !== 'company' && inv.company && <span className="text-sm text-gray-500 dark:text-gray-400 truncate">{inv.company}</span>}
+                      <EntityBadge type={inv.entityType} className="!bg-transparent !px-0" />
+                      {inv.entityType !== 'company' && inv.company && <span className="text-xs text-gray-500 dark:text-gray-400 truncate">{inv.company}</span>}
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 min-w-[12rem] break-words">{inv.email}</td>
-                  <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{INVESTOR_TYPES[inv.investorType] || '—'}</td>
-                  <td className="px-6 py-4"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_CLASSES[inv.status] || STATUS_CLASSES.prospect}`}>{INVESTOR_STATUSES[inv.status] || inv.status}</span></td>
-                  <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{ticketText(inv.ticketSize)}</td>
-                  <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{formatDate(inv.createdAt, 'MMM d, yyyy')}</td>
+                  <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 min-w-[12rem] break-words">{inv.email}</td>
+                  <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100">{INVESTOR_TYPES[inv.investorType] || '—'}</td>
+                  <td className="px-3 py-2"><span className={`inline-flex text-xs font-medium ${STATUS_CLASSES[inv.status] || STATUS_CLASSES.prospect} !bg-transparent`}>{INVESTOR_STATUSES[inv.status] || inv.status}</span></td>
+                  <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{ticketText(inv.ticketSize)}</td>
+                  <td className="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">{formatDate(inv.createdAt, 'MMM d, yyyy')}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-ink-line/70 px-6 py-4 dark:border-white/[0.06]">
+          <div className="flex items-center justify-between px-3 py-3">
             <p className="text-sm text-gray-500 dark:text-gray-400">{pagination.total} investors · page {pagination.page} of {pagination.totalPages}</p>
             <div className="flex gap-2">
-              <button type="button" disabled={pagination.page === 1} onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))} className="btn btn-secondary !py-1.5">Previous</button>
-              <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))} className="btn btn-secondary !py-1.5">Next</button>
+              <button type="button" disabled={pagination.page === 1} onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))} className="btn btn-plain !py-1.5">Previous</button>
+              <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))} className="btn btn-plain !py-1.5">Next</button>
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
       <Modal isOpen={modal.open} onClose={() => !saving && setModal({ open: false, investor: null })} title={editing ? (modal.investor.fullName || 'Investor') : 'Add Investor'} size="lg">
         <form onSubmit={save} className="space-y-4" noValidate>
