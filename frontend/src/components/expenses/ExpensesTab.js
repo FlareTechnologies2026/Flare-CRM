@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownTrayIcon, DocumentTextIcon, ExclamationTriangleIcon, EyeIcon, EyeSlashIcon, LockClosedIcon, MagnifyingGlassIcon, PencilIcon, TrashIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
+import { Popover } from '@headlessui/react';
+import { ArrowDownTrayIcon, DocumentTextIcon, FunnelIcon, ExclamationTriangleIcon, EyeIcon, EyeSlashIcon, LockClosedIcon, PencilIcon, TrashIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { Card } from '../common/Card';
-import Badge from '../common/Badge';
+import FilterSelect from '../leads/FilterSelect';
 import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell, Pagination } from '../common/Table';
 import ConfirmModal from './ConfirmModal';
 import ReceiptPreviewModal from './ReceiptPreviewModal';
@@ -13,12 +14,12 @@ import { can, categoryColors, downloadBlob, errorMessage, formatINR, personName 
 const emptyFilters = { search: '', category: '', status: 'all', paidBy: '', startDate: '', endDate: '', hidden: 'exclude', sort: 'date_desc' };
 
 const StatusChip = ({ expense }) => {
-  if (expense.status !== 'settled') return <Badge variant="warning" size="sm">Outstanding</Badge>;
+  if (expense.status !== 'settled') return <span className="text-sm font-medium text-amber-600 dark:text-amber-400">Outstanding</span>;
   const ref = expense.settlementId?.reference;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      <Badge variant="success" size="sm">{ref ? `Settled · ${ref}` : 'Settled (legacy)'}</Badge>
-      {expense.hiddenAt && <Badge variant="gray" size="sm">Hidden</Badge>}
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{ref ? `Settled · ${ref}` : 'Settled (legacy)'}</span>
+      {expense.hiddenAt && <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Hidden</span>}
     </span>
   );
 };
@@ -117,7 +118,8 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
     }
   };
 
-  const field = 'input !py-2 !text-sm';
+  const dateField = 'mt-1 w-full rounded-lg border border-black/20 bg-transparent px-3 py-2 text-sm text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-white/20 dark:text-white dark:[color-scheme:dark]';
+  const activeFilters = Object.keys(emptyFilters).filter((k) => k !== 'search' && filters[k] !== emptyFilters[k]).length;
 
   const receiptLink = (e) => (e.receipt?.hasReceipt ? (
     <button type="button" onClick={() => setReceiptOf(e)} className="inline-flex items-center gap-1 text-sm text-primary-700 hover:text-primary-900 dark:text-primary-300" aria-label={`View receipt for ${e.description}`}>
@@ -162,74 +164,52 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="relative sm:col-span-2">
-            <label htmlFor="f-search" className="sr-only">Search expenses</label>
-            <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-            <input id="f-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search description or remarks" className={`${field} pl-10`} />
-          </div>
-          <div>
-            <label htmlFor="f-category" className="sr-only">Category</label>
-            <select id="f-category" value={filters.category} onChange={(e) => setFilter({ category: e.target.value })} className={field}>
-              <option value="">All categories</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-status" className="sr-only">Status</label>
-            <select id="f-status" value={filters.status} onChange={(e) => setFilter({ status: e.target.value })} className={field}>
-              <option value="all">Any status</option>
-              <option value="outstanding">Outstanding</option>
-              <option value="settled">Settled</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-person" className="sr-only">Employee</label>
-            <select id="f-person" value={filters.paidBy} onChange={(e) => setFilter({ paidBy: e.target.value })} className={field}>
-              <option value="">All employees</option>
-              {users.map((p) => <option key={p._id} value={p._id}>{personName(p)}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-from" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">From</label>
-            <input id="f-from" type="date" value={filters.startDate} onChange={(e) => setFilter({ startDate: e.target.value })} className={field} />
-          </div>
-          <div>
-            <label htmlFor="f-to" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">To (included)</label>
-            <input id="f-to" type="date" value={filters.endDate} onChange={(e) => setFilter({ endDate: e.target.value })} className={field} />
-          </div>
-          {isSuperadmin && (
-            <div>
-              <label htmlFor="f-hidden" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Hidden settled expenses</label>
-              <select id="f-hidden" value={filters.hidden} onChange={(e) => setFilter({ hidden: e.target.value })} className={field}>
-                <option value="exclude">Leave out</option>
-                <option value="include">Show too</option>
-                <option value="only">Show only these</option>
-              </select>
-            </div>
-          )}
-          <div>
-            <label htmlFor="f-sort" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Sort</label>
-            <select id="f-sort" value={filters.sort} onChange={(e) => setFilter({ sort: e.target.value })} className={field}>
-              <option value="date_desc">Newest first</option>
-              <option value="date_asc">Oldest first</option>
-              <option value="amount_desc">Highest amount</option>
-              <option value="amount_asc">Lowest amount</option>
-            </select>
-          </div>
-          <div className="flex items-end gap-2">
-            {filtered && <button type="button" className="btn btn-ghost !py-2" onClick={() => { setSearchText(''); setFilters(emptyFilters); }}>Clear filters</button>}
-            {can(user, 'reports.export') && (
-              <button type="button" className="btn btn-secondary !py-2 inline-flex items-center" onClick={exportCsv}>
-                <ArrowDownTrayIcon className="h-4 w-4 mr-1" aria-hidden="true" />Export CSV
-              </button>
-            )}
-          </div>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex-1 min-w-[14rem] max-w-md" role="search">
+          <label htmlFor="f-search" className="sr-only">Search expenses</label>
+          <input id="f-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search description or remarks"
+            className="w-full border-0 border-b border-slate-300 bg-transparent px-0 py-1.5 text-sm text-ink placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:border-ink focus:outline-none dark:border-white/30 dark:text-white dark:focus:border-white" />
         </div>
-      </Card>
+        <Popover className="relative">
+          {({ open }) => (
+            <>
+              <Popover.Button className={`btn btn-plain !py-2 ${open ? 'underline' : ''}`}>
+                <FunnelIcon className="h-4 w-4" aria-hidden="true" /> Filter{activeFilters > 0 && <span className="ml-1 text-xs text-slate-400">{activeFilters}</span>}
+              </Popover.Button>
+              <Popover.Panel className="fixed inset-x-4 top-24 z-40 grid max-h-[70vh] grid-cols-1 gap-4 overflow-y-auto rounded-lg border border-black/15 p-5 text-left shadow-xl before:absolute before:inset-0 before:-z-10 before:rounded-lg before:bg-white/70 before:backdrop-blur-xl dark:border-white/20 dark:before:bg-black/60 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[32rem] sm:grid-cols-2 sm:overflow-visible">
+                <FilterSelect label="Category" value={filters.category} onChange={(v) => setFilter({ category: v })}
+                  options={[{ value: '', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]} />
+                <FilterSelect label="Status" value={filters.status} onChange={(v) => setFilter({ status: v })}
+                  options={[{ value: 'all', label: 'Any status' }, { value: 'outstanding', label: 'Outstanding' }, { value: 'settled', label: 'Settled' }]} />
+                <FilterSelect label="Employee" value={filters.paidBy} onChange={(v) => setFilter({ paidBy: v })}
+                  options={[{ value: '', label: 'All employees' }, ...users.map((p) => ({ value: p._id, label: personName(p) }))]} />
+                <FilterSelect label="Sort" value={filters.sort} onChange={(v) => setFilter({ sort: v })}
+                  options={[{ value: 'date_desc', label: 'Newest first' }, { value: 'date_asc', label: 'Oldest first' }, { value: 'amount_desc', label: 'Highest amount' }, { value: 'amount_asc', label: 'Lowest amount' }]} />
+                <div>
+                  <label htmlFor="f-from" className="block text-sm font-medium text-black dark:text-white">From</label>
+                  <input id="f-from" type="date" value={filters.startDate} onChange={(e) => setFilter({ startDate: e.target.value })} className={dateField} />
+                </div>
+                <div>
+                  <label htmlFor="f-to" className="block text-sm font-medium text-black dark:text-white">To (included)</label>
+                  <input id="f-to" type="date" value={filters.endDate} onChange={(e) => setFilter({ endDate: e.target.value })} className={dateField} />
+                </div>
+                {isSuperadmin && (
+                  <FilterSelect label="Hidden settled expenses" value={filters.hidden} onChange={(v) => setFilter({ hidden: v })}
+                    options={[{ value: 'exclude', label: 'Leave out' }, { value: 'include', label: 'Show too' }, { value: 'only', label: 'Show only these' }]} />
+                )}
+              </Popover.Panel>
+            </>
+          )}
+        </Popover>
+        {activeFilters > 0 && <button type="button" className="btn btn-plain !py-2" onClick={() => { setSearchText(''); setFilters(emptyFilters); }}>Clear</button>}
+        {can(user, 'reports.export') && (
+          <button type="button" className="btn btn-plain !py-2 ml-auto inline-flex items-center" onClick={exportCsv}>
+            <ArrowDownTrayIcon className="h-4 w-4 mr-1" aria-hidden="true" />Export CSV
+          </button>
+        )}
+      </div>
 
-      <Card>
+      <Card className="!rounded-md">
         <div className="hidden md:block">
         <Table>
           <TableHead>
@@ -274,7 +254,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
                 <TableCell className="whitespace-nowrap">{formatDate(e.date, 'MMM d, yyyy')}</TableCell>
                 <TableCell className="font-medium max-w-[220px] truncate" title={e.remarks ? `${e.description}. ${e.remarks}` : e.description}>{e.description}</TableCell>
                 <TableCell>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${categoryColors[e.category] || categoryColors.Miscellaneous}`}>{e.category}</span>
+                  <span className={`text-sm font-medium ${categoryColors[e.category] || categoryColors.Miscellaneous}`}>{e.category}</span>
                 </TableCell>
                 <TableCell className="font-semibold">{formatINR(e.amount)}</TableCell>
                 <TableCell>{personName(e.paidBy)}</TableCell>
@@ -306,7 +286,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
                 <p className="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{formatINR(e.amount)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${categoryColors[e.category] || categoryColors.Miscellaneous}`}>{e.category}</span>
+                <span className={`text-sm font-medium ${categoryColors[e.category] || categoryColors.Miscellaneous}`}>{e.category}</span>
                 <span>{formatDate(e.date, 'MMM d, yyyy')}</span>
                 <span>· {personName(e.paidBy)}</span>
               </div>

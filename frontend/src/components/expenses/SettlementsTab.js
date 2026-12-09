@@ -45,15 +45,16 @@ const FinanceReportPanel = () => {
 
   const last = state.data?.runs?.[0];
   return (
-    <Card>
+    <Card className="!rounded-md">
       <CardHeader action={<button type="button" className="btn btn-secondary !py-1.5 !px-3" onClick={() => setConfirm(true)}>Send now</button>}>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Finance report</h3>
-        <p className="text-xs text-gray-500 dark:text-gray-400">Sent to {state.data?.recipient || 'Finance'} on the 1st and 16th (IST)</p>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+          Finance report <span className="font-normal text-gray-500 dark:text-gray-400">(Sent to {state.data?.recipient || 'Finance'} on the 1st and 16th (IST))</span>
+        </h3>
       </CardHeader>
       <CardBody className="!p-4 text-sm">
-        {state.loading && <p className="text-gray-500" role="status">Loading…</p>}
-        {state.error && <p className="text-red-600 dark:text-red-400" role="alert">{state.error}</p>}
-        {state.data && !last && <p className="text-gray-500 dark:text-gray-400">No report has been sent yet.</p>}
+        {state.loading && <p className="py-4 text-center text-gray-500" role="status">Loading…</p>}
+        {state.error && <p className="py-4 text-center text-red-600 dark:text-red-400" role="alert">{state.error}</p>}
+        {state.data && !last && <p className="py-4 text-center text-gray-500 dark:text-gray-400">No report has been sent yet.</p>}
         {last && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-gray-900 dark:text-white font-medium">{formatDate(last.periodStartKey, 'dd MMM')} to {formatDate(last.periodEndKey, 'dd MMM yyyy')}</span>
@@ -117,7 +118,7 @@ const SettlementDetail = ({ id, onClose, onChanged }) => {
 
           <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
             {batch.entries.map((e) => (
-              <div key={String(e.user?._id)} className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
+              <div key={String(e.user?._id)} className="rounded-md border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium text-gray-900 dark:text-white">{personName(e.user)} <span className="text-gray-500 dark:text-gray-400 font-normal">· {formatINR(e.total)} · {e.count} expenses</span></p>
                   <span className="flex items-center gap-2 text-xs">
@@ -175,14 +176,16 @@ const SettlementsTab = ({ onChanged }) => {
   return (
     <div className="space-y-4">
       <FinanceReportPanel />
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Settlement history</h3>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => setHideDialog(true)}>Hide settled expenses…</button>
-          <button type="button" className="btn btn-primary" onClick={() => setDialog(true)}>Settle expenses…</button>
-        </div>
-      </div>
-      <Card>
+      <Card className="!rounded-md">
+        <CardHeader className="!px-5 border-b border-gray-200 dark:border-white/10"
+          action={(
+            <div className="flex flex-wrap items-center gap-x-5">
+              <button type="button" className="btn btn-plain !py-1.5" onClick={() => setHideDialog(true)}>Hide settled expenses…</button>
+              <button type="button" className="btn btn-plain !py-1.5 font-semibold" onClick={() => setDialog(true)}>Settle expenses…</button>
+            </div>
+          )}>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white">Settlement history</h3>
+        </CardHeader>
         <Table>
           <TableHead>
             <TableRow>
