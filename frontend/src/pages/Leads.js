@@ -13,8 +13,7 @@ import EntityTypeSwitch from '../components/leads/EntityTypeSwitch';
 import InvestorsPanel from '../components/leads/InvestorsPanel';
 import LeadPipeline from '../components/leads/LeadPipeline';
 import BusinessLineLogos from '../components/leads/BusinessLineLogos';
-import UnderlineTabs from '../components/ui/UnderlineTabs';
-import FilterSelect from '../components/leads/FilterSelect';
+import PillTabs from '../components/ui/PillTabs';
 import { CategoryBadge } from '../components/leads/CategoryBadge';
 import LeadForm, { emptyLead } from '../components/leads/LeadForm';
 import { StageBadge, FollowUpChip, FlagChip, OwnerCell } from '../components/leads/LeadUi';
@@ -284,6 +283,8 @@ const Leads = () => {
               </tbody>
             </table>
           </div>
+
+          <BusinessLineLogos value={filters.category} onSelect={(category) => setParams({ category })} />
 
           {flagCounts && (
             <div className="flex flex-wrap gap-x-6 gap-y-2" role="group" aria-label="Data quality filters">
