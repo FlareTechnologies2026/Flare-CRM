@@ -20,12 +20,12 @@ export const BUDGET_STATE = {
 };
 
 export const categoryColors = {
-  Travel: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-  Snacks: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300',
-  'Office Supplies': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
-  Software: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-300',
-  Marketing: 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-300',
-  Miscellaneous: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+  Travel: 'text-blue-600 dark:text-blue-400',
+  Snacks: 'text-orange-600 dark:text-orange-400',
+  'Office Supplies': 'text-purple-600 dark:text-purple-400',
+  Software: 'text-cyan-600 dark:text-cyan-400',
+  Marketing: 'text-pink-600 dark:text-pink-400',
+  Miscellaneous: 'text-gray-600 dark:text-gray-300'
 };
 
 // One id per confirmation attempt, so a double click or a retry is the same settlement on the server.

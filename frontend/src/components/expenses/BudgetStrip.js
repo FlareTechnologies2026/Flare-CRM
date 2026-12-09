@@ -1,13 +1,19 @@
 import React from 'react';
 import { Card, CardBody, CardHeader } from '../common/Card';
-import Badge from '../common/Badge';
-import { BUDGET_STATE, formatINR } from './expenseUtils';
+import { formatINR } from './expenseUtils';
 
 const barColor = { ok: 'bg-emerald-500', warning: 'bg-amber-500', reached: 'bg-red-500', not_configured: 'bg-slate-300 dark:bg-white/20' };
 
+const stateText = {
+  ok: { label: 'Configured', color: 'text-emerald-600 dark:text-emerald-400' },
+  warning: { label: 'Near limit', color: 'text-amber-600 dark:text-amber-400' },
+  reached: { label: 'Limit reached', color: 'text-red-700 dark:text-red-400' },
+  not_configured: { label: 'Not configured', color: 'text-gray-500 dark:text-gray-400' }
+};
+
 export const StateChip = ({ state }) => {
-  const s = BUDGET_STATE[state] || BUDGET_STATE.not_configured;
-  return <Badge variant={s.variant} size="sm"><span aria-hidden="true" className="mr-1">{s.mark}</span>{s.label}</Badge>;
+  const s = stateText[state] || stateText.not_configured;
+  return <span className={`text-sm font-medium ${s.color}`}>{s.label}</span>;
 };
 
 export const UsageBar = ({ row }) => {
@@ -29,37 +35,38 @@ export const UsageBar = ({ row }) => {
 
 // Compact "Category budgets" overview for the month, with the superadmin's edit shortcut.
 const BudgetStrip = ({ budgets, isSuperadmin, onEditLimits }) => (
-  <Card>
-    <CardHeader action={isSuperadmin && <button type="button" className="btn btn-secondary !py-1.5 !px-3" onClick={onEditLimits}>Edit limits</button>}>
-      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Category budgets</h3>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        {budgets.data ? `${budgets.data.month}. Each limit is shared by everyone.` : 'Shared monthly limits'}
-      </p>
+  <Card className="!rounded-md flex h-full flex-col">
+    <CardHeader className="!px-5 border-b border-gray-200 dark:border-white/10">
+      <h3 className="text-base font-semibold text-gray-900 dark:text-white">Category budgets</h3>
     </CardHeader>
-    <CardBody className="!p-4">
-      {budgets.loading && !budgets.data && <p className="text-sm text-gray-500" role="status">Loading budgets…</p>}
+    <CardBody className="!p-0 flex-1">
+      {budgets.loading && !budgets.data && <p className="px-5 pb-5 text-sm text-gray-500" role="status">Loading budgets…</p>}
       {budgets.error && (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">{budgets.error} <button type="button" className="underline" onClick={budgets.reload}>Retry</button></p>
+        <p className="px-5 pb-5 text-sm text-red-600 dark:text-red-400" role="alert">{budgets.error} <button type="button" className="underline" onClick={budgets.reload}>Retry</button></p>
       )}
       {budgets.data && (
-        <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4">
-          {budgets.data.categories.map((row) => (
-            <li key={row.category} className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-gray-900 dark:text-white">{row.category}</span>
-                <StateChip state={row.state} />
-              </div>
-              <UsageBar row={row} />
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {row.limit == null
-                  ? `${formatINR(row.spent)} spent. No limit set.`
-                  : `${formatINR(row.spent)} of ${formatINR(row.limit)}${row.overBy > 0 ? `, over by ${formatINR(row.overBy)}` : `, ${formatINR(row.remaining)} left`}`}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden">
+          <ul className="-mt-px -ml-px grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+            {budgets.data.categories.map((row) => (
+              <li key={row.category} className="space-y-2 border-l border-t border-gray-200 px-5 py-5 dark:border-white/10">
+                <span className="block text-sm font-medium text-gray-900 dark:text-white">{row.category}</span>
+                <UsageBar row={row} />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {row.limit == null
+                    ? `${formatINR(row.spent)} spent`
+                    : `${formatINR(row.spent)} of ${formatINR(row.limit)}${row.overBy > 0 ? `, over by ${formatINR(row.overBy)}` : `, ${formatINR(row.remaining)} left`}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </CardBody>
+    {isSuperadmin && (
+      <div className="flex justify-end border-t border-gray-200 px-5 py-3 dark:border-white/10">
+        <button type="button" className="text-sm font-medium text-gray-900 underline-offset-4 hover:underline dark:text-white" onClick={onEditLimits}>Edit limits</button>
+      </div>
+    )}
   </Card>
 );
 
