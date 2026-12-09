@@ -46,7 +46,7 @@ const BudgetsTab = ({ budgets, onSaved }) => {
       <p className="text-sm text-gray-600 dark:text-gray-400">
         Each limit is the combined monthly spend of everyone in that category (IST calendar month). A category without a limit cannot take new expenses. A limit of 0 allows none.
       </p>
-      <Card>
+      <Card className="!rounded-md">
         <Table>
           <TableHead>
             <TableRow>
@@ -66,7 +66,7 @@ const BudgetsTab = ({ budgets, onSaved }) => {
                   <TableCell className="font-medium">{row.category}</TableCell>
                   <TableCell>
                     <label htmlFor={`limit-${row.category}`} className="sr-only">{row.category} monthly limit in rupees</label>
-                    <input id={`limit-${row.category}`} type="number" min="0" max="100000000" step="0.01" value={draft[row.category] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [row.category]: e.target.value }))} placeholder="Not set" className="input !py-1.5 !text-sm w-36" />
+                    <input id={`limit-${row.category}`} type="number" min="0" max="100000000" step="0.01" value={draft[row.category] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [row.category]: e.target.value }))} placeholder="Not set" className="w-28 border-0 border-b border-slate-300 bg-transparent px-0 py-1 text-sm text-ink placeholder:text-slate-500 focus:border-ink focus:outline-none dark:border-white/30 dark:text-white dark:placeholder:text-slate-400 dark:focus:border-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                     {row.limitSource === 'default' && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Default, not yet saved</p>}
                   </TableCell>
                   <TableCell className="min-w-[200px]">
@@ -80,7 +80,7 @@ const BudgetsTab = ({ budgets, onSaved }) => {
                     {row.updatedAt ? `${formatDate(row.updatedAt, 'MMM d, yyyy')}${row.updatedBy ? ` by ${personName(row.updatedBy)}` : ''}` : 'Never'}
                   </TableCell>
                   <TableCell>
-                    <button type="button" className="btn btn-primary !py-1.5 !px-3" disabled={!changed || draft[row.category] === ''} onClick={() => ask(row)}>Save</button>
+                    <button type="button" className="text-sm font-semibold text-black hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40 dark:text-white" disabled={!changed || draft[row.category] === ''} onClick={() => ask(row)}>Save</button>
                   </TableCell>
                 </TableRow>
               );
