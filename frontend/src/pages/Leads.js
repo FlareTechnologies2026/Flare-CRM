@@ -285,8 +285,6 @@ const Leads = () => {
             </table>
           </div>
 
-          <BusinessLineLogos value={filters.category} onSelect={(category) => setParams({ category })} />
-
           {flagCounts && (
             <div className="flex flex-wrap gap-x-6 gap-y-2" role="group" aria-label="Data quality filters">
               {FLAG_ORDER.filter((f) => flagCounts[f] > 0 || filters.flag === f).map((f) => (
