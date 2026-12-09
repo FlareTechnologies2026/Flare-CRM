@@ -14,6 +14,7 @@ import InvestorsPanel from '../components/leads/InvestorsPanel';
 import LeadPipeline from '../components/leads/LeadPipeline';
 import BusinessLineLogos from '../components/leads/BusinessLineLogos';
 import PillTabs from '../components/ui/PillTabs';
+import UnderlineTabs from '../components/ui/UnderlineTabs';
 import { CategoryBadge } from '../components/leads/CategoryBadge';
 import LeadForm, { emptyLead } from '../components/leads/LeadForm';
 import { StageBadge, FollowUpChip, FlagChip, OwnerCell } from '../components/leads/LeadUi';
