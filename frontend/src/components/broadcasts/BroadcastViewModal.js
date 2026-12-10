@@ -37,7 +37,7 @@ const BroadcastViewModal = ({ isOpen, onClose, broadcast, actions }) => {
           {broadcast.recipientCount > 0 && <span>{broadcast.sentCount} sent{broadcast.failedCount > 0 ? ` · ${broadcast.failedCount} rejected` : ''} of {broadcast.recipientCount}</span>}
           {broadcast.audienceMode === 'selected' && (
             <span>
-              To: {broadcast.audienceSummary.unique.toLocaleString()} unique ({broadcast.audience.manualEmails.length} manual · {broadcast.audience.leadCount} {broadcast.audience.leadCount === 1 ? 'lead' : 'leads'} · {broadcast.audience.investorCount} {broadcast.audience.investorCount === 1 ? 'investor' : 'investors'} selected)
+              To: {broadcast.audienceSummary.unique.toLocaleString()} unique ({broadcast.audience.manualEmails.length} manual · {broadcast.audience.importedCount ? `${broadcast.audience.importedCount} imported · ` : ''}{broadcast.audience.leadCount} {broadcast.audience.leadCount === 1 ? 'lead' : 'leads'} · {broadcast.audience.investorCount} {broadcast.audience.investorCount === 1 ? 'investor' : 'investors'} selected)
             </span>
           )}
           {broadcast.audienceMode !== 'selected' && <span>To: all active leads (sent before recipients could be chosen)</span>}

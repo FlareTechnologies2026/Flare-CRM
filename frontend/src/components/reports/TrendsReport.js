@@ -1,6 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, Tooltip, Legend } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarController, BarElement, LineController, LineElement, PointElement, Tooltip, Legend } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import { reportAPI } from '../../services/api';
 import { useTheme } from '../../context/ThemeContext';
@@ -12,7 +12,7 @@ import { formatKpiValue } from '../kpis/KpiValue';
 import { statusMeta } from '../kpis/kpiStatus';
 import { chartColors, monthYear, onTargetText } from './reportUtils';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Tooltip, Legend);
+ChartJS.register(CategoryScale, LinearScale, BarController, BarElement, LineController, LineElement, PointElement, Tooltip, Legend);
 
 const FREQ = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' };
 

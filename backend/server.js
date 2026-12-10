@@ -36,7 +36,13 @@ require('./services/fileStorage').assertConfigured();
 
 // Connect to database
 // Make sure the built-in roles exist once the database is up (no-op when they already do)
-connectDB().then(() => Promise.all([require('./services/roles').ensureSystemRoles(), require('./services/jobRoles').ensureSeedJobRoles()])).catch((err) => console.error('Could not set up built-in roles / job roles:', err.message));
+connectDB()
+  .then(() => {
+    // Sends scheduled broadcasts from inside the app (production only; see services/broadcastScheduler.js).
+    require('./services/broadcastScheduler').start();
+    return Promise.all([require('./services/roles').ensureSystemRoles(), require('./services/jobRoles').ensureSeedJobRoles()]);
+  })
+  .catch((err) => console.error('Could not set up built-in roles / job roles:', err.message));
 
 const app = express();
 
@@ -119,7 +125,8 @@ app.use('/api/goals', require('./routes/goals'));
 app.use('/api/client-kpis', require('./routes/clientKpis'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
-// Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions scheduler.
+// Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions schedulers. Broadcasts are
+// sent by the in-app scheduler; /api/cron/broadcasts stays as a manual trigger.
 app.use('/api/cron', cronRoutes);
 
 // Health check

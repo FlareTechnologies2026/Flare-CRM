@@ -36,6 +36,7 @@ const BroadcastModal = ({ isOpen, onClose, broadcast, allBroadcasts, canSchedule
   );
   const [senderEmail, setSenderEmail] = useState(broadcast?.senderEmail || '');
   const [manualEmails, setManualEmails] = useState(legacy ? [] : broadcast?.audience?.manualEmails || []);
+  const [importedContacts, setImportedContacts] = useState(legacy ? [] : broadcast?.audience?.importedContacts || []);
   const [selected, setSelected] = useState({
     lead: legacy ? {} : idsToMap(broadcast?.audience?.leadIds),
     investor: legacy ? {} : idsToMap(broadcast?.audience?.investorIds),
@@ -78,6 +79,7 @@ const BroadcastModal = ({ isOpen, onClose, broadcast, allBroadcasts, canSchedule
   // ---- recipients state handlers (selection lives here so it survives Back/Next, searching and tab changes)
   const changeSender = (v) => { setSenderEmail(v); setAudienceTouched(true); setErrors((e) => ({ ...e, senderEmail: undefined })); };
   const changeManual = (list) => { setManualEmails(list); setAudienceTouched(true); setErrors((e) => ({ ...e, manualEmails: undefined, recipients: undefined })); };
+  const changeImported = (list) => { setImportedContacts(list); setAudienceTouched(true); setErrors((e) => ({ ...e, importedContacts: undefined, recipients: undefined })); };
   const selectItems = (kind, items) => {
     setAudienceTouched(true);
     setErrors((e) => ({ ...e, recipients: undefined }));
@@ -154,6 +156,7 @@ const BroadcastModal = ({ isOpen, onClose, broadcast, allBroadcasts, canSchedule
       if (mode === 'schedule' || !legacy || audienceTouched) {
         payload.senderEmail = senderEmail || null;
         payload.manualEmails = manualEmails;
+        payload.importedContacts = importedContacts;
         payload.leadIds = Object.keys(selected.lead);
         payload.investorIds = Object.keys(selected.investor);
       }
@@ -172,7 +175,7 @@ const BroadcastModal = ({ isOpen, onClose, broadcast, allBroadcasts, canSchedule
       if (Object.keys(fieldErrors).length) {
         setErrors(fieldErrors);
         if (fieldErrors.scheduledAt) setStage(3);
-        else if (fieldErrors.senderEmail || fieldErrors.manualEmails || fieldErrors.recipients || fieldErrors.leadIds || fieldErrors.investorIds) setStage(2);
+        else if (fieldErrors.senderEmail || fieldErrors.manualEmails || fieldErrors.importedContacts || fieldErrors.recipients || fieldErrors.leadIds || fieldErrors.investorIds) setStage(2);
         else setStage(1);
       } else if (err.response?.status !== 403 && (err.response?.status || 500) < 500) {
         toast.error(err.response?.data?.message || 'Could not save the broadcast');
@@ -255,6 +258,8 @@ const BroadcastModal = ({ isOpen, onClose, broadcast, allBroadcasts, canSchedule
           manualEmails={manualEmails}
           onManualChange={changeManual}
           maxManual={maxManual}
+          importedContacts={importedContacts}
+          onImportedChange={changeImported}
           selected={selected}
           onSelect={selectItems}
           onUnselect={unselectItems}

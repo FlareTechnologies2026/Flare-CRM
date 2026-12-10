@@ -42,6 +42,12 @@ const FOLLOW_UPS = [
 ];
 const FILTER_KEYS = ['category', 'stage', 'source', 'priority', 'entityType', 'assignedTo', 'followUp', 'flag'];
 const LIMIT = 10;
+const SORTS = [
+  { value: 'createdAt', label: 'Newest to oldest' },
+  { value: 'oldest', label: 'Oldest to newest' },
+  { value: 'followUp', label: 'Follow-up (soonest)' },
+  { value: 'expectedCloseDate', label: 'Expected close' },
+];
 
 const th = 'px-3 py-3 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap';
 
@@ -52,8 +58,9 @@ const Leads = () => {
   const tab = searchParams.get('tab') === 'investors' ? 'investors' : 'leads';
   const view = VIEWS.some((v) => v.key === searchParams.get('view')) ? searchParams.get('view') : 'open';
   const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
-  const defaultSort = view === 'open' ? 'followUp' : 'createdAt';
-  const sort = searchParams.get('sort') || defaultSort;
+  // Newest first everywhere by default; the Filters popup can change it ('oldest' = createdAt ascending).
+  const defaultSort = 'createdAt';
+  const sort = SORTS.some((o) => o.value === searchParams.get('sort')) ? searchParams.get('sort') : defaultSort;
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, searchParams.get(k) || '']));
   const urlSearch = searchParams.get('search') || '';
   const layout = searchParams.get('layout') === 'pipeline' ? 'pipeline' : 'list';
@@ -90,9 +97,13 @@ const Leads = () => {
     setLoading(true);
     setError('');
     try {
-      const params = { page, limit: LIMIT, view, sort, order: sort === 'createdAt' ? 'desc' : 'asc', search: urlSearch || undefined };
+      const params = {
+        page, limit: LIMIT, view,
+        sort: sort === 'oldest' ? 'createdAt' : sort,
+        order: sort === 'createdAt' ? 'desc' : 'asc',
+        search: urlSearch || undefined,
+      };
       FILTER_KEYS.forEach((k) => { if (filters[k]) params[k] = filters[k]; });
-      if (sort === 'expectedCloseDate') params.order = 'asc';
       const response = await leadAPI.getAll(params);
       setLeads(response.data.data);
       setPagination({ total: response.data.pagination?.total ?? 0, totalPages: response.data.pagination?.totalPages ?? 1 });
@@ -188,8 +199,7 @@ const Leads = () => {
                   <Popover.Panel className="fixed inset-x-4 top-24 z-40 grid max-h-[70vh] grid-cols-1 gap-4 overflow-y-auto rounded-lg border border-black/15 p-5 text-left shadow-xl before:absolute before:inset-0 before:-z-10 before:rounded-lg before:bg-white/70 before:backdrop-blur-xl dark:border-white/20 dark:before:bg-black/60 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[32rem] sm:grid-cols-2 sm:overflow-visible">
                     <FilterSelect label="Status" value={view} onChange={(v) => setParams({ view: v === 'open' ? '' : v, stage: '' })}
                       options={VIEWS.map((v) => ({ value: v.key, label: v.label }))} />
-                    <FilterSelect label="Sort by" value={sort} onChange={(v) => setParams({ sort: v })}
-                      options={[{ value: 'followUp', label: 'Follow-up (soonest)' }, { value: 'createdAt', label: 'Newest' }, { value: 'expectedCloseDate', label: 'Expected close' }]} />
+                    <FilterSelect label="Sort by" value={sort} onChange={(v) => setParams({ sort: v === defaultSort ? '' : v })} options={SORTS} />
                     <FilterSelect label="Category" value={filters.category} onChange={(v) => setParams({ category: v })}
                       options={[{ value: '', label: 'All categories' }, ...LEAD_CATEGORIES, { value: 'uncategorized', label: 'Needs category' }]} />
                     <FilterSelect label="Stage" value={filters.stage} onChange={(v) => setParams({ stage: v })}

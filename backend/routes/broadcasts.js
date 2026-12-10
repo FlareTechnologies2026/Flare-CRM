@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect, checkPermission } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
-const { createBroadcast: createSchema, updateBroadcast: updateSchema } = require('../validators/broadcast');
+const { createBroadcast: createSchema, updateBroadcast: updateSchema, previewRecipients: previewSchema } = require('../validators/broadcast');
 const {
   getBroadcasts,
   getBroadcast,
@@ -29,7 +29,7 @@ router.route('/')
 const canPickRecipients = checkPermission('broadcasts.create', 'broadcasts.edit', 'broadcasts.send');
 router.get('/recipients', canPickRecipients, searchRecipients);
 router.get('/recipients/matching', canPickRecipients, matchingRecipients);
-router.post('/recipients/preview', canPickRecipients, previewRecipients);
+router.post('/recipients/preview', canPickRecipients, validate(previewSchema), previewRecipients);
 
 router.route('/:id')
   .get(checkPermission('broadcasts.view'), getBroadcast)
