@@ -22,7 +22,7 @@ function httpError(statusCode, message, errors) {
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 const fullName = (r) => `${r.firstName || ''} ${r.lastName || ''}`.trim();
 
-// Real email is sent through the app's existing Resend wrapper (loaded lazily so tests can run without a key).
+// Real email is sent through the app's existing email wrapper (Amazon SES), loaded lazily.
 const defaultMailer = (options) => require('../utils/emailService').sendEmail(options);
 
 // ---------------------------------------------------------------------------------------------

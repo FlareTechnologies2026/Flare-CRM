@@ -5,23 +5,20 @@ const BroadcastAttachment = require('../models/BroadcastAttachment');
 const Lead = require('../models/Lead');
 const AuditLog = require('../models/AuditLog');
 const { isValidEmail, renderBroadcastHtml, renderBroadcastText, mergeText } = require('../utils/broadcastEmail');
-const { resendBatchSender, isConfigured } = require('../utils/resendBatch');
+const { sesBatchSender, isConfigured } = require('../utils/sesSender');
 const { decodeUpload } = require('../utils/broadcastAttachments');
 const { BROADCAST_SENDERS, isAllowedSender } = require('../utils/broadcastSenders');
 const recipients = require('./broadcastRecipients');
 const { eligibleLeadFilter } = recipients;
 
 // ---------------------------------------------------------------------------------------------
-// Tunables. Resend: 100 emails per batch call, 10 requests/second per team (default).
+// Tunables. SES sends one email per request; the sender paces itself to SES_SEND_RATE per second.
+// Chunks are small so that at most 25 emails can be "accepted by SES but not yet recorded" if a worker dies.
 // ---------------------------------------------------------------------------------------------
-const CHUNK_SIZE = 100;
+const CHUNK_SIZE = 25;
 const LEASE_MS = 90_000; // a worker owns a broadcast this long; re-extended before every chunk
-const PAUSE_BETWEEN_CHUNKS_MS = 250; // ~4 req/s, comfortably under the 10 req/s limit
+const PAUSE_BETWEEN_CHUNKS_MS = 250;
 const MAX_TRANSIENT_FAILURES = 5;
-// Resend's batch endpoint can't carry attachments, so broadcasts with files go out one request per recipient.
-// Small chunks in parallel, then a pause, keep that under Resend's default 5 requests/second.
-const ATTACHMENT_CHUNK_SIZE = 4;
-const ATTACHMENT_PAUSE_MS = 1000;
 const DEFAULT_BUDGET_MS = 40_000; // per tick/request; the rest resumes on the next tick
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,8 +43,8 @@ function publicBaseUrl() {
 }
 
 function getSenderConfig() {
-  const email = (process.env.RESEND_FROM_EMAIL || process.env.FROM_EMAIL || '').trim();
-  const name = (process.env.RESEND_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
+  const email = (process.env.BROADCAST_FROM_EMAIL || process.env.FROM_EMAIL || '').trim();
+  const name = (process.env.BROADCAST_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
   const base = publicBaseUrl();
   // The CRM is served under /admin in production (see server.js); the logo lives in the frontend's public folder.
   const logoUrl = base && /^https:\/\//.test(base) ? `${base}/admin/logo.png.png` : undefined;
@@ -56,7 +53,7 @@ function getSenderConfig() {
 
 // The "From" header for an allowlisted sender address (display name comes from config).
 function fromFor(email) {
-  const name = (process.env.RESEND_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
+  const name = (process.env.BROADCAST_FROM_NAME ?? process.env.FROM_NAME ?? '').trim();
   return name ? `${name} <${email}>` : email;
 }
 
@@ -420,7 +417,7 @@ async function processDue(opts = {}) {
 
 // Sends pending recipients of a broadcast this worker has already claimed (status 'sending' + lease).
 async function runClaimed(id, opts) {
-  const sender = opts.sender || resendBatchSender;
+  const sender = opts.sender || sesBatchSender;
   const nowFn = opts.now || (() => new Date());
   const deadline = Date.now() + (opts.budgetMs ?? DEFAULT_BUDGET_MS);
   const cfg = getSenderConfig();
@@ -443,12 +440,11 @@ async function runClaimed(id, opts) {
   if (b.fromEmail !== senderEmail) await Broadcast.updateOne({ _id: id }, { $set: { fromEmail: senderEmail } });
 
   const attachmentIds = (b.attachments || []).map((a) => a._id);
-  const hasAttachments = attachmentIds.length > 0;
-  const pauseMs = opts.pauseMs ?? (hasAttachments ? ATTACHMENT_PAUSE_MS : PAUSE_BETWEEN_CHUNKS_MS);
-  const chunkSize = opts.chunkSize ?? (hasAttachments ? ATTACHMENT_CHUNK_SIZE : CHUNK_SIZE);
+  const pauseMs = opts.pauseMs ?? PAUSE_BETWEEN_CHUNKS_MS;
+  const chunkSize = opts.chunkSize ?? CHUNK_SIZE;
 
   let attachments;
-  if (hasAttachments) {
+  if (attachmentIds.length > 0) {
     const docs = await BroadcastAttachment.find({ _id: { $in: attachmentIds } });
     if (docs.length !== attachmentIds.length) {
       // Never send recipients an email that is missing its files.
@@ -467,7 +463,7 @@ async function runClaimed(id, opts) {
   if (!senderEmail) {
     await Broadcast.updateOne(
       { _id: id, status: 'sending' },
-      { $set: { status: 'failed', lockedUntil: null, lastError: 'No sender address is configured (set RESEND_FROM_EMAIL or FROM_EMAIL), so nothing was sent.' } }
+      { $set: { status: 'failed', lockedUntil: null, lastError: 'No sender address is configured (set BROADCAST_FROM_EMAIL or FROM_EMAIL), so nothing was sent.' } }
     );
     return 'failed';
   }
@@ -498,34 +494,27 @@ async function runClaimed(id, opts) {
       text: renderBroadcastText({ content: b.content, firstName: d.firstName }),
       ...(attachments ? { attachments } : {})
     }));
-    // Deterministic for a given set of still-pending recipients, so a retry after a crash between
-    // "Resend accepted it" and "we recorded it" is de-duplicated by Resend (24h).
+    // Kept for the sender contract and for tests; SES has no idempotency and ignores it. A recipient is never
+    // emailed twice because every email SES accepted is recorded (below) before anything is retried, and the
+    // next round only picks up rows that are still pending.
     const key = `bc-${id}-${pending[0]._id}-${pending.length}`;
     const res = await sender(emails, key);
 
     if (res.kind === 'ok') {
-      const at = nowFn();
-      const rejectedAt = new Map(res.rejected.map((r) => [r.index, r.message]));
-      await BroadcastDelivery.bulkWrite(
-        pending.map((d, i) => ({
-          updateOne: {
-            filter: { _id: d._id },
-            update: rejectedAt.has(i)
-              ? { $set: { status: 'failed', error: rejectedAt.get(i), attemptedAt: at } }
-              : { $set: { status: 'sent', providerId: res.ids[i], error: null, attemptedAt: at } }
-          }
-        }))
-      );
-      await Broadcast.updateOne(
-        { _id: id },
-        { $inc: { sentCount: pending.length - rejectedAt.size, failedCount: rejectedAt.size }, $set: { transientFailures: 0 } }
-      );
+      await recordResults(id, pending, pending.map((_, i) => i), res.ids, res.rejected, nowFn());
+      await Broadcast.updateOne({ _id: id }, { $set: { transientFailures: 0 } });
       await sleep(pauseMs);
       continue;
     }
 
+    // The sender stopped part-way: record what SES already accepted or rejected first, so the retry
+    // below (which re-reads pending rows) never sends those again.
+    if (res.done && res.done.handled && res.done.handled.length) {
+      await recordResults(id, pending, res.done.handled, res.done.ids, res.done.rejected, nowFn());
+    }
+
     if (res.kind === 'rate') {
-      await sleep(Math.min(2000, pauseMs * 8 + 500)); // back off; same chunk, same key
+      await sleep(Math.min(2000, pauseMs * 8 + 500)); // back off, then retry whatever is still pending
       continue;
     }
 
@@ -581,6 +570,24 @@ async function snapshotAudience(b, at) {
   }
   const total = await BroadcastDelivery.countDocuments({ broadcast: id });
   await Broadcast.updateOne({ _id: id }, { $set: { audienceSnapshotAt: at, recipientCount: total } });
+}
+
+// Writes the outcome of the emails at `indexes` of a chunk: accepted ones become 'sent' with the provider's
+// message id, rejected ones 'failed' with the reason. Rows not listed stay pending (they were not sent).
+async function recordResults(id, pending, indexes, ids, rejected, at) {
+  const rejectedAt = new Map((rejected || []).map((r) => [r.index, r.message]));
+  const ops = indexes.map((i) => ({
+    updateOne: {
+      filter: { _id: pending[i]._id },
+      update: rejectedAt.has(i)
+        ? { $set: { status: 'failed', error: rejectedAt.get(i), attemptedAt: at } }
+        : { $set: { status: 'sent', providerId: ids[i], error: null, attemptedAt: at } }
+    }
+  }));
+  if (ops.length === 0) return;
+  await BroadcastDelivery.bulkWrite(ops);
+  const failed = indexes.filter((i) => rejectedAt.has(i)).length;
+  await Broadcast.updateOne({ _id: id }, { $inc: { sentCount: indexes.length - failed, failedCount: failed } });
 }
 
 async function syncCounts(id) {

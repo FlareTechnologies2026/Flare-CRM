@@ -2,8 +2,6 @@
 const mongoose = require('mongoose');
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'x'.repeat(32);
-process.env.RESEND_API_KEY = process.env.RESEND_API_KEY || 're_test';
-process.env.RESEND_BASE_URL = process.env.RESEND_BASE_URL || 'http://127.0.0.1:9';
 
 require('../models');
 const User = require('../models/User');

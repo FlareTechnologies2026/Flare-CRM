@@ -10,8 +10,6 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 process.env.FROM_EMAIL = 'news@example.com';
 process.env.FROM_NAME = 'Flare Test';
 process.env.JWT_SECRET = 'x'.repeat(32);
-process.env.RESEND_API_KEY = 're_test';
-process.env.RESEND_BASE_URL = 'http://127.0.0.1:9'; // any email the app tries to send in these tests goes nowhere
 require('../models'); // register every model (routes populate across collections)
 
 const Broadcast = require('../models/Broadcast');
@@ -22,7 +20,7 @@ const User = require('../models/User');
 const svc = require('../services/broadcasts');
 const rec = require('../services/broadcastRecipients');
 const activity = require('../services/emailActivity');
-const events = require('../services/resendEvents');
+const events = require('../services/sesEvents');
 const { schemas } = require('../middleware/validate');
 const { LEAD_CATEGORIES } = require('../utils/leadCategories');
 
@@ -283,7 +281,8 @@ test('history from before delivery tracking still shows what was really recorded
 });
 
 // ---- provider events (webhook) -------------------------------------------------------------------------
-const evt = (type, emailId, extra = {}) => ({ type, created_at: new Date().toISOString(), data: { email_id: emailId, ...extra } });
+const evt = (status, providerId, eventId, extra = {}) => ({ eventId, providerId, status, at: new Date(), ...extra });
+const apply = (...args) => events.applyDeliveryEvent(evt(...args));
 
 async function oneSentEmail() {
   const l = await lead('ann@x.com', 'general_marketing');
@@ -294,9 +293,9 @@ async function oneSentEmail() {
 
 test('a delivered event upgrades Sent -> Delivered; repeated events do not duplicate or change anything', async () => {
   const { l, providerId } = await oneSentEmail();
-  assert.equal(await events.applyEvent({ eventId: 'evt_1', event: evt('email.delivered', providerId) }), 'applied');
-  assert.equal(await events.applyEvent({ eventId: 'evt_1', event: evt('email.delivered', providerId) }), 'duplicate');
-  assert.equal(await events.applyEvent({ eventId: 'evt_1', event: evt('email.delivered', providerId) }), 'duplicate');
+  assert.equal(await apply('delivered', providerId, 'evt_1'), 'applied');
+  assert.equal(await apply('delivered', providerId, 'evt_1'), 'duplicate');
+  assert.equal(await apply('delivered', providerId, 'evt_1'), 'duplicate');
   const item = (await activity.listForContact({ kind: 'lead', id: l._id })).items[0];
   assert.equal(item.status, 'delivered');
   assert.equal(item.confirmed, true);
@@ -306,48 +305,30 @@ test('a delivered event upgrades Sent -> Delivered; repeated events do not dupli
 
 test('events arriving late or out of order never move a status backwards', async () => {
   const { l, providerId } = await oneSentEmail();
-  await events.applyEvent({ eventId: 'e1', event: evt('email.bounced', providerId, { bounce: { type: 'Permanent' } }) });
-  await events.applyEvent({ eventId: 'e2', event: evt('email.delivery_delayed', providerId) }); // older-looking event arrives after
-  await events.applyEvent({ eventId: 'e3', event: evt('email.delivered', providerId) });
+  await apply('bounced', providerId, 'e1', { detail: 'Permanent/General' });
+  await apply('delayed', providerId, 'e2'); // older-looking event arrives after
+  await apply('delivered', providerId, 'e3');
   const item = (await activity.listForContact({ kind: 'lead', id: l._id })).items[0];
   assert.equal(item.status, 'bounced');
   assert.match(item.explanation, /rejected/i);
   assert.equal((await BroadcastDelivery.findOne()).events.length, 3); // all recorded, status stays at the strongest
 });
 
-test('delayed then delivered ends Delivered; opened/clicked and unknown emails are ignored, not shown', async () => {
+test('delayed then delivered ends Delivered; unknown statuses and unknown emails are ignored, not shown', async () => {
   const { l, providerId } = await oneSentEmail();
-  await events.applyEvent({ eventId: 'a', event: evt('email.delivery_delayed', providerId) });
+  await apply('delayed', providerId, 'a');
   assert.equal((await activity.listForContact({ kind: 'lead', id: l._id })).items[0].status, 'delayed');
-  await events.applyEvent({ eventId: 'b', event: evt('email.delivered', providerId) });
+  await apply('delivered', providerId, 'b');
   assert.equal((await activity.listForContact({ kind: 'lead', id: l._id })).items[0].status, 'delivered');
-  assert.equal(await events.applyEvent({ eventId: 'c', event: evt('email.opened', providerId) }), 'ignored');
-  assert.equal(await events.applyEvent({ eventId: 'd', event: evt('email.clicked', providerId) }), 'ignored');
-  assert.equal(await events.applyEvent({ eventId: 'e', event: evt('email.delivered', 'not-ours') }), 'unknown-email');
+  assert.equal(await apply('opened', providerId, 'c'), 'ignored');
+  assert.equal(await apply('delivered', 'not-ours', 'e'), 'unknown-email');
   assert.equal((await activity.listForContact({ kind: 'lead', id: l._id })).items[0].status, 'delivered');
 });
 
 test('simultaneous duplicate deliveries of one event record it once', async () => {
   const { providerId } = await oneSentEmail();
-  await Promise.all(Array.from({ length: 6 }, () => events.applyEvent({ eventId: 'same', event: evt('email.delivered', providerId) })));
+  await Promise.all(Array.from({ length: 6 }, () => apply('delivered', providerId, 'same')));
   assert.equal((await BroadcastDelivery.findOne()).events.length, 1);
-});
-
-test('Svix signatures: valid accepted; wrong secret, tampered body, stale or missing rejected', () => {
-  const secretBytes = crypto.randomBytes(24);
-  const secret = `whsec_${secretBytes.toString('base64')}`;
-  const body = JSON.stringify(evt('email.delivered', 'x'));
-  const ts = String(Math.floor(Date.now() / 1000));
-  const sign = (id, t, b, key = secretBytes) => `v1,${crypto.createHmac('sha256', key).update(`${id}.${t}.${b}`).digest('base64')}`;
-  const ok = { secret, id: 'msg_1', timestamp: ts, signature: sign('msg_1', ts, body), rawBody: body };
-  assert.equal(events.verifySignature(ok), true);
-  assert.equal(events.verifySignature({ ...ok, signature: `v1,bogus v1,${ok.signature.slice(3)}` }), true); // any listed signature may match
-  assert.equal(events.verifySignature({ ...ok, signature: sign('msg_1', ts, body, crypto.randomBytes(24)) }), false);
-  assert.equal(events.verifySignature({ ...ok, rawBody: body + ' ' }), false);
-  const old = String(Math.floor(Date.now() / 1000) - 3600);
-  assert.equal(events.verifySignature({ ...ok, timestamp: old, signature: sign('msg_1', old, body) }), false);
-  assert.equal(events.verifySignature({ ...ok, signature: undefined }), false);
-  assert.equal(events.verifySignature({ ...ok, secret: undefined }), false);
 });
 
 // ---- HTTP: authorization + webhook route -------------------------------------------------------------------
@@ -428,25 +409,158 @@ test('lead endpoints: category required on create, filter by category, bulk-assi
   });
 });
 
-test('webhook route: disabled without a secret, rejects bad signatures, applies good ones once', async () => {
+// ---- SES webhook (SNS) ---------------------------------------------------------------------------------------
+const TOPIC = 'arn:aws:sns:ap-southeast-2:123456789012:flare-ses-events';
+const CERT_URL = 'https://sns.ap-southeast-2.amazonaws.com/SimpleNotificationService-test.pem';
+const snsKeys = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const PUBLIC_PEM = snsKeys.publicKey.export({ type: 'spki', format: 'pem' });
+const SIGNED = {
+  Notification: ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type'],
+  SubscriptionConfirmation: ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type']
+};
+SIGNED.UnsubscribeConfirmation = SIGNED.SubscriptionConfirmation;
+
+function signSns(msg, { version = '2', key = snsKeys.privateKey } = {}) {
+  const out = { SignatureVersion: version, SigningCertURL: CERT_URL, ...msg };
+  const str = SIGNED[out.Type].filter((k) => out[k] !== undefined).map((k) => `${k}\n${out[k]}\n`).join('');
+  out.Signature = crypto.createSign(version === '1' ? 'RSA-SHA1' : 'RSA-SHA256').update(str).sign(key, 'base64');
+  return out;
+}
+const sesNotification = (eventType, messageId, snsId, extra = {}, opts) => signSns({
+  Type: 'Notification', MessageId: snsId, TopicArn: TOPIC, Timestamp: new Date().toISOString(),
+  Message: JSON.stringify({ eventType, mail: { messageId, timestamp: new Date().toISOString() }, ...extra })
+}, opts);
+
+async function withSnsWebhook(fn) {
+  let certFetches = 0;
+  events.setCertFetcher(async (url) => { certFetches++; assert.equal(url, CERT_URL); return PUBLIC_PEM; });
+  process.env.SES_SNS_TOPIC_ARN = TOPIC;
+  try {
+    await withApp(async ({ base }) => {
+      const post = async (msg, type = msg.Type) => {
+        const res = await fetch(`${base}/webhooks/ses`, { method: 'POST', headers: { 'content-type': 'text/plain; charset=UTF-8', 'x-amz-sns-message-type': type }, body: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+        return { status: res.status, body: await res.json() };
+      };
+      await fn({ post, certFetches: () => certFetches });
+    });
+  } finally {
+    delete process.env.SES_SNS_TOPIC_ARN;
+    events.setCertFetcher(null);
+  }
+}
+
+test('SES webhook: 503 without SES_SNS_TOPIC_ARN; wrong topic, type or certificate URL refused before any certificate fetch', async () => {
   const { providerId } = await oneSentEmail();
-  const secretBytes = crypto.randomBytes(24);
-  const body = JSON.stringify(evt('email.delivered', providerId));
-  const post = async (base, headers) => fetch(`${base}/webhooks/resend`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
-  await withApp(async ({ base }) => {
-    delete process.env.RESEND_WEBHOOK_SECRET;
-    assert.equal((await post(base, {})).status, 503);
-    process.env.RESEND_WEBHOOK_SECRET = `whsec_${secretBytes.toString('base64')}`;
-    assert.equal((await post(base, {})).status, 400);
-    const ts = String(Math.floor(Date.now() / 1000));
-    const sig = `v1,${crypto.createHmac('sha256', secretBytes).update(`msg_9.${ts}.${body}`).digest('base64')}`;
-    const h = { 'svix-id': 'msg_9', 'svix-timestamp': ts, 'svix-signature': sig };
-    assert.equal((await post(base, { ...h, 'svix-signature': 'v1,AAAA' })).status, 400);
-    const first = await post(base, h);
-    assert.equal(first.status, 200);
-    assert.equal((await first.json()).result, 'applied');
-    assert.equal((await (await post(base, h)).json()).result, 'duplicate'); // provider retries are harmless
-    assert.equal((await BroadcastDelivery.findOne()).deliveryStatus, 'delivered');
-    delete process.env.RESEND_WEBHOOK_SECRET;
+  await withSnsWebhook(async ({ post, certFetches }) => {
+    const good = sesNotification('Delivery', providerId, 'sns-1');
+    delete process.env.SES_SNS_TOPIC_ARN;
+    assert.equal((await post(good)).status, 503);
+    process.env.SES_SNS_TOPIC_ARN = TOPIC;
+
+    assert.equal((await post('not json', 'Notification')).status, 400);
+    assert.equal((await post(good, 'SubscriptionConfirmation')).status, 400); // header must match Type
+    assert.equal((await post({ ...good, Type: 'Other' }, 'Other')).status, 400);
+    assert.equal((await post({ ...good, TopicArn: 'arn:aws:sns:ap-southeast-2:999999999999:evil' })).status, 400);
+    for (const url of [
+      'http://sns.ap-southeast-2.amazonaws.com/x.pem',
+      'https://sns.us-east-1.amazonaws.com/x.pem', // not the topic's region
+      'https://evil.example.com/sns.ap-southeast-2.amazonaws.com.pem',
+      'https://sns.ap-southeast-2.amazonaws.com.evil.com/x.pem',
+      'https://sns.ap-southeast-2.amazonaws.com:8443/x.pem',
+      'https://user:pw@sns.ap-southeast-2.amazonaws.com/x.pem',
+      'https://sns.ap-southeast-2.amazonaws.com/x.txt',
+      'https://169.254.169.254/latest/meta-data.pem'
+    ]) {
+      assert.equal((await post({ ...good, SigningCertURL: url })).status, 400, url);
+    }
+    assert.equal(certFetches(), 0);
+    assert.equal((await BroadcastDelivery.findOne()).deliveryStatus ?? null, null); // nothing applied
+  });
+});
+
+test('SES webhook: bad signature, tampered message or unknown signature version is refused', async () => {
+  const { providerId } = await oneSentEmail();
+  await withSnsWebhook(async ({ post }) => {
+    const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+    assert.equal((await post(sesNotification('Delivery', providerId, 'sns-1', {}, { key: other }))).status, 400);
+    const good = sesNotification('Delivery', providerId, 'sns-2');
+    assert.equal((await post({ ...good, Message: good.Message.replace('Delivery', 'Bounce') })).status, 400);
+    assert.equal((await post({ ...good, MessageId: 'sns-3' })).status, 400);
+    assert.equal((await post({ ...good, Subject: 'added' })).status, 400);
+    assert.equal((await post({ ...good, SignatureVersion: '3' })).status, 400);
+    assert.equal((await post({ ...good, Signature: 'AAAA' })).status, 400);
+    assert.equal((await BroadcastDelivery.findOne()).deliveryStatus ?? null, null); // nothing applied
+  });
+});
+
+test('SES webhook: delivery events (signature v1 and v2) apply once, never move backwards, unknown and ignored types answer 200', async () => {
+  const { providerId } = await oneSentEmail();
+  await withSnsWebhook(async ({ post }) => {
+    const statusNow = async () => (await BroadcastDelivery.findOne()).deliveryStatus;
+
+    const delay = sesNotification('DeliveryDelay', providerId, 'sns-1', { deliveryDelay: { delayType: 'MailboxFull', timestamp: new Date().toISOString() } }, { version: '1' });
+    assert.deepEqual((await post(delay)).body, { success: true, result: 'applied' });
+    assert.equal(await statusNow(), 'delayed');
+
+    const delivered = sesNotification('Delivery', providerId, 'sns-2', { delivery: { timestamp: new Date().toISOString() } });
+    assert.equal((await post(delivered)).body.result, 'applied');
+    assert.equal((await post(delivered)).body.result, 'duplicate'); // SNS redelivery of the same message
+    assert.equal(await statusNow(), 'delivered');
+
+    const complaint = sesNotification('Complaint', providerId, 'sns-3', { complaint: { complaintFeedbackType: 'abuse' } }, { version: '1' });
+    assert.equal((await post(complaint)).body.result, 'applied');
+    assert.equal(await statusNow(), 'complained');
+
+    const bounce = sesNotification('Bounce', providerId, 'sns-4', { bounce: { bounceType: 'Permanent', bounceSubType: 'General', timestamp: new Date().toISOString() } });
+    assert.equal((await post(bounce)).body.result, 'applied');
+    assert.equal((await post(sesNotification('Delivery', providerId, 'sns-5'))).body.result, 'applied'); // recorded ...
+    assert.equal(await statusNow(), 'bounced'); // ... but a bounce is never overwritten by a later delivery
+    const row = await BroadcastDelivery.findOne();
+    assert.equal(row.events.length, 5);
+    assert.equal(row.events.find((e) => e.eventId === 'sns-4').detail, 'Permanent/General');
+    assert.equal(row.events.find((e) => e.eventId === 'sns-1').detail, 'MailboxFull');
+    assert.equal(row.events.find((e) => e.eventId === 'sns-3').detail, 'abuse');
+
+    const unknown = await post(sesNotification('Delivery', 'not-ours', 'sns-6'));
+    assert.equal(unknown.status, 200);
+    assert.equal(unknown.body.result, 'unknown-email');
+    for (const [i, type] of ['Send', 'Open', 'Click'].entries()) {
+      const r = await post(sesNotification(type, providerId, `sns-i${i}`));
+      assert.equal(r.status, 200);
+      assert.equal(r.body.result, 'ignored');
+    }
+    const garbage = signSns({ Type: 'Notification', MessageId: 'sns-g', TopicArn: TOPIC, Timestamp: new Date().toISOString(), Message: 'not json' });
+    assert.equal((await post(garbage)).status, 200);
+    assert.equal((await BroadcastDelivery.findOne()).events.length, 5);
+  });
+});
+
+test('SES webhook: subscription confirmation is verified, then confirmed with a GET to the SNS host only', async () => {
+  await withSnsWebhook(async ({ post }) => {
+    const realFetch = globalThis.fetch;
+    const confirmed = [];
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith('https://sns.')) { confirmed.push(String(url)); return new Response('<ok/>', { status: 200 }); }
+      return realFetch(url, init);
+    };
+    try {
+      const subscribeUrl = 'https://sns.ap-southeast-2.amazonaws.com/?Action=ConfirmSubscription&TopicArn=x&Token=t';
+      const sub = (over = {}) => signSns({ Type: 'SubscriptionConfirmation', MessageId: 'sub-1', Token: 't', TopicArn: TOPIC, Message: 'confirm', SubscribeURL: subscribeUrl, Timestamp: new Date().toISOString(), ...over });
+      const bad = await post(sub({ SubscribeURL: 'https://evil.example.com/?Action=ConfirmSubscription' }));
+      assert.equal(bad.status, 400);
+      assert.deepEqual(confirmed, []);
+      const forged = { ...sub(), Token: 'other' }; // signature no longer matches
+      assert.equal((await post(forged)).status, 400);
+      assert.deepEqual(confirmed, []);
+      const ok = await post(sub());
+      assert.equal(ok.status, 200);
+      assert.equal(ok.body.result, 'subscribed');
+      assert.deepEqual(confirmed, [subscribeUrl]);
+      const unsub = await post(signSns({ Type: 'UnsubscribeConfirmation', MessageId: 'u-1', Token: 't', TopicArn: TOPIC, Message: 'bye', SubscribeURL: subscribeUrl, Timestamp: new Date().toISOString() }));
+      assert.equal(unsub.status, 200);
+      assert.equal(confirmed.length, 1); // unsubscribe confirmations do nothing
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
