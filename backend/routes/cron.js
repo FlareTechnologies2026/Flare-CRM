@@ -21,7 +21,8 @@ function authorised(req) {
 }
 
 // Scheduler tick for broadcasts. Authenticated by a shared secret (NOT the user session), so this is the
-// only gate. Called every few minutes by .github/workflows/broadcast-scheduler.yml.
+// only gate. The app's own scheduler (services/broadcastScheduler.js) runs this every minute; this endpoint is kept
+// for a manual tick and is safe to call at the same time (sends are claimed with a lease).
 router.get('/broadcasts', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) {

@@ -99,8 +99,8 @@ exports.matchingRecipients = asyncHandler(async (req, res) => {
 //          exist in Leads/Investors. Uses the same resolver as the real send.
 // @route   POST /api/broadcasts/recipients/preview
 exports.previewRecipients = asyncHandler(async (req, res) => {
-  const { manualEmails = [], leadIds = [], investorIds = [] } = req.body || {};
+  const { manualEmails = [], leadIds = [], investorIds = [], importedContacts = [] } = req.body || {};
   const normalized = [...new Set((manualEmails || []).map(recipients.normalizeEmail).filter(Boolean))].slice(0, 50);
-  const result = await recipients.resolveSelection({ manualEmails: normalized, leadIds, investorIds });
+  const result = await recipients.resolveSelection({ manualEmails: normalized, leadIds, investorIds, importedContacts });
   res.json({ success: true, data: { summary: result.summary, existingManual: result.existingManual, excluded: result.excluded.slice(0, 50) } });
 });

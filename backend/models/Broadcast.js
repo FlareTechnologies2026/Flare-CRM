@@ -31,13 +31,19 @@ const broadcastSchema = new mongoose.Schema({
   audience: {
     manualEmails: { type: [String], default: [] },
     leadIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
-    investorIds: { type: [mongoose.Schema.Types.ObjectId], default: [] }
+    investorIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+    // People imported from a CSV file (name + email). They never become CRM records.
+    importedContacts: {
+      type: [new mongoose.Schema({ email: { type: String, required: true }, name: { type: String, default: '' } }, { _id: false })],
+      default: []
+    }
   },
   // Counts computed when the selection was last saved (the real audience is frozen when sending starts).
   audienceSummary: {
     manual: { type: Number, default: 0 },
     leads: { type: Number, default: 0 },
     investors: { type: Number, default: 0 },
+    imported: { type: Number, default: 0 },
     unique: { type: Number, default: 0 }
   },
   // Lease: a worker owns this broadcast until this time. Null/expired = claimable.

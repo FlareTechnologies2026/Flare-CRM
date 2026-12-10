@@ -21,6 +21,8 @@ const leadExclusionReason = (r) => {
 // in the wizard and the real send both go through resolveSelection().
 
 const MAX_MANUAL_RECIPIENTS = 10;
+const MAX_IMPORTED_RECIPIENTS = 5000; // rows kept from one CSV import (same order of size as "select all")
+const MAX_IMPORTED_NAME = 200;
 const MAX_SELECT_ALL = 5000; // upper bound for "select all matching" so one click can't pull in an unbounded set
 const KINDS = { lead: Lead, investor: Investor };
 
@@ -58,6 +60,34 @@ function cleanManualEmails(input) {
   return emails;
 }
 
+// Validates CSV-imported contacts ({email, name}): normalises, drops duplicates (first row wins), rejects invalid
+// addresses and enforces the import limit. Throws a 400 with an `importedContacts` field error; returns the clean list.
+function cleanImportedContacts(input) {
+  const seen = new Set();
+  const invalid = [];
+  const contacts = [];
+  for (const row of input || []) {
+    const email = normalizeEmail(row && row.email);
+    if (!email) continue;
+    if (!isValidEmail(email)) { invalid.push(email); continue; }
+    if (seen.has(email)) continue;
+    seen.add(email);
+    contacts.push({ email, name: String((row && row.name) || '').trim().slice(0, MAX_IMPORTED_NAME) });
+  }
+  if (invalid.length) {
+    const message = `Not a valid email address in the imported file: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? '…' : ''}`;
+    throw httpError(400, message, [{ field: 'importedContacts', message }]);
+  }
+  if (contacts.length > MAX_IMPORTED_RECIPIENTS) {
+    const message = `You can import up to ${MAX_IMPORTED_RECIPIENTS.toLocaleString('en')} contacts from a file.`;
+    throw httpError(400, message, [{ field: 'importedContacts', message }]);
+  }
+  return contacts;
+}
+
+// The first word of an imported name is used for {{first_name}}.
+const firstNameOf = (name) => String(name || '').trim().split(/\s+/)[0] || undefined;
+
 const uniqueIds = (ids) => [...new Set((ids || []).map(String))].filter((id) => mongoose.isValidObjectId(id));
 
 const displayName = (r) => `${r.firstName || ''} ${r.lastName || ''}`.trim() || r.company || r.email;
@@ -69,8 +99,14 @@ const displayName = (r) => `${r.firstName || ''} ${r.lastName || ''}`.trim() || 
 //  - everything is de-duplicated by normalised email, so an address that appears as a manual entry, a Lead and
 //    an Investor still yields ONE recipient. Precedence for the personalised first name: Lead, then Investor,
 //    then (for a manual address that happens to exist in the CRM) the matching CRM record.
-async function resolveSelection({ manualEmails = [], leadIds = [], investorIds = [] }) {
+async function resolveSelection({ manualEmails = [], leadIds = [], investorIds = [], importedContacts = [] }) {
   const manual = [...new Set(manualEmails.map(normalizeEmail).filter(isValidEmail))];
+  const importedByEmail = new Map();
+  for (const c of importedContacts || []) {
+    const email = normalizeEmail(c && c.email);
+    if (isValidEmail(email) && !importedByEmail.has(email)) importedByEmail.set(email, String((c && c.name) || '').trim());
+  }
+  const imported = [...importedByEmail.keys()];
   const lIds = uniqueIds(leadIds);
   const iIds = uniqueIds(investorIds);
 
@@ -120,15 +156,21 @@ async function resolveSelection({ manualEmails = [], leadIds = [], investorIds =
   iIds.filter((id) => !foundInvestorIds.has(id)).forEach((id) => excluded.push({ id, kind: 'investor', reason: 'no longer available' }));
 
   // Manual addresses: included once each; if the address is already in the CRM, borrow its first name.
-  const existingMap = await findExisting(manual);
+  const existingMap = await findExisting([...new Set([...manual, ...imported])]);
   for (const email of manual) {
     if (byEmail.has(email)) continue;
     const known = existingMap.get(email);
     byEmail.set(email, { email, source: 'manual', firstName: known ? known.firstName : undefined });
   }
+  // Imported (CSV) contacts: the name from the file wins over the CRM's; they are stored as 'manual' deliveries.
+  for (const email of imported) {
+    if (byEmail.has(email)) continue;
+    const known = existingMap.get(email);
+    byEmail.set(email, { email, source: 'manual', firstName: firstNameOf(importedByEmail.get(email)) || (known ? known.firstName : undefined) });
+  }
 
   const recipients = [...byEmail.values()];
-  const entries = manual.length + leadCount + investorCount;
+  const entries = manual.length + imported.length + leadCount + investorCount;
   return {
     recipients,
     existingManual: manual.filter((e) => existingMap.has(e)),
@@ -137,6 +179,7 @@ async function resolveSelection({ manualEmails = [], leadIds = [], investorIds =
       manual: manual.length,
       leads: leadCount,
       investors: investorCount,
+      imported: imported.length,
       unique: recipients.length,
       duplicatesRemoved: entries - recipients.length,
       excluded: excluded.length,
@@ -244,10 +287,12 @@ async function matchingRecipients({ kind, search, category }) {
 
 module.exports = {
   MAX_MANUAL_RECIPIENTS,
+  MAX_IMPORTED_RECIPIENTS,
   MAX_SELECT_ALL,
   leadCategoryCounts,
   normalizeEmail,
   cleanManualEmails,
+  cleanImportedContacts,
   uniqueIds,
   resolveSelection,
   findExisting,

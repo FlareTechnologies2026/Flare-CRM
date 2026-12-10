@@ -50,12 +50,18 @@ const senderEmail = Joi.string().trim().lowercase().valid(...BROADCAST_SENDERS).
 });
 const manualEmails = Joi.array().items(Joi.string().trim().max(254)).max(50);
 const recordIds = Joi.array().items(Joi.string().hex().length(24)).max(20000);
+// Contacts imported from a CSV file. The service normalises, de-duplicates and re-checks every address.
+const importedContacts = Joi.array()
+  .items(Joi.object({ email: Joi.string().trim().max(254).required(), name: Joi.string().trim().max(200).allow('') }))
+  .max(5000)
+  .messages({ 'array.max': 'You can import up to 5,000 contacts from a file' });
 
 const createBroadcast = Joi.object({
   senderEmail,
   manualEmails,
   leadIds: recordIds,
   investorIds: recordIds,
+  importedContacts,
   subject: text('Subject', 300),
   preview: text('Preview', 300),
   content,
@@ -68,6 +74,7 @@ const updateBroadcast = Joi.object({
   manualEmails,
   leadIds: recordIds,
   investorIds: recordIds,
+  importedContacts,
   subject: text('Subject', 300),
   preview: text('Preview', 300),
   content,
@@ -75,4 +82,7 @@ const updateBroadcast = Joi.object({
   attachments
 }).fork(['subject', 'preview', 'content'], (s) => s.optional()).min(1);
 
-module.exports = { createBroadcast, updateBroadcast };
+// Live recipient count in the wizard. Same shapes as above; nothing is stored.
+const previewRecipients = Joi.object({ manualEmails, leadIds: recordIds, investorIds: recordIds, importedContacts });
+
+module.exports = { createBroadcast, updateBroadcast, previewRecipients };

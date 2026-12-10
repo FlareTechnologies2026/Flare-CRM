@@ -115,12 +115,14 @@ function serializeBroadcast(o, withContent = false) {
       manualEmails: (o.audience && o.audience.manualEmails) || [],
       leadCount: ((o.audience && o.audience.leadIds) || []).length,
       investorCount: ((o.audience && o.audience.investorIds) || []).length,
+      importedCount: ((o.audience && o.audience.importedContacts) || []).length,
       ...(withContent ? {
         leadIds: ((o.audience && o.audience.leadIds) || []).map(String),
-        investorIds: ((o.audience && o.audience.investorIds) || []).map(String)
+        investorIds: ((o.audience && o.audience.investorIds) || []).map(String),
+        importedContacts: ((o.audience && o.audience.importedContacts) || []).map((c) => ({ email: c.email, name: c.name || '' }))
       } : {})
     },
-    audienceSummary: o.audienceSummary || { manual: 0, leads: 0, investors: 0, unique: 0 },
+    audienceSummary: { manual: 0, leads: 0, investors: 0, imported: 0, unique: 0, ...(o.audienceSummary || {}) },
     recipientCount: o.recipientCount || 0,
     sentCount: o.sentCount || 0,
     failedCount: o.failedCount || 0,
@@ -169,8 +171,11 @@ async function buildAudience(input, current) {
   const manualEmails = input.manualEmails !== undefined ? recipients.cleanManualEmails(input.manualEmails) : stored.manualEmails || [];
   const leadIds = input.leadIds !== undefined ? recipients.uniqueIds(input.leadIds) : (stored.leadIds || []).map(String);
   const investorIds = input.investorIds !== undefined ? recipients.uniqueIds(input.investorIds) : (stored.investorIds || []).map(String);
-  const resolution = await recipients.resolveSelection({ manualEmails, leadIds, investorIds });
-  const { manual, leads, investors, unique } = resolution.summary;
+  const importedContacts = input.importedContacts !== undefined
+    ? recipients.cleanImportedContacts(input.importedContacts)
+    : (stored.importedContacts || []).map((c) => ({ email: c.email, name: c.name || '' }));
+  const resolution = await recipients.resolveSelection({ manualEmails, leadIds, investorIds, importedContacts });
+  const { manual, leads, investors, imported, unique } = resolution.summary;
   const normalizedSender = senderEmail ? senderEmail.trim().toLowerCase() : null;
   return {
     senderEmail: normalizedSender,
@@ -178,8 +183,8 @@ async function buildAudience(input, current) {
     fields: {
       senderEmail: normalizedSender,
       audienceMode: 'selected',
-      audience: { manualEmails, leadIds, investorIds },
-      audienceSummary: { manual, leads, investors, unique }
+      audience: { manualEmails, leadIds, investorIds, importedContacts },
+      audienceSummary: { manual, leads, investors, imported, unique }
     }
   };
 }
@@ -193,7 +198,7 @@ function assertReadyToSend(senderEmail, resolution) {
 }
 
 const wantsAudience = (input) =>
-  input.senderEmail !== undefined || input.manualEmails !== undefined || input.leadIds !== undefined || input.investorIds !== undefined;
+  input.senderEmail !== undefined || input.manualEmails !== undefined || input.leadIds !== undefined || input.investorIds !== undefined || input.importedContacts !== undefined;
 
 async function create(actor, input, now = new Date()) {
   if (input.scheduledAt) {
@@ -350,7 +355,8 @@ async function sendNow(actor, id, opts = {}) {
     const live = await recipients.resolveSelection({
       manualEmails: before.audience.manualEmails,
       leadIds: before.audience.leadIds,
-      investorIds: before.audience.investorIds
+      investorIds: before.audience.investorIds,
+      importedContacts: before.audience.importedContacts || []
     });
     assertReadyToSend(before.senderEmail, live);
   }
@@ -553,7 +559,8 @@ async function snapshotAudience(b, at) {
     ? (await recipients.resolveSelection({
         manualEmails: (b.audience && b.audience.manualEmails) || [],
         leadIds: (b.audience && b.audience.leadIds) || [],
-        investorIds: (b.audience && b.audience.investorIds) || []
+        investorIds: (b.audience && b.audience.investorIds) || [],
+        importedContacts: (b.audience && b.audience.importedContacts) || []
       })).recipients
     : (await resolveAudience()).recipients.map((r) => ({ ...r, source: 'lead' }));
   if (list.length > 0) {
