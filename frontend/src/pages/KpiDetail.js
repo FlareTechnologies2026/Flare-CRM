@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarController, BarElement, LineController, PointElement, LineElement, Tooltip, Legend } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import toast from 'react-hot-toast';
 import { kpiAPI } from '../services/api';
@@ -20,7 +20,7 @@ import useKpiMeta from '../components/kpis/useKpiMeta';
 import { FREQUENCY_LABEL, UNIT_ADORNMENT, formatIst } from '../components/kpis/kpiStatus';
 import { backTarget } from '../utils/backLink';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend);
+ChartJS.register(CategoryScale, LinearScale, BarController, BarElement, LineController, PointElement, LineElement, Tooltip, Legend);
 
 const Panel = ({ title, children, action }) => (
   <section className="glass rounded-3xl p-5">
