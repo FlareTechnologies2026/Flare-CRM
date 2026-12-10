@@ -63,10 +63,11 @@ Optional (the feature is off or uses a default without it):
 |---|---|
 | `CRON_SECRET` | 16+ random characters. Without it the `/api/cron/...` endpoints and the scheduler are disabled. Same value as the GitHub secret. SecureString. |
 | `APP_URL` | Public https origin (logo in emails). Defaults to the first `FRONTEND_URL`. |
-| `RESEND_API_KEY` | Email sending. SecureString. |
+| `SES_REGION`, `SES_CONFIGURATION_SET` | Email sending through Amazon SES, for example `ap-southeast-2` and `flare-crm-prod`. Email is off unless both are set. |
+| `SES_SNS_TOPIC_ARN` | The SNS topic the configuration set publishes delivery events to. The webhook refuses everything else and answers 503 without it. |
+| `SES_SEND_RATE` | Emails per second the app sends. Default `5`, clamped to 1 to 50. Keep it at or below the account's SES maximum send rate. |
 | `FROM_EMAIL`, `FROM_NAME` | Email sender. |
-| `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME` | Sender for broadcasts only, if different. |
-| `RESEND_WEBHOOK_SECRET` | Delivery confirmations webhook. SecureString. |
+| `BROADCAST_FROM_EMAIL`, `BROADCAST_FROM_NAME` | Sender for broadcasts only, if different. |
 | `JWT_EXPIRE` | Default `7d`. |
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | Rate limiter tuning. |
 | `ENABLE_BILLING` | `true` brings back quotes and invoices (the frontend must also be built with `VITE_ENABLE_BILLING=true`, which this pipeline does not do). Leave unset. |
@@ -74,6 +75,13 @@ Optional (the feature is off or uses a default without it):
 | `MCP_TOKEN_TTL_SEC`, `MCP_READS_PER_MIN`, `MCP_WRITES_PER_MIN`, `MCP_TOKEN_RATE_PER_HOUR` | MCP tuning. |
 | `FILE_STORAGE_DRIVER` | Leave unset (files stay in MongoDB). |
 | `DONE_CARD_ARCHIVE_DAYS` | Used by the archive cron job (GitHub runner), not the server. Not needed here. |
+
+### Email (Amazon SES)
+- Credentials come from the EC2 instance role through the SDK's default chain. There are no access keys to create or store.
+- The instance role needs `ses:SendEmail` and `ses:SendRawEmail` on the domain identity ARN and on the configuration set ARN.
+- The app runs in a container, so it reaches the role only if the instance metadata hop limit is 2 (`aws ec2 modify-instance-metadata-options --instance-id <id> --http-put-response-hop-limit 2 --http-endpoint enabled`). With the default of 1, sends fail with a message about credentials.
+- Delivery events: the configuration set publishes Delivery, DeliveryDelay, Bounce and Complaint to an SNS topic, with an HTTPS subscription to `https://<SITE_DOMAIN>/api/webhooks/ses`. The app confirms the subscription by itself once `SES_SNS_TOPIC_ARN` is set and deployed.
+- Rollback: the old `RESEND_API_KEY` SSM parameter may stay for a few weeks so that a rollback to an older image still sends email. Delete it by hand afterwards.
 
 ## GitHub configuration
 Repository **variables** (Settings, Secrets and variables, Actions, Variables):

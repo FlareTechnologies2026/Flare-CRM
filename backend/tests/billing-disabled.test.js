@@ -16,8 +16,7 @@ let clientId;
 before(async () => {
   mongod = await MongoMemoryServer.create();
   Object.assign(process.env, {
-    NODE_ENV: 'test', PORT: '0', MONGODB_URI: mongod.getUri(), JWT_SECRET: 'x'.repeat(32), RESEND_API_KEY: 're_test',
-    RESEND_BASE_URL: 'http://127.0.0.1:9',
+    NODE_ENV: 'test', PORT: '0', MONGODB_URI: mongod.getUri(), JWT_SECRET: 'x'.repeat(32),
   });
   delete process.env.ENABLE_BILLING; // the default: disconnected
   const app = require('../server'); // the real application, exactly as it runs in production

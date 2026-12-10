@@ -19,9 +19,9 @@ function jsFiles(dir) {
 }
 const files = ['seeds', 'scripts', 'dangerous-scripts'].flatMap((d) => jsFiles(path.join(ROOT, d)));
 
-// emailService builds its Resend client when it is loaded and throws without a key; a dummy one is enough (the network is blocked too).
-const cleanEnv = { ...process.env, NODE_ENV: 'test', RESEND_API_KEY: 're_dummy_key_for_import_test' };
-for (const k of ['MONGODB_URI', 'ALLOW_DESTRUCTIVE_SCRIPTS']) delete cleanEnv[k];
+// Email (SES) is unconfigured here: importing emailService has no side effects and no sends happen.
+const cleanEnv = { ...process.env, NODE_ENV: 'test' };
+for (const k of ['MONGODB_URI', 'ALLOW_DESTRUCTIVE_SCRIPTS', 'SES_REGION', 'SES_CONFIGURATION_SET']) delete cleanEnv[k];
 
 test('there are scripts to import', () => assert.ok(files.length >= 8));
 

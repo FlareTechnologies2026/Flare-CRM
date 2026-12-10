@@ -14,7 +14,7 @@ const Investor = require('../models/Investor');
 const Lead = require('../models/Lead');
 const svc = require('../services/broadcasts');
 const { sanitizeBroadcastHtml, htmlToText, renderBroadcastHtml, mergeHtml } = require('../utils/broadcastEmail');
-const { classifyResendError } = require('../utils/resendBatch');
+const { classifySesError, sesBatchSender } = require('../utils/sesSender');
 const { decodeUpload } = require('../utils/broadcastAttachments');
 const { createBroadcast } = require('../validators/broadcast');
 
@@ -83,14 +83,47 @@ test('merge: first name escaped, missing name falls back to "there"', () => {
   assert.ok(renderBroadcastHtml({ content: '<p>{{first_name}}</p>', preview: 'p', keepTokens: true }).includes('{{first_name}}'));
 });
 
-test('error classification', () => {
-  const k = (e) => classifyResendError(e).kind;
-  assert.equal(k({ name: 'daily_quota_exceeded' }), 'quota');
-  assert.equal(k({ name: 'rate_limit_exceeded', statusCode: 429 }), 'rate');
-  assert.equal(k({ name: 'invalid_api_key', statusCode: 403 }), 'fatal');
-  assert.equal(k({ name: 'validation_error', statusCode: 403, message: 'The domain is not verified' }), 'fatal');
-  assert.equal(k({ name: 'internal_server_error', statusCode: 500 }), 'transient');
-  assert.equal(k({ statusCode: null }), 'transient');
+// Synthetic errors shaped like the SDK's (name, message, $metadata.httpStatusCode).
+const sesErr = (name, message = '', status, extra = {}) => Object.assign(new Error(message), { name, ...(status ? { $metadata: { httpStatusCode: status } } : {}), ...extra });
+const MAIL = { from: 'Flare <marketing@flaretechnologies.in>', to: ['lead@acme.in'] };
+
+test('SES error classification', () => {
+  const k = (e, email = MAIL) => classifySesError(e, email);
+  // quota
+  assert.equal(k(sesErr('Throttling', 'Daily message quota exceeded.', 400)).kind, 'quota');
+  assert.equal(k(sesErr('LimitExceededException', 'Sending quota exceeded', 400)).kind, 'quota');
+  // rate
+  for (const n of ['TooManyRequestsException', 'ThrottlingException', 'Throttling']) assert.equal(k(sesErr(n, 'slow down', 400)).kind, 'rate', n);
+  assert.equal(k(sesErr('Whatever', 'x', 429)).kind, 'rate');
+  assert.equal(k(sesErr('Throttling', 'Maximum sending rate exceeded.', 400)).kind, 'rate');
+  // fatal: setup problems
+  for (const n of ['AccountSuspendedException', 'SendingPausedException', 'MailFromDomainNotVerifiedException', 'NotFoundException', 'AccessDeniedException', 'UnrecognizedClientException']) {
+    assert.equal(k(sesErr(n, 'no', 400)).kind, 'fatal', n);
+  }
+  const creds = k(sesErr('CredentialsProviderError', 'Could not load credentials from any providers'));
+  assert.equal(creds.kind, 'fatal');
+  assert.match(creds.message, /instance role|IAM role/i);
+  assert.match(creds.message, /hop limit/i);
+  assert.equal(k(new Error('Could not load credentials from any providers')).kind, 'fatal');
+  assert.equal(k(sesErr('MessageRejected', 'Email address is not verified. The following identities failed the check in region AP-SOUTHEAST-2: marketing@flaretechnologies.in', 400)).kind, 'fatal');
+  assert.equal(k(sesErr('MessageRejected', 'Email address is not verified. The following identities failed the check in region AP-SOUTHEAST-2: marketing@flaretechnologies.in, lead@acme.in', 400)).kind, 'fatal');
+  assert.equal(k(sesErr('MessageRejected', 'Domain flaretechnologies.in is not verified', 400)).kind, 'fatal');
+  assert.equal(k(sesErr('MessageRejected', 'Email address is not verified.', 400)).kind, 'fatal'); // unknown identity: stop and tell
+  assert.equal(k(sesErr('ConflictException', 'x', 409)).kind, 'fatal');
+  // per-recipient
+  const sandbox = k(sesErr('MessageRejected', 'Email address is not verified. The following identities failed the check in region AP-SOUTHEAST-2: lead@acme.in', 400));
+  assert.deepEqual([sandbox.kind, sandbox.perRecipient], ['rejected', true]);
+  assert.equal(k(sesErr('BadRequestException', 'Illegal address', 400)).perRecipient, true);
+  assert.equal(k(sesErr('BadRequestException', "Missing final '@domain'", 400)).perRecipient, true);
+  assert.equal(k(sesErr('BadRequestException', 'Configuration set does not exist', 400)).kind, 'fatal');
+  // transient
+  assert.equal(k(sesErr('InternalFailure', 'x', 500)).kind, 'transient');
+  assert.equal(k(sesErr('ServiceUnavailable', 'x', 503)).kind, 'transient');
+  assert.equal(k(sesErr('TimeoutError', 'socket timeout')).kind, 'transient');
+  for (const code of ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND']) assert.equal(k(sesErr('Error', code, undefined, { code })).kind, 'transient', code);
+  assert.equal(k(new Error('something odd')).kind, 'transient');
+  // messages are truncated
+  assert.equal(k(sesErr('InternalFailure', 'x'.repeat(1000), 500)).message.length, 300);
 });
 
 // ---- audience --------------------------------------------------------------------------------
@@ -109,19 +142,19 @@ test('audience: active only, invalid skipped, duplicates collapsed case-insensit
 });
 
 // ---- sending ---------------------------------------------------------------------------------
-test('broadcast now: batches of 100, correct sender, merged names, counters', async () => {
-  await addLeads(230);
+test('broadcast now: batches of 25, correct sender, merged names, counters', async () => {
+  await addLeads(60);
   const b = await draft();
   const sender = fakeSender();
   const done = await svc.sendNow(admin, b.id, { sender, ...FAST });
-  assert.deepEqual(sender.calls.map((c) => c.emails.length), [100, 100, 30]);
+  assert.deepEqual(sender.calls.map((c) => c.emails.length), [25, 25, 10]);
   assert.equal(sender.calls[0].emails[0].from, 'Flare Test <marketing@flaretechnologies.in>');
   assert.equal(sender.calls[0].emails[0].subject, 'Hello F0');
   assert.match(sender.calls[0].emails[0].html, /Hi F0,/);
   assert.equal(done.status, 'sent');
-  assert.equal(done.sentCount, 230);
-  assert.equal(done.recipientCount, 230);
-  assert.equal(await BroadcastDelivery.countDocuments({ status: 'sent' }), 230);
+  assert.equal(done.sentCount, 60);
+  assert.equal(done.recipientCount, 60);
+  assert.equal(await BroadcastDelivery.countDocuments({ status: 'sent' }), 60);
 });
 
 test('two concurrent sends: exactly one wins, nobody is emailed twice', async () => {
@@ -270,6 +303,66 @@ test('worker crash: lease expiry resumes with the SAME idempotency key', async (
   assert.equal((await svc.get(b.id)).status, 'sent');
 });
 
+// ---- partial progress: the sender stopped part-way through a chunk ---------------------------
+// What the sender really emailed: for a partial result only `done.handled` (minus rejections), otherwise everyone it accepted.
+const actuallySent = async (sender) => {
+  const out = [];
+  for (let n = 0; n < sender.calls.length; n++) {
+    const { emails } = sender.calls[n];
+    const res = sender.results[n];
+    const rejected = new Set(((res.done || res).rejected || []).map((r) => r.index));
+    const accepted = res.kind === 'ok' ? emails.map((_, i) => i) : (res.done ? res.done.handled : []);
+    for (const i of accepted) if (!rejected.has(i)) out.push(emails[i].to[0]);
+  }
+  return out;
+};
+const recordingSender = (script) => {
+  const inner = fakeSender(script);
+  const fn = async (emails, key) => { const r = await inner(emails, key); fn.results.push(r); return r; };
+  fn.calls = inner.calls;
+  fn.results = [];
+  return fn;
+};
+
+for (const kind of ['transient', 'quota', 'rate']) {
+  test(`partial progress (${kind}): accepted emails are recorded and nobody is emailed twice`, async () => {
+    await addLeads(5);
+    const b = await draft();
+    // SES accepted lead0 and lead2, rejected lead1's address, then stopped before lead3 / lead4.
+    const partial = (emails) => ({
+      kind, message: 'stopped',
+      done: { ids: emails.map((_, i) => (i === 0 || i === 2 ? `ses-${i}` : null)), rejected: [{ index: 1, message: 'Illegal address' }], handled: [0, 1, 2] }
+    });
+    const sender = recordingSender([partial]);
+    const first = await svc.sendNow(admin, b.id, { sender, ...FAST });
+
+    const rows = async () => Object.fromEntries((await BroadcastDelivery.find().lean()).map((d) => [d.email, d]));
+    if (kind !== 'rate') {
+      // stopped: what SES accepted is recorded, the rest is still pending
+      assert.equal(first.status, 'sending');
+      const r = await rows();
+      assert.deepEqual([r['lead0@acme.in'].status, r['lead0@acme.in'].providerId], ['sent', 'ses-0']);
+      assert.deepEqual([r['lead2@acme.in'].status, r['lead2@acme.in'].providerId], ['sent', 'ses-2']);
+      assert.equal(r['lead1@acme.in'].status, 'failed');
+      assert.equal(r['lead3@acme.in'].status, 'pending');
+      assert.equal(r['lead4@acme.in'].status, 'pending');
+      assert.equal(first.sentCount, 2);
+      assert.equal(first.failedCount, 1);
+      await svc.processDue({ sender, ...FAST }); // the scheduler resumes
+    }
+
+    const final = await svc.get(b.id);
+    assert.equal(final.status, 'sent');
+    assert.equal(final.sentCount, 4);
+    assert.equal(final.failedCount, 1);
+    assert.deepEqual(sender.calls[1].emails.map((e) => e.to[0]), ['lead3@acme.in', 'lead4@acme.in']); // only what was not sent
+    const sent = await actuallySent(sender);
+    assert.deepEqual([...sent].sort(), ['lead0@acme.in', 'lead2@acme.in', 'lead3@acme.in', 'lead4@acme.in']);
+    assert.equal(new Set(sent).size, sent.length); // no duplicates
+    assert.equal((await rows())['lead3@acme.in'].providerId, 'id-2-0');
+  });
+}
+
 test('rate limit: backs off and retries the same chunk with the same key', async () => {
   await addLeads(2);
   const b = await draft();
@@ -283,7 +376,7 @@ test('rate limit: backs off and retries the same chunk with the same key', async
 const b64 = (buf) => buf.toString('base64');
 const PDF = Buffer.from('%PDF-1.4\n% test\n');
 
-test('attachments: validated by real content, stored, sent individually, cleaned up on delete', async () => {
+test('attachments: validated by real content, stored, sent with each email in normal chunks, cleaned up on delete', async () => {
   assert.throws(() => decodeUpload({ filename: 'x.exe', data: b64(Buffer.from('MZ')) }), /allowed file type/);
   assert.throws(() => decodeUpload({ filename: 'fake.pdf', data: b64(Buffer.from('MZ evil')) }), /real \.pdf/);
   assert.throws(() => decodeUpload({ filename: 'big.pdf', data: b64(Buffer.concat([PDF, Buffer.alloc(401 * 1024)])) }), /400 KB|KB or smaller/);
@@ -296,6 +389,8 @@ test('attachments: validated by real content, stored, sent individually, cleaned
 
   const sender = fakeSender();
   await svc.sendNow(admin, b.id, { sender, ...FAST });
+  assert.equal(sender.calls.length, 1); // one chunk, no separate attachment path
+  assert.equal(sender.calls[0].emails.length, 2);
   assert.equal(sender.calls[0].emails[0].attachments[0].filename, 'doc.pdf');
   assert.equal(sender.calls[0].emails[0].attachments[0].content.length, PDF.length);
 
@@ -313,4 +408,93 @@ test('editing: attachment list is the complete desired list', async () => {
   assert.equal(await BroadcastAttachment.countDocuments({ broadcast: b.id }), 1);
   const untouched = await svc.update(admin, b.id, { subject: 'New subject' });
   assert.equal(untouched.attachments.length, 1);
+});
+
+// ---- sesBatchSender with a fake SES client ---------------------------------------------------
+async function withSesEnv(fn) {
+  const keys = ['SES_REGION', 'SES_CONFIGURATION_SET', 'SES_SEND_RATE'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, { SES_REGION: 'ap-southeast-2', SES_CONFIGURATION_SET: 'test-set', SES_SEND_RATE: '50' });
+  try { await fn(); } finally { for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } }
+}
+const mails = (n) => Array.from({ length: n }, (_, i) => ({ from: 'Flare <marketing@flaretechnologies.in>', to: [`r${i}@acme.in`], subject: 'S', html: '<p>x</p>', text: 'x' }));
+const noSleep = async () => {};
+// fake client: `behave(to)` returns a MessageId or throws; replies arrive in a scrambled order
+const fakeClient = (behave) => {
+  const sent = [];
+  return {
+    sent,
+    async send(cmd) {
+      const to = cmd.input.Destination.ToAddresses[0];
+      sent.push(to);
+      const out = behave(to);
+      await new Promise((r) => setTimeout(r, (to.charCodeAt(1) * 7) % 15 + 5));
+      return { MessageId: out };
+    }
+  };
+};
+
+test('sesBatchSender: not configured is fatal and sends nothing', async () => {
+  for (const k of ['SES_REGION', 'SES_CONFIGURATION_SET']) delete process.env[k];
+  const client = fakeClient(() => 'x');
+  const res = await sesBatchSender(mails(2), 'key', { client, sleep: noSleep });
+  assert.equal(res.kind, 'fatal');
+  assert.match(res.message, /not configured/);
+  assert.equal(client.sent.length, 0);
+});
+
+test('sesBatchSender: ids keep the order of the emails; a bad recipient becomes rejected[index]', async () => {
+  await withSesEnv(async () => {
+    const client = fakeClient((to) => {
+      if (to === 'r3@acme.in') throw sesErr('MessageRejected', 'Email address is not verified. The following identities failed the check in region AP-SOUTHEAST-2: r3@acme.in', 400);
+      return `m-${to}`;
+    });
+    const res = await sesBatchSender(mails(8), 'bc-key', { client, sleep: noSleep });
+    assert.equal(res.kind, 'ok');
+    assert.deepEqual(res.ids, mails(8).map((m, i) => (i === 3 ? null : `m-${m.to[0]}`)));
+    assert.equal(res.rejected.length, 1);
+    assert.equal(res.rejected[0].index, 3);
+    assert.equal(client.sent.length, 8);
+    assert.equal(new Set(client.sent).size, 8);
+  });
+});
+
+test('sesBatchSender: the first fatal error stops sending and reports what SES already accepted', async () => {
+  await withSesEnv(async () => {
+    const client = {
+      sent: [],
+      async send(cmd) {
+        const to = cmd.input.Destination.ToAddresses[0];
+        this.sent.push(to);
+        if (to === 'r0@acme.in') throw sesErr('AccountSuspendedException', 'Account suspended', 400);
+        await new Promise((r) => setTimeout(r, 20)); // the others are still in flight when r0 fails
+        return { MessageId: `m-${to}` };
+      }
+    };
+    const res = await sesBatchSender(mails(12), 'k', { client, sleep: noSleep });
+    assert.equal(res.kind, 'fatal');
+    assert.equal(res.message, 'Account suspended');
+    // up to 5 workers had started; nothing after the failure was sent
+    assert.deepEqual([...client.sent].sort(), ['r0@acme.in', 'r1@acme.in', 'r2@acme.in', 'r3@acme.in', 'r4@acme.in']);
+    assert.deepEqual(res.done.handled, [1, 2, 3, 4]); // in-flight sends that SES accepted are reported
+    assert.deepEqual(res.done.ids.slice(0, 6), [null, 'm-r1@acme.in', 'm-r2@acme.in', 'm-r3@acme.in', 'm-r4@acme.in', null]);
+    assert.deepEqual(res.done.rejected, []);
+  });
+});
+
+test('sesBatchSender: a transient error mid-chunk reports partial progress', async () => {
+  await withSesEnv(async () => {
+    process.env.SES_SEND_RATE = '1'; // one worker: strictly in order
+    const client = fakeClient((to) => {
+      if (to === 'r2@acme.in') throw sesErr('InternalFailure', 'try later', 500);
+      if (to === 'r1@acme.in') throw sesErr('BadRequestException', 'Illegal address', 400);
+      return `m-${to}`;
+    });
+    const res = await sesBatchSender(mails(5), 'k', { client, sleep: noSleep });
+    assert.equal(res.kind, 'transient');
+    assert.deepEqual(client.sent, ['r0@acme.in', 'r1@acme.in', 'r2@acme.in']);
+    assert.deepEqual(res.done.handled, [0, 1]);
+    assert.deepEqual(res.done.ids, ['m-r0@acme.in', null, null, null, null]);
+    assert.deepEqual(res.done.rejected, [{ index: 1, message: 'Illegal address' }]);
+  });
 });

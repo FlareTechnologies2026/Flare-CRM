@@ -165,7 +165,7 @@ const Broadcasts = () => {
       {!meta.emailConfigured && (
         <div role="alert" className="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
           <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0 mt-0.5" />
-          <span>Email sending isn't configured yet (RESEND_API_KEY / sender address). You can write and schedule broadcasts, but nothing will be sent until it's set up.</span>
+          <span>Email sending isn't configured yet (SES_REGION / SES_CONFIGURATION_SET / sender address). You can write and schedule broadcasts, but nothing will be sent until it's set up.</span>
         </div>
       )}
 

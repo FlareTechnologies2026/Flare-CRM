@@ -1,10 +1,7 @@
-const { Resend } = require('resend');
 const fs = require('fs');
 const EmailTemplate = require('../models/EmailTemplate');
 const Settings = require('../models/Settings');
-
-const resend = new Resend(process.env.RESEND_API_KEY);
-
+const ses = require('./sesSender');
 
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const stripCrlf = (v) => String(v ?? "").replace(/[\r\n]+/g, " ");
@@ -28,8 +25,16 @@ const leadButton = (id) => `
           <a href="${appBaseUrl()}/leads/${escapeHtml(id)}" style="background-color: #0a1f3f; color: #edbc5c; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View Lead</a>
         </p>`;
 
-// Send email
+// Send email (Amazon SES). Never throws; without SES settings it returns an error and makes no network call.
+let warnedUnconfigured = false;
 const sendEmail = async (options) => {
+  if (!ses.isConfigured()) {
+    if (!warnedUnconfigured) {
+      warnedUnconfigured = true; // once per process, so logs are not flooded
+      console.warn('Email not sent: email sending is not configured (SES_REGION / SES_CONFIGURATION_SET).');
+    }
+    return { success: false, error: 'Email sending is not configured (SES_REGION / SES_CONFIGURATION_SET)' };
+  }
   try {
     const payload = {
       from: options.from || `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
@@ -50,16 +55,13 @@ const sendEmail = async (options) => {
     if (options.bcc) payload.bcc = options.bcc;
     if (options.replyTo) payload.replyTo = options.replyTo;
 
-    const { data, error } = await resend.emails.send(payload);
-
-    if (error) {
-      console.error('Email send error:', error);
-      return { success: false, error: error.message || String(error) };
-    }
-    return { success: true, messageId: data?.id };
+    const { id } = await ses.sendOne(payload);
+    return { success: true, messageId: id };
   } catch (error) {
-    console.error('Email send error:', error);
-    return { success: false, error: error.message };
+    // The classified message is truncated and never contains the email body or credentials.
+    const { message } = ses.classifySesError(error, options);
+    console.error('Email send error:', message);
+    return { success: false, error: message };
   }
 };
 

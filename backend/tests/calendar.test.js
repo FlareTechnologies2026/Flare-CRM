@@ -7,8 +7,6 @@ const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
 process.env.JWT_SECRET = 'x'.repeat(32);
-process.env.RESEND_API_KEY = 're_test';
-process.env.RESEND_BASE_URL = 'http://127.0.0.1:9';
 require('../models');
 
 const Meeting = require('../models/Meeting');
