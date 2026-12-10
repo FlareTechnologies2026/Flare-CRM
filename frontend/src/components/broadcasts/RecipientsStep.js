@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { EnvelopeIcon } from '@heroicons/react/24/outline';
 import ManualEmailInput from './ManualEmailInput';
 import RecipientPicker from './RecipientPicker';
+import CsvContactsImport from './CsvContactsImport';
 import { broadcastAPI } from '../../services/api';
 
 const FieldError = ({ id, children }) =>
@@ -13,6 +14,7 @@ const FieldError = ({ id, children }) =>
 const RecipientsStep = ({
   senders, senderEmail, onSenderChange,
   manualEmails, onManualChange, maxManual,
+  importedContacts, onImportedChange,
   selected, onSelect, onUnselect,
   errors, onSummary, legacyNotice,
 }) => {
@@ -24,7 +26,7 @@ const RecipientsStep = ({
   const investorIds = useMemo(() => Object.keys(selected.investor || {}), [selected.investor]);
 
   useEffect(() => {
-    if (!manualEmails.length && !leadIds.length && !investorIds.length) {
+    if (!manualEmails.length && !leadIds.length && !investorIds.length && !importedContacts.length) {
       setPreview(null);
       setPreviewError(false);
       onSummary(null);
@@ -34,7 +36,7 @@ const RecipientsStep = ({
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await broadcastAPI.previewRecipients({ manualEmails, leadIds, investorIds });
+        const res = await broadcastAPI.previewRecipients({ manualEmails, leadIds, investorIds, importedContacts });
         if (cancelled) return;
         setPreview(res.data.data);
         setPreviewError(false);
@@ -47,7 +49,7 @@ const RecipientsStep = ({
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manualEmails, leadIds, investorIds]);
+  }, [manualEmails, leadIds, investorIds, importedContacts]);
 
   const existing = useMemo(() => new Set(preview?.existingManual || []), [preview]);
   const s = preview?.summary;
@@ -87,6 +89,9 @@ const RecipientsStep = ({
         <ManualEmailInput emails={manualEmails} onChange={onManualChange} max={maxManual} existing={existing} />
         <FieldError>{errors.manualEmails}</FieldError>
 
+        <CsvContactsImport contacts={importedContacts} onChange={onImportedChange} />
+        <FieldError>{errors.importedContacts}</FieldError>
+
         <div className="flex items-center gap-3 text-xs text-slate-400" aria-hidden="true">
           <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />or choose from your CRM<span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
         </div>
@@ -104,7 +109,7 @@ const RecipientsStep = ({
           </span>
           {s && !previewError && (
             <span className="text-slate-600 dark:text-slate-300">
-              {s.manual} manual · {s.leads.toLocaleString()} {s.leads === 1 ? 'lead' : 'leads'} · {s.investors.toLocaleString()} {s.investors === 1 ? 'investor' : 'investors'}
+              {s.manual} manual{s.imported ? ` · ${s.imported.toLocaleString()} imported` : ''} · {s.leads.toLocaleString()} {s.leads === 1 ? 'lead' : 'leads'} · {s.investors.toLocaleString()} {s.investors === 1 ? 'investor' : 'investors'}
               {s.duplicatesRemoved > 0 && <span className="text-slate-500"> · {s.duplicatesRemoved} duplicate{s.duplicatesRemoved === 1 ? '' : 's'} removed</span>}
             </span>
           )}

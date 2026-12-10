@@ -10,7 +10,7 @@ Legend: **[once, by hand]** is done one time when the server is set up. **[autom
 5. Images are built by GitHub Actions, tagged with the git commit SHA, and stored in Amazon ECR.
 6. Nobody logs in with SSH. Deploys and shell access go through AWS Systems Manager (SSM).
 7. Runtime secrets live in SSM Parameter Store under `/flare-crm/<env>/` (SecureString). They are written to `/opt/flare-crm/.env` (root only) at deploy time and are never in GitHub, the image or this repo.
-8. Recurring jobs are GitHub Actions workflows (`.github/workflows/cron-*.yml` and friends). They call the app's `/api/cron/...` endpoints or talk to Atlas directly. They do not run on the server.
+8. Recurring jobs are GitHub Actions workflows (`.github/workflows/cron-*.yml` and friends). They call the app's `/api/cron/...` endpoints or talk to Atlas directly. They do not run on the server. The one exception is scheduled broadcasts: the app sends them itself every minute (`backend/services/broadcastScheduler.js`; set `BROADCAST_SCHEDULER=off` to stop it).
 9. `trust proxy` is set to exactly one hop, which matches Caddy being the only proxy. Do not add another proxy or load balancer in front without changing that.
 10. `deploy/` is copied into the image, so the compose file, Caddyfile and deploy script always arrive through the pipeline (see "No hand-edited config").
 
@@ -61,7 +61,7 @@ Optional (the feature is off or uses a default without it):
 
 | Name | Notes |
 |---|---|
-| `CRON_SECRET` | 16+ random characters. Without it the `/api/cron/...` endpoints and the scheduler are disabled. Same value as the GitHub secret. SecureString. |
+| `CRON_SECRET` | 16+ random characters. Without it the `/api/cron/...` endpoints are disabled (the in-app broadcast scheduler does not need it). Same value as the GitHub secret. SecureString. |
 | `APP_URL` | Public https origin (logo in emails). Defaults to the first `FRONTEND_URL`. |
 | `SES_REGION`, `SES_CONFIGURATION_SET` | Email sending through Amazon SES, for example `ap-southeast-2` and `flare-crm-prod`. Email is off unless both are set. |
 | `SES_SNS_TOPIC_ARN` | The SNS topic the configuration set publishes delivery events to. The webhook refuses everything else and answers 503 without it. |

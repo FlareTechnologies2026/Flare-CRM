@@ -138,7 +138,7 @@ test('A/B/C/D/F: an address reachable through several sources gets exactly one e
     leadIds: [String(lead._id)],
     investorIds: [String(inv._id), String(other._id)],
   });
-  assert.deepEqual(b.audienceSummary, { manual: 2, leads: 1, investors: 2, unique: 3 });
+  assert.deepEqual(b.audienceSummary, { manual: 2, leads: 1, investors: 2, imported: 0, unique: 3 });
   const sender = fakeSender();
   const done = await svc.sendNow(admin, b.id, { sender, ...FAST });
   assert.deepEqual(sentTo(sender), ['fresh@new.com', 'other@acme.in', 'person@acme.in']);
@@ -147,6 +147,47 @@ test('A/B/C/D/F: an address reachable through several sources gets exactly one e
   // first name is taken from the Lead (precedence Lead > Investor > manual)
   const personMail = sender.calls.flatMap((c) => c.emails).find((e) => e.to[0] === 'person@acme.in');
   assert.equal(personMail.subject, 'Hi Pat');
+});
+
+// ---- CSV-imported contacts ---------------------------------------------------------------------------
+test('CSV-imported contacts are sent to once each, use the name from the file and never create CRM records', async () => {
+  const lead = await mkLead('pat@acme.in', { firstName: 'Pat' });
+  const b = await create({
+    leadIds: [String(lead._id)],
+    importedContacts: [
+      { email: ' Ann@Outside.com ', name: 'Ann Smith' },
+      { email: 'ann@outside.com', name: 'Duplicate Row' }, // same address again: kept once (first row wins)
+      { email: 'PAT@acme.in', name: 'Someone Else' }, // already a selected Lead: the Lead wins
+      { email: 'noname@outside.com', name: '' },
+    ],
+  });
+  assert.deepEqual(b.audience.importedContacts, [
+    { email: 'ann@outside.com', name: 'Ann Smith' },
+    { email: 'pat@acme.in', name: 'Someone Else' },
+    { email: 'noname@outside.com', name: '' },
+  ]);
+  assert.equal(b.audience.importedCount, 3);
+  assert.deepEqual(b.audienceSummary, { manual: 0, leads: 1, investors: 0, imported: 3, unique: 3 });
+  const sender = fakeSender();
+  await svc.sendNow(admin, b.id, { sender, ...FAST });
+  assert.deepEqual(sentTo(sender), ['ann@outside.com', 'noname@outside.com', 'pat@acme.in']);
+  const subjects = Object.fromEntries(sender.calls.flatMap((c) => c.emails).map((e) => [e.to[0], e.subject]));
+  assert.equal(subjects['ann@outside.com'], 'Hi Ann');
+  assert.equal(subjects['pat@acme.in'], 'Hi Pat');
+  assert.equal(await Lead.countDocuments(), 1);
+  assert.equal(await Investor.countDocuments(), 0);
+});
+
+test('CSV-imported contacts: invalid addresses are rejected, and they count as recipients for scheduling', async () => {
+  await assert.rejects(create({ importedContacts: [{ email: 'not-an-email', name: 'X' }] }), (e) => e.statusCode === 400 && e.errors[0].field === 'importedContacts');
+  const later = new Date(Date.now() + 3_600_000);
+  const b = await create({ importedContacts: [{ email: 'only@outside.com', name: 'Only' }], scheduledAt: later });
+  assert.equal(b.status, 'scheduled');
+  const sender = fakeSender();
+  await svc.processDue({ sender, now: () => new Date(later.getTime() + 1000), ...FAST });
+  assert.deepEqual(sentTo(sender), ['only@outside.com']);
+  const { error } = createBroadcast.validate({ ...base, importedContacts: Array.from({ length: 5001 }, (_, i) => ({ email: `p${i}@x.com` })) });
+  assert.ok(error);
 });
 
 test('a manual address that exists in the CRM (but is not selected) is still sent once and flagged as existing', async () => {
