@@ -58,7 +58,7 @@ const SearchPicker = ({ id, label, placeholder, search, onPick, minChars = 1 }) 
           onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder={placeholder} className="input !py-2 pl-9 text-sm" />
       </div>
       {open && q.trim().length >= minChars && (
-        <ul role="listbox" className="absolute z-20 mt-2 w-full max-h-56 overflow-y-auto rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl dark:border-white/10 dark:bg-[#1b1d24]/95">
+        <ul role="listbox" className="absolute z-20 mt-2 w-full max-h-56 overflow-y-auto dropdown-glass p-1">
           {loading ? <li className="px-3 py-2 text-sm text-slate-500">Searching…</li>
             : results.length === 0 ? <li className="px-3 py-2 text-sm text-slate-500">No matches</li>
               : results.map((r) => (
