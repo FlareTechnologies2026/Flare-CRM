@@ -38,7 +38,7 @@ export default function FilterPopover({ state, setState, board, onClear, inputRe
         {count > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-xs font-semibold text-white">{count}</span>}
       </Popover.Button>
       <Transition as={Fragment} enter="transition duration-100 ease-out" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition duration-75 ease-in" leaveFrom="opacity-100" leaveTo="opacity-0">
-        <Popover.Panel className="absolute right-0 z-40 mt-2 w-[min(22rem,92vw)] rounded-xl bg-white p-4 shadow-xl ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/10">
+        <Popover.Panel className="absolute right-0 z-40 mt-2 w-[min(22rem,92vw)] dropdown-glass p-4">
           <div className="max-h-[70vh] space-y-4 overflow-y-auto">
             <div>
               <label htmlFor="filter-keyword" className="mb-1 block text-xs font-semibold uppercase text-gray-500">Keyword</label>

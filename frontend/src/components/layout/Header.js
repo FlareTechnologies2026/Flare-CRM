@@ -77,7 +77,7 @@ const Header = ({ onMenuClick }) => {
             </Menu.Button>
             <Transition as={Fragment} enter="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-200" enterFrom="opacity-0 scale-95 -translate-y-1" enterTo="opacity-100 scale-100 translate-y-0"
               leave="transition ease-in duration-150" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95">
-              <Menu.Items className="glass absolute right-0 mt-2 w-56 origin-top-right rounded-3xl p-1.5 focus:outline-none">
+              <Menu.Items className="dropdown-glass absolute right-0 mt-2 w-56 origin-top-right p-1.5 focus:outline-none">
                 <div className="px-3 py-2 sm:hidden">
                   <p className="text-sm font-semibold text-ink dark:text-white">{user?.firstName} {user?.lastName}</p>
                   <p className="text-xs text-slate-500">{roleLabelFor(user, jobRoleLabel)}</p>

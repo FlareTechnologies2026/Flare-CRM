@@ -26,17 +26,17 @@ const LeaveList = ({ rows, pagination, loading, error, showApplicant, queue, emp
   ) : null);
 
   if (error) {
-    return <Card><p className="p-6 text-sm text-red-600 dark:text-red-400" role="alert">{error} <button type="button" className="underline" onClick={onRetry}>Retry</button></p></Card>;
+    return <Card className="!rounded-md"><p className="p-6 text-sm text-red-600 dark:text-red-400" role="alert">{error} <button type="button" className="underline" onClick={onRetry}>Retry</button></p></Card>;
   }
   if (loading && rows.length === 0) {
-    return <Card><div className="p-8 text-center" role="status"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900 mx-auto" /><span className="sr-only">Loading</span></div></Card>;
+    return <Card className="!rounded-md"><div className="p-8 text-center" role="status"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900 mx-auto" /><span className="sr-only">Loading</span></div></Card>;
   }
   if (rows.length === 0) {
-    return <Card><p className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">{emptyText}</p></Card>;
+    return <Card className="!rounded-md"><p className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">{emptyText}</p></Card>;
   }
 
   return (
-    <Card className={loading ? 'opacity-70' : ''}>
+    <Card className={`!rounded-md ${loading ? 'opacity-70' : ''}`}>
       <div className="hidden xl:block">
         <Table>
           <TableHead>
