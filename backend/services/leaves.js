@@ -95,7 +95,7 @@ const { monthBounds, rowMonthDays, monthLabel, dayWord } = leaveBank;
 // soft-deleted rows release their days.
 async function monthUsage(userId, month, policy, { excludeId } = {}) {
   const { start, end } = monthBounds(month);
-  const query = { user: userId, leaveType: 'monthly_paid', isActive: true, status: { $in: ACTIVE }, startDate: { $lt: end }, endDate: { $gte: start } };
+  const query = { user: userId, leaveType: 'monthly_paid', category: { $ne: 'unpaid' }, isActive: true, status: { $in: ACTIVE }, startDate: { $lt: end }, endDate: { $gte: start } };
   if (excludeId) query._id = { $ne: excludeId };
   const rows = await Leave.find(query).select('status days monthDays startDate').lean();
   let used = 0;
@@ -242,7 +242,7 @@ async function preview({ user, leaveType, startKey, endKey, reasonCategory, cate
           remaining: Math.max(0, p.carriedForward + p.credit - p.used - p.reserved), requested: p.requested, afterRemaining: p.closingAfter
         }));
       }
-    } else if (leaveType === 'monthly_paid') {
+    } else if (leaveType === 'monthly_paid' && category !== 'unpaid') {
       for (const part of calc.monthDays) {
         const usage = await monthUsage(user._id, part.month, policy);
         allowance.push({ ...usage, requested: part.days, afterRemaining: usage.allowance - usage.used - usage.reserved - part.days });
@@ -420,8 +420,9 @@ async function createLeave({ user, leaveType, startKey, endKey, reason, category
   const bankOn = !!policy.bankStartMonth;
   const catOn = !!leaveBank.categoryStart(policy);
 
-  // Unpaid leave exists only once the category rules are on; a label only ever has meaning on the bank.
-  if (category === 'unpaid' && !catOn) throw fail('Unpaid leave cannot be requested yet. Choose Sick leave or Paid leave.', 400, 'CATEGORY_NOT_ALLOWED');
+  // Before the bank, unpaid leave is a request that uses no allowance. On the shared bank (without the category rules) it
+  // does not exist.
+  if (category === 'unpaid' && bankOn && !catOn) throw fail('Unpaid leave cannot be requested yet. Choose Sick leave or Paid leave.', 400, 'CATEGORY_NOT_ALLOWED');
 
   // Rules that only exist once the bank is on; before that, applications behave exactly as they always did.
   let documentation = { ...NO_DOCUMENTATION };
@@ -450,7 +451,7 @@ async function createLeave({ user, leaveType, startKey, endKey, reason, category
       } else if (bankOn) {
         const check = await leaveBank.checkBankRequest({ userId: user._id, monthDays: calc.monthDays, policy, now });
         if (check.error) throw fail(check.error.message, 400, check.error.code);
-      } else if (leaveType === 'monthly_paid') {
+      } else if (leaveType === 'monthly_paid' && category !== 'unpaid') {
         const problem = await allowanceProblem(user._id, calc.monthDays, policy);
         if (problem) throw fail(problem.error.message, 400, problem.error.code);
       }
@@ -528,7 +529,7 @@ async function decide({ id, actor, status, comment, now = new Date() }) {
           const check = await leaveBank.checkSickRequest({ userId: leave.user, monthDays: rowMonthDays(leave), policy, now, excludeId: leave._id });
           if (check.error) throw fail(`Cannot approve. ${check.error.message}`, 400, check.error.code);
         }
-      } else if (leave.leaveType === 'monthly_paid') {
+      } else if (leave.leaveType === 'monthly_paid' && leave.category !== 'unpaid') {
         const problem = await allowanceProblem(leave.user, rowMonthDays(leave), policy, { excludeId: leave._id });
         if (problem) throw fail(`Cannot approve. ${problem.error.message}`, 400, problem.error.code);
       }

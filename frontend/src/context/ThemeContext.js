@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext(null);
 
@@ -28,8 +29,21 @@ export const ThemeProvider = ({ children }) => {
     }
   }, [isDarkMode]);
 
+  // Cross-fade the whole page between themes. Browsers without view transitions switch instantly.
   const toggleDarkMode = () => {
-    setIsDarkMode(prev => !prev);
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsDarkMode(prev => !prev);
+      return;
+    }
+    const next = !isDarkMode;
+    const root = document.documentElement;
+    // Elements with their own colour transitions would lag behind the fade, so pause them
+    root.classList.add('theme-switching');
+    const transition = document.startViewTransition(() => {
+      flushSync(() => setIsDarkMode(next));
+      root.classList.toggle('dark', next);
+    });
+    transition.finished.finally(() => root.classList.remove('theme-switching'));
   };
 
   const value = {

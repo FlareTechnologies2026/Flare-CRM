@@ -227,7 +227,7 @@ const Broadcasts = () => {
                       <Menu.Button aria-label={`Actions for ${b.subject}`} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700">
                         <EllipsisVerticalIcon className="h-5 w-5" />
                       </Menu.Button>
-                      <Menu.Items className="absolute right-0 z-20 mt-1 w-44 origin-top-right rounded-xl bg-white dark:bg-slate-800 shadow-lg ring-1 ring-black/10 py-1 focus:outline-none">
+                      <Menu.Items className="absolute right-0 z-20 mt-1 w-44 origin-top-right dropdown-glass py-1 focus:outline-none">
                         {menuItem('View email', () => openView(b))}
                         {a.edit && menuItem('Edit', () => openEditor(b))}
                         {a.send && menuItem('Broadcast now', () => setConfirm({ kind: 'send', item: b }))}

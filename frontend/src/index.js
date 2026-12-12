@@ -8,6 +8,10 @@ import { AuthProvider } from './context/AuthContext';
 import { JobRolesProvider } from './context/JobRolesContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { CurrencyProvider } from './context/CurrencyContext';
+import { Chart } from 'chart.js';
+
+// Charts draw on a canvas, so they do not inherit the page font
+Chart.defaults.font.family = "Roboto, system-ui, -apple-system, sans-serif";
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

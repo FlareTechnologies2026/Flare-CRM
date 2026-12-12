@@ -176,3 +176,12 @@ test('history is append-only and not client-writable: protected fields in a requ
   assert.deepEqual([row.status, row.days, String(row.user), row.isActive, row.history.length, row.reviewedBy], ['Pending', 1, String(ann._id), true, 1, undefined]);
   assert.ok(made);
 });
+
+test('before the leave bank, unpaid regular leave can be requested and uses none of the paid allowance', async () => {
+  await apply(ann, { startKey: day(0), endKey: day(1) }); // both paid days
+  await rejects(apply(ann, { startKey: day(2), endKey: day(2) }), 400, 'ALLOWANCE_EXCEEDED');
+  const unpaid = await apply(ann, { startKey: day(2), endKey: day(3), category: 'unpaid' });
+  assert.equal(unpaid.category, 'unpaid');
+  const balance = await leaves.getBalance({ userId: ann._id, month: day(0).slice(0, 7), now: NOW });
+  assert.equal(balance.reserved, 2);
+});

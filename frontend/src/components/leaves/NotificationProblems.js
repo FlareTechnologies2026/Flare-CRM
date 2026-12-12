@@ -32,7 +32,7 @@ const NotificationProblems = ({ isSuperadmin, refreshKey }) => {
 
   if (rows.length === 0) return null;
   return (
-    <Card>
+    <Card className="!rounded-md">
       <CardHeader action={isSuperadmin && <button type="button" className="btn btn-secondary !py-1.5 !px-3" onClick={retry} disabled={busy}>{busy ? 'Retrying…' : 'Retry now'}</button>}>
         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Emails not delivered yet ({rows.length})</h3>
         <p className="text-xs text-gray-500 dark:text-gray-400">Decisions are never affected. These are retried automatically every 15 minutes.</p>
