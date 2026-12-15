@@ -62,7 +62,7 @@ function Pop({ label, icon: Icon, children, disabled }) {
         <Icon className="h-4 w-4" aria-hidden="true" /> {label}
       </Popover.Button>
       <Transition as={Fragment} enter="transition duration-100 ease-out" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition duration-75 ease-in" leaveFrom="opacity-100" leaveTo="opacity-0">
-        <Popover.Panel className="absolute left-0 z-30 mt-2 w-72 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-lift backdrop-blur-xl dark:border-white/10 dark:bg-[#1b1d24]/95">
+        <Popover.Panel className="absolute dropdown-glass left-0 z-30 mt-2 w-72 p-3">
           {({ close }) => children(close)}
         </Popover.Panel>
       </Transition>
@@ -271,7 +271,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
           <Menu as="div" className="relative">
             <Menu.Button className="icon-btn" aria-label="Card actions"><EllipsisHorizontalIcon className="h-6 w-6" /></Menu.Button>
             <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition ease-in duration-75" leaveFrom="opacity-100" leaveTo="opacity-0">
-              <Menu.Items className="absolute right-0 z-30 mt-1 w-52 origin-top-right rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-[#1b1d24]/95">
+              <Menu.Items className="absolute dropdown-glass right-0 z-30 mt-1 w-52 origin-top-right p-1 focus:outline-none">
                 {perms.canEditCards && !card.archivedAt && <Menu.Item>{({ active }) => <button type="button" onClick={() => setMoving(true)} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>Move…</button>}</Menu.Item>}
                 <Menu.Item>{({ active }) => <button type="button" onClick={copyLink} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>Copy link to card</button>}</Menu.Item>
                 {perms.canEditCards && <Menu.Item>{({ active }) => <button type="button" onClick={archiveToggle} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${active ? 'bg-slate-100 dark:bg-white/[0.08]' : ''}`}>{card.archivedAt ? 'Restore card' : 'Archive card'}</button>}</Menu.Item>}

@@ -202,7 +202,7 @@ async function getBankTimeline({ userId, policy, now = new Date(), excludeId, th
 
   const query = {
     user: userId, isActive: true, status: { $in: ACTIVE }, endDate: { $gte: monthBounds(policy.bankStartMonth).start },
-    $or: [{ leaveType: 'monthly_paid' }, { leaveType: 'longer', chargedToBank: true }]
+    $or: [{ leaveType: 'monthly_paid', category: { $ne: 'unpaid' } }, { leaveType: 'longer', chargedToBank: true }]
   };
   if (excludeId) query._id = { $ne: excludeId };
   const rows = await Leave.find(query).select('status days monthDays startDate').lean();

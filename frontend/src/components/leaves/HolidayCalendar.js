@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { Card, CardBody, CardHeader } from '../common/Card';
 import { leaveAPI } from '../../services/api';
@@ -17,9 +18,8 @@ const shiftMonth = (month, n) => {
 };
 
 // A compact month grid of the company holidays. The data comes only from the holidays endpoint.
-const HolidayCalendar = () => {
+const HolidayCalendar = ({ month, onMonthChange: setMonth }) => {
   const today = todayKey();
-  const [month, setMonth] = useState(today.slice(0, 7));
   const [state, setState] = useState({ data: null, loading: true, error: null });
 
   const load = useCallback(async () => {
@@ -39,11 +39,11 @@ const HolidayCalendar = () => {
 
   const lead = weekdayIndex(`${month}-01`);
   const cells = [...Array(lead).fill(null), ...Array.from({ length: daysIn(month) }, (_, i) => `${month}-${pad(i + 1)}`)];
-  while (cells.length % 7) cells.push(null);
+  while (cells.length < 42) cells.push(null); // always six rows, so the card keeps its height from month to month
   const weekday = (key) => WEEKDAYS[weekdayIndex(key)];
 
   return (
-    <Card>
+    <Card className="!rounded-md">
       <CardHeader
         action={(
           <div className="flex items-center gap-1">
@@ -67,9 +67,10 @@ const HolidayCalendar = () => {
               <div role="row" className="grid grid-cols-7 text-center text-[11px] font-medium text-gray-500 dark:text-gray-400">
                 {WEEKDAYS.map((w) => <div key={w} role="columnheader" aria-label={w}>{w.slice(0, 3)}</div>)}
               </div>
-              <div className="grid grid-cols-7 gap-y-1 text-center text-sm">
+              <motion.div key={month} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, ease: 'easeOut' }}
+                className="grid grid-cols-7 gap-y-1 text-center text-sm">
                 {cells.map((key, i) => {
-                  if (!key) return <div key={`blank-${i}`} role="gridcell" aria-hidden="true" />;
+                  if (!key) return <div key={`blank-${i}`} role="gridcell" aria-hidden="true" className="h-8" />;
                   const h = byDate.get(key);
                   const sunday = weekdayIndex(key) === 6;
                   const isToday = key === today;
@@ -82,7 +83,7 @@ const HolidayCalendar = () => {
                     </div>
                   );
                 })}
-              </div>
+              </motion.div>
             </div>
 
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400" aria-label="Legend">
@@ -91,6 +92,7 @@ const HolidayCalendar = () => {
               <li className="flex items-center gap-1.5"><span aria-hidden="true" className="text-gray-400">12</span>Sunday</li>
             </ul>
 
+            <motion.div key={month} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, ease: 'easeOut' }} className="min-h-[2.5rem]">
             {inMonth.length > 0 ? (
               <ul className="space-y-1 text-sm">
                 {inMonth.map((h) => (
@@ -108,6 +110,7 @@ const HolidayCalendar = () => {
                   : 'No holidays this month.'}
               </p>
             )}
+            </motion.div>
 
             <p className="border-t border-ink-line/70 pt-2 text-xs text-gray-600 dark:border-white/[0.06] dark:text-gray-400">
               {next ? <>Next holiday: <strong className="text-gray-900 dark:text-white">{next.name}</strong>, {weekday(next.date)} {formatKey(next.date)}.</> : 'No more holidays are listed in the calendar.'}

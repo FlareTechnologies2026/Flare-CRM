@@ -11,7 +11,8 @@ import ReviewDialog from '../components/leaves/ReviewDialog';
 import PolicyPanel from '../components/leaves/PolicyPanel';
 import NotificationProblems from '../components/leaves/NotificationProblems';
 import ConfirmModal from '../components/expenses/ConfirmModal';
-import { RULES, STATUS, can, errorMessage } from '../components/leaves/leaveUtils';
+import UnderlineTabs from '../components/ui/UnderlineTabs';
+import { RULES, STATUS, can, errorMessage, todayKey } from '../components/leaves/leaveUtils';
 
 const PAGE_SIZE = 20;
 const emptyFilters = { status: '', leaveType: '', search: '', from: '', to: '' };
@@ -32,6 +33,9 @@ const Leave = () => {
   const [summary, setSummary] = useState({ data: null, loading: true, error: null });
   const [policy, setPolicy] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  // The calendar's month also drives the balance box; `past` holds the data of any month other than the current one
+  const [month, setMonth] = useState(() => todayKey().slice(0, 7));
+  const [monthData, setMonthData] = useState({ month: null, balance: null, rows: [], loading: false, error: null });
 
   const [applyType, setApplyType] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -55,6 +59,21 @@ const Leave = () => {
   }, []);
 
   useEffect(() => { loadSummary(); loadPolicy(); }, [loadSummary, loadPolicy, refreshKey]);
+
+  useEffect(() => {
+    let current = true;
+    const [y, m] = month.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    // The month already on screen stays until the new one has arrived, so the box never blanks in between
+    setMonthData((d) => ({ ...d, loading: true, error: null }));
+    Promise.all([
+      leaveAPI.getBalance({ month }),
+      leaveAPI.getAll({ ...(manage ? { user: myId } : {}), from: `${month}-01`, to: `${month}-${lastDay}`, limit: 50 })
+    ])
+      .then(([balance, list]) => { if (current) setMonthData({ month, balance: balance.data.data, rows: list.data.data, loading: false, error: null }); })
+      .catch((e) => { if (current) setMonthData((d) => ({ ...d, loading: false, error: errorMessage(e, 'Could not load that month') })); });
+    return () => { current = false; };
+  }, [month, manage, myId, refreshKey]);
 
   const params = useMemo(() => {
     const p = { page, limit: PAGE_SIZE };
@@ -133,19 +152,19 @@ const Leave = () => {
     <div className="flex flex-wrap items-end gap-3">
       {tab === 'all' && (
         <div className="min-w-[12rem] flex-1">
-          <label htmlFor="leave-search" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Employee or reason</label>
-          <input id="leave-search" type="search" className="input !py-2 !text-sm" value={filters.search} onChange={setFilter('search')} placeholder="Search" />
+          <label htmlFor="leave-search" className="sr-only">Employee or reason</label>
+          <input id="leave-search" type="search" className="input !py-2 !text-sm" value={filters.search} onChange={setFilter('search')} placeholder="Search employee or reason" />
         </div>
       )}
       <div>
-        <label htmlFor="leave-status" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Status</label>
+        <label htmlFor="leave-status" className="sr-only">Status</label>
         <select id="leave-status" className="input !py-2 !text-sm" value={filters.status} onChange={setFilter('status')}>
           <option value="">All statuses</option>
           {Object.keys(STATUS).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
         </select>
       </div>
       <div>
-        <label htmlFor="leave-type" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">Type</label>
+        <label htmlFor="leave-type" className="sr-only">Type</label>
         <select id="leave-type" className="input !py-2 !text-sm" value={filters.leaveType} onChange={setFilter('leaveType')}>
           <option value="">All types</option>
           <option value="monthly_paid">Regular leave</option>
@@ -155,12 +174,13 @@ const Leave = () => {
       {tab === 'all' && (
         <>
           <div>
-            <label htmlFor="leave-from" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">From</label>
-            <input id="leave-from" type="date" className="input !py-2 !text-sm" value={filters.from} onChange={setFilter('from')} />
+            <label htmlFor="leave-from" className="sr-only">From</label>
+            <input id="leave-from" title="From date" type="date" className="input !py-2 !text-sm" value={filters.from} onChange={setFilter('from')} />
           </div>
+          <span aria-hidden="true" className="self-center text-sm text-gray-500 dark:text-gray-400">to</span>
           <div>
-            <label htmlFor="leave-to" className="block text-xs text-gray-500 dark:text-gray-400 mb-0.5">To</label>
-            <input id="leave-to" type="date" className="input !py-2 !text-sm" min={filters.from || undefined} value={filters.to} onChange={setFilter('to')} />
+            <label htmlFor="leave-to" className="sr-only">To</label>
+            <input id="leave-to" title="To date" type="date" className="input !py-2 !text-sm" min={filters.from || undefined} value={filters.to} onChange={setFilter('to')} />
           </div>
         </>
       )}
@@ -172,44 +192,29 @@ const Leave = () => {
     : tab === 'mine' ? 'You have no leave requests yet. Use the buttons above when you need leave.' : 'No leave requests match these filters.';
 
   return (
-    <div className="space-y-6">
+    <div className="sharp-controls space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Leave</h1>
-          <p className="text-gray-500 dark:text-gray-400">Request leave and follow its decision</p>
-        </div>
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Leave</h1>
         {canCreate && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setApplyType('monthly_paid')} className="btn btn-primary" title={RULES.regular(policy)}>Request regular leave</button>
-            <button type="button" onClick={() => setApplyType('longer')} className="btn btn-secondary" title={RULES.longer(policy)}>Apply for longer leave</button>
+          <div className="flex flex-wrap gap-6">
+            <button type="button" onClick={() => setApplyType('monthly_paid')} className="btn btn-plain" title={RULES.regular(policy)}>Request regular leave</button>
+            <button type="button" onClick={() => setApplyType('longer')} className="btn btn-plain" title={RULES.longer(policy)}>Apply for longer leave</button>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-3"><LeaveSummary summary={summary.data} loading={summary.loading} error={summary.error} onRetry={loadSummary} /></div>
-        <div className="xl:col-span-2"><HolidayCalendar /></div>
+        <div className="xl:col-span-3">
+          <LeaveSummary summary={summary.data} monthData={monthData} loading={summary.loading} error={summary.error} onRetry={loadSummary} />
+        </div>
+        <div className="xl:col-span-2"><HolidayCalendar month={month} onMonthChange={setMonth} /></div>
       </div>
 
       <div>
-        <div role="tablist" aria-label="Leave sections" className="pill-tabs mb-4 max-w-full overflow-x-auto [scrollbar-width:none]">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              id={`leave-tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls={`leave-panel-${t.id}`}
-              onClick={() => switchTab(t.id)}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === t.id ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <UnderlineTabs label="Leave sections" value={tab} onChange={switchTab} options={tabs.map((t) => ({ key: t.id, label: t.label }))}
+          className="mb-4 max-w-full overflow-x-auto border-b border-gray-200 [scrollbar-width:none] dark:border-white/10" />
 
-        <div role="tabpanel" id={`leave-panel-${tab}`} aria-labelledby={`leave-tab-${tab}`} className="space-y-4">
+        <div role="tabpanel" aria-label={tabs.find((t) => t.id === tab)?.label} className="space-y-4">
           {filterBar}
           {tab === 'policy'
             ? <PolicyPanel policy={policy} onSaved={changed} />

@@ -47,7 +47,7 @@ const LeaveDetailModal = ({ leave, showApplicant, onClose, onCancel, onReview, o
   const note = a.reviewBlockedReason || a.cancelBlockedReason;
   return (
     <Modal isOpen={!!leave} onClose={onClose} title={`${TYPE_LABEL[leave.leaveType]}${showApplicant ? ` · ${personName(leave.user)}` : ''}`} size="lg">
-      <div className="space-y-5">
+      <div className="sharp-controls space-y-5">
         <dl className="grid grid-cols-2 gap-4">
           <Row label="Dates">{formatRange(leave)}</Row>
           <Row label="Working days">{dayWord(leave.days)}</Row>

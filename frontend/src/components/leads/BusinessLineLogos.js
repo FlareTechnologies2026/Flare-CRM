@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTheme } from '../../context/ThemeContext';
 
 const LOGO_DIR = '/admin/Flare%20companies%20logo%20black%20and%20white/Flare%20companies%20logo%20black%20and%20white/';
 
@@ -22,18 +21,16 @@ const matrix = (isDark, cut) => (isDark
 
 // `value` is the page's category filter; picking a logo sets it
 const BusinessLineLogos = ({ value, onSelect }) => {
-  const { isDarkMode } = useTheme();
-
   return (
     <div>
       <svg className="absolute h-0 w-0" aria-hidden="true" focusable="false">
-        {LINES.filter((l) => !l.fixed).map(({ key, cut }) => (
-          <filter key={key} id={`logo-cutout-${key}`} colorInterpolationFilters="sRGB">
-            <feColorMatrix type="matrix" values={matrix(isDarkMode, cut)} />
+        {LINES.filter((l) => !l.fixed).flatMap(({ key, cut }) => [false, true].map((isDark) => (
+          <filter key={`${key}-${isDark}`} id={`logo-cutout-${key}-${isDark ? 'dark' : 'light'}`} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values={matrix(isDark, cut)} />
             {/* keep the result inside the image; the filter area is larger than it */}
             <feComposite operator="in" in2="SourceAlpha" />
           </filter>
-        ))}
+        )))}
       </svg>
       <div className="grid grid-cols-3 divide-x divide-black/20 dark:divide-white/40" role="group" aria-label="Business lines">
         {LINES.map(({ key, category, label, light, dark, fixed, size }) => (
@@ -42,11 +39,17 @@ const BusinessLineLogos = ({ value, onSelect }) => {
             onClick={() => onSelect(category)}
             className="group relative flex h-16 min-w-0 items-center justify-center overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-flare-violet sm:h-24 lg:h-36"
           >
-            <img
-              src={`${LOGO_DIR}${fixed || (isDarkMode ? dark : light)}`} alt="" draggable="false"
-              style={fixed ? undefined : { filter: `url(#logo-cutout-${key})` }}
-              className={`${size} w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105 group-active:scale-95 ${value === category ? 'scale-105' : ''}`}
-            />
+            {/* Both theme versions stay loaded, so switching never waits for a download */}
+            {(fixed ? [{ file: fixed, show: '' }] : [
+              { file: light, show: 'dark:hidden', filter: `url(#logo-cutout-${key}-light)` },
+              { file: dark, show: 'hidden dark:block', filter: `url(#logo-cutout-${key}-dark)` }
+            ]).map(({ file, show, filter }) => (
+              <img
+                key={file} src={`${LOGO_DIR}${file}`} alt="" draggable="false"
+                style={filter ? { filter } : undefined}
+                className={`${show} ${size} w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105 group-active:scale-95 ${value === category ? 'scale-105' : ''}`}
+              />
+            ))}
             <span aria-hidden="true" className={`absolute bottom-0 h-0.5 rounded-full bg-flare-violet transition-all duration-300 ${value === category ? 'w-24' : 'w-0'}`} />
           </button>
         ))}

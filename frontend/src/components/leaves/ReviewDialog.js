@@ -14,7 +14,7 @@ const ReviewDialog = ({ isOpen, leave, mode, busy, error, onSubmit, onClose }) =
 
   return (
     <Modal isOpen={isOpen} onClose={busy ? () => {} : onClose} title={reject ? '✕ Reject this request' : '✓ Approve this request'} size="md">
-      <form onSubmit={(e) => { e.preventDefault(); if (ok && !busy) onSubmit(comment.trim()); }} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (ok && !busy) onSubmit(comment.trim()); }} className="sharp-controls space-y-4">
         <div className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3 text-sm space-y-1">
           <p className="font-medium text-gray-900 dark:text-white">{personName(leave.user)} <span className="font-normal text-gray-500 dark:text-gray-400">· {TYPE_LABEL[leave.leaveType]}</span></p>
           <p className="text-gray-700 dark:text-gray-300">{formatRange(leave)} ({dayWord(leave.days)})</p>
