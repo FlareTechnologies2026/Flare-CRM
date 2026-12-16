@@ -13,6 +13,7 @@ export const ALL_PERMISSION_GROUPS = [
   { group: 'Invoices', icon: '💰', perms: ['invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete'] },
   { group: 'Expenses', icon: '💳', perms: ['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all'] },
   { group: 'Leave', icon: '🌴', perms: ['leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override'] },
+  { group: 'Attendance', icon: '🕘', perms: ['attendance.view', 'attendance.mark', 'attendance.manage'] },
   { group: 'Broadcasts', icon: '📣', perms: ['broadcasts.view', 'broadcasts.create', 'broadcasts.edit', 'broadcasts.delete', 'broadcasts.send'] },
   { group: 'Calendar', icon: '📅', perms: ['calendar.view', 'calendar.create', 'calendar.edit', 'calendar.delete'] },
   { group: 'KPIs', icon: '🎯', perms: ['kpis.view_all', 'kpis.manage', 'kpis.review'] },

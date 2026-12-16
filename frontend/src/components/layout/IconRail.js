@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
+import { useAttendance } from '../../context/AttendanceContext';
 import { navFor, isActivePath } from './navItems';
 
 // Desktop: the sidebar for the secondary sections (expenses, leave, team, settings...), each with its icon and name,
@@ -21,7 +22,8 @@ const RailLink = ({ item, active, collapsed }) => (
 const IconRail = ({ collapsed, onToggle }) => {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const { utility, admin } = navFor(user);
+  const { enabled: attendance } = useAttendance();
+  const { utility, admin } = navFor(user, { attendance });
 
   return (
     <aside aria-label="More sections" className={`fixed bottom-0 left-0 top-16 z-20 hidden flex-col items-center overflow-y-auto border-r border-slate-300 px-3 py-5 dark:border-white/10 lg:flex ${collapsed ? 'w-20' : 'w-56'}`}>

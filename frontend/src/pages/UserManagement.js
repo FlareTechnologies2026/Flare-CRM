@@ -148,6 +148,7 @@ const UserManagement = () => {
       role: user.role,
       phone: user.phone || '',
       jobRole: user.jobRole || '',
+      workMode: user.workMode || 'office',
       permissions: user.permissions || []
     });
     setShowEditModal(true);
@@ -699,6 +700,13 @@ const UserManagement = () => {
               <select value={formData.jobRole} onChange={(e) => setFormData(p => ({ ...p, jobRole: e.target.value }))} className="input">
                 <option value="">— None —</option>
                 {JOB_ROLES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit-work-mode" className="mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Work mode <span className="font-normal text-slate-400">(remote people's check-ins are not compared with the office location)</span></label>
+              <select id="edit-work-mode" value={formData.workMode || 'office'} onChange={(e) => setFormData(p => ({ ...p, workMode: e.target.value }))} className="input">
+                <option value="office">Office</option>
+                <option value="remote">Remote</option>
               </select>
             </div>
             <div>

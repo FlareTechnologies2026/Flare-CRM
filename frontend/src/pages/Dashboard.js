@@ -15,6 +15,8 @@ import { Bar, Line } from 'react-chartjs-2';
 import { DueBadge } from '../components/boards/ui';
 import { useJobRoles } from '../context/JobRolesContext';
 import MyKpisWidget from '../components/kpis/MyKpisWidget';
+import TodayCard from '../components/attendance/TodayCard';
+import { can } from '../components/leaves/leaveUtils';
 import { Greeting, StatTiles, KpiPulse, PipelineColumns, ProjectsGrid, ActivityList, MyCardsList } from '../components/dashboard/widgets';
 import { formatMoney } from '../utils/leadFormat';
 
@@ -24,6 +26,7 @@ ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarEle
 const AdminDashboard = ({ data, user }) => (
   <div className="space-y-8 pb-8">
     <Greeting user={user} subtitle="Here's how the business is doing today." />
+    {can(user, 'attendance.mark') && <TodayCard compact canMark />}
     <StatTiles stats={[
       { title: 'Total leads', value: data?.leads?.total || 0, sub: `+${data?.leads?.newThisMonth || 0} this month · ${data?.leads?.overdueFollowUps || 0} follow-ups overdue`, icon: UserGroupIcon, to: '/leads' },
       { title: 'Active clients', value: data?.clients?.active || 0, sub: `${data?.clients?.total || 0} in total`, icon: BuildingOfficeIcon, to: '/clients' },
@@ -41,6 +44,7 @@ const AdminDashboard = ({ data, user }) => (
 const EmployeeDashboard = ({ data, user, subtitle, theme }) => (
   <div className="space-y-8 pb-8">
     <Greeting user={user} subtitle={subtitle} />
+    {can(user, 'attendance.mark') && <TodayCard compact canMark />}
     <StatTiles stats={[
       { title: 'Open cards', value: data?.cards?.openCards || 0, sub: 'assigned to you', icon: BoltIcon, to: '/boards' },
       { title: 'Overdue', value: data?.cards?.overdueCards || 0, sub: 'need attention', icon: ExclamationTriangleIcon, to: '/boards', tone: 'bad' },

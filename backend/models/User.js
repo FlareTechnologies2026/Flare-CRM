@@ -46,6 +46,7 @@ const userSchema = new mongoose.Schema({
       'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
       'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
       'leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override',
+      'attendance.view', 'attendance.mark', 'attendance.manage',
       'reports.view', 'reports.export', 'reports.send',
       'team.view', 'team.manage',
       'settings.view', 'settings.manage',
@@ -69,6 +70,12 @@ const userSchema = new mongoose.Schema({
   jobRole: {
     type: String,
     default: null
+  },
+  // Where the person works, for attendance: remote people's check-ins are not compared with the office location.
+  workMode: {
+    type: String,
+    enum: ['office', 'remote'],
+    default: 'office'
   },
   skills: [{
     type: String,

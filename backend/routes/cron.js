@@ -7,6 +7,7 @@ const leadDigests = require('../services/leadDigests');
 const financeReport = require('../services/expenseFinanceReport');
 const leaves = require('../services/leaves');
 const leaveNotifications = require('../services/leaveNotifications');
+const attendanceRetention = require('../services/attendanceRetention');
 const monthlyReports = require('../services/monthlyReports');
 const kpiReminders = require('../services/kpi/reminders');
 const clientKpis = require('../services/clientKpis');
@@ -117,7 +118,12 @@ router.get('/leaves', async (req, res) => {
     const expired = await leaves.expirePending({ now });
     for (const leave of expired) await leaveNotifications.notify({ event: 'expired', leave });
     const emails = await leaveNotifications.processDue(now);
-    res.json({ success: true, expired: expired.length, emails });
+    // Off unless ATTENDANCE_LOCATION_CLEANUP=true. Its failure is logged and never fails the leave tick.
+    const locations = await attendanceRetention.clearOldLocations({ now }).catch((err) => {
+      console.error('Attendance location clean-up failed:', err.message);
+      return { status: 'failed' };
+    });
+    res.json({ success: true, expired: expired.length, emails, ...(locations.status === 'off' ? {} : { attendanceLocations: locations }) });
   } catch (err) {
     console.error('Leave tick failed:', err.message);
     res.status(500).json({ success: false, message: 'Leave tick failed' });
