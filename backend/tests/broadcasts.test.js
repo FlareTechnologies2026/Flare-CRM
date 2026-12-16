@@ -498,3 +498,13 @@ test('sesBatchSender: a transient error mid-chunk reports partial progress', asy
     assert.deepEqual(res.done.rejected, [{ index: 1, message: 'Illegal address' }]);
   });
 });
+
+test('in-app scheduler: on in production, off in tests/dev unless asked, and importing it starts nothing', () => {
+  const scheduler = require('../services/broadcastScheduler');
+  assert.equal(scheduler.enabled({ NODE_ENV: 'production' }), true);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'production', BROADCAST_SCHEDULER: 'off' }), false);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'test' }), false);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'development' }), false);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'development', BROADCAST_SCHEDULER: 'on' }), true);
+  assert.equal(scheduler.start(), false); // NODE_ENV is not production here
+});
