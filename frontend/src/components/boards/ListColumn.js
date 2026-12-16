@@ -165,7 +165,7 @@ export default function ListColumn({
               <EllipsisHorizontalIcon className="h-5 w-5" />
             </Menu.Button>
             <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="transition ease-in duration-75" leaveFrom="opacity-100" leaveTo="opacity-0">
-              <Menu.Items className="absolute right-0 z-30 mt-2 w-60 origin-top-right rounded-2xl border border-white/80 bg-white/95 p-1 shadow-lift backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-[#1b1d24]/95">
+              <Menu.Items className="absolute right-0 z-30 mt-2 w-60 origin-top-right dropdown-glass p-1 focus:outline-none">
                 {perms.canEditCards && <MenuItem onClick={() => onOpenComposer(list._id)}>Add card</MenuItem>}
                 {perms.canAdminBoard && <MenuItem onClick={() => onMoveDialog(list)}>Move list…</MenuItem>}
                 {perms.canAdminBoard && (

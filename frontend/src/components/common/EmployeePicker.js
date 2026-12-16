@@ -85,7 +85,7 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees', opti
           <Combobox.Options
             ref={refs.setFloating}
             style={floatingStyles}
-            className="z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg overflow-auto"
+            className="dropdown-glass z-50 overflow-auto"
           >
             {loading && <div className="px-4 py-2 text-sm text-gray-500">Searching...</div>}
             {!loading && options.length === 0 && (

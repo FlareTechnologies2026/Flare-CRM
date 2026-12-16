@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { CheckIcon } from '@heroicons/react/24/outline';
 import Modal from '../common/Modal';
 import { leaveAPI } from '../../services/api';
 import { REASON_LABEL, RULES, dayWord, errorMessage, monthLabel, todayKey } from './leaveUtils';
@@ -7,6 +8,18 @@ import { REASON_LABEL, RULES, dayWord, errorMessage, monthLabel, todayKey } from
 const MIN_REASON = { monthly_paid: 5, longer: 30 };
 const empty = { startDate: '', endDate: '', reason: '', category: '', reasonCategory: '' };
 const MAX_FILES = 3;
+
+// A square tick box for the leave type. The choices are exclusive: ticking one clears the other.
+const Choice = ({ value, label, checked, onChange }) => (
+  <label className="flex cursor-pointer items-center gap-2.5 text-sm text-gray-900 dark:text-white">
+    <span className="relative flex h-5 w-5 flex-shrink-0">
+      <input type="checkbox" name="leave-category" value={value} checked={checked} onChange={onChange}
+        className="peer h-5 w-5 cursor-pointer appearance-none rounded-[5px] border border-slate-400 bg-transparent transition-colors checked:border-ink checked:bg-ink checked:bg-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-white/40 dark:checked:border-white dark:checked:bg-white" />
+      <CheckIcon aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute inset-0 m-auto h-3.5 w-3.5 text-white opacity-0 transition-opacity peer-checked:opacity-100 dark:text-ink" />
+    </span>
+    {label}
+  </label>
+);
 
 // One form, two workflows: only the fields and wording of the chosen one are shown. Day count, allowance impact and
 // overlaps come from the server preview (the same checks the submit enforces).
@@ -25,7 +38,10 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
   const seq = useRef(0);
 
   // Reset only when the modal opens, so switching to the longer flow keeps the dates already entered.
-  useEffect(() => { if (isOpen) { setForm(empty); setFiles([]); setPreview(null); setSubmitError(''); setDone(false); } }, [isOpen]);
+  useEffect(() => { if (isOpen) { setForm({ ...empty, startDate: todayKey(), endDate: todayKey() }); setFiles([]); setPreview(null); setSubmitError(''); setDone(false); } }, [isOpen]);
+
+  // Before the leave bank, only a regular request chooses between paid (no category) and unpaid
+  const category = !bankOn && longer ? '' : form.category;
 
   useEffect(() => {
     if (!isOpen || !form.startDate || !form.endDate) { setPreview(null); return undefined; }
@@ -33,7 +49,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
     setChecking(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await leaveAPI.preview({ leaveType, startDate: form.startDate, endDate: form.endDate, ...(catOn && form.category ? { category: form.category } : {}), ...(longer && form.reasonCategory ? { reasonCategory: form.reasonCategory } : {}) });
+        const res = await leaveAPI.preview({ leaveType, startDate: form.startDate, endDate: form.endDate, ...((catOn || !bankOn) && category ? { category } : {}), ...(longer && form.reasonCategory ? { reasonCategory: form.reasonCategory } : {}) });
         if (mine === seq.current) setPreview(res.data.data);
       } catch (e) {
         if (mine === seq.current) setPreview({ errors: [{ code: 'PREVIEW', message: errorMessage(e, 'Could not check these dates') }], ok: false });
@@ -42,9 +58,15 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [isOpen, leaveType, longer, catOn, form.startDate, form.endDate, form.reasonCategory, form.category]);
+  }, [isOpen, leaveType, longer, catOn, bankOn, category, form.startDate, form.endDate, form.reasonCategory]);
 
   const set = (key) => (e) => { setSubmitError(''); setForm((f) => ({ ...f, [key]: e.target.value })); };
+  // Moving the first day past the last day carries the last day along
+  const setStart = (e) => {
+    const startDate = e.target.value;
+    setSubmitError('');
+    setForm((f) => ({ ...f, startDate, endDate: f.endDate && f.endDate < startDate ? startDate : f.endDate }));
+  };
   const reasonLen = form.reason.trim().length;
   const reasonOk = reasonLen >= MIN_REASON[leaveType];
   const needDocs = !!(bankOn && longer && preview?.documentation?.required);
@@ -62,7 +84,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
     try {
       const fields = {
         leaveType, startDate: form.startDate, endDate: form.endDate, reason: form.reason.trim(),
-        ...(form.category ? { category: form.category } : {}),
+        ...(category ? { category } : {}),
         ...(longer && form.reasonCategory ? { reasonCategory: form.reasonCategory } : {})
       };
       if (needDocs && files.length) {
@@ -87,8 +109,8 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
 
   if (done) {
     return (
-      <Modal isOpen={isOpen} onClose={onClose} title="Submitted" size="md">
-        <div className="space-y-4" role="status">
+      <Modal clear isOpen={isOpen} onClose={onClose} title="Submitted" size="md">
+        <div className="sharp-controls space-y-4" role="status">
           <p className="text-sm text-gray-700 dark:text-gray-300">
             {longer
               ? 'Your application has been sent to the CEO and the administrators. It stays pending until an administrator decides it in the CRM, and you will get an email with the decision.'
@@ -102,8 +124,8 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={submitting ? () => {} : onClose} title={title} size="md">
-      <form onSubmit={submit} className="space-y-4" noValidate>
+    <Modal clear isOpen={isOpen} onClose={submitting ? () => {} : onClose} title={title} size="md">
+      <form onSubmit={submit} className="sharp-controls space-y-4" noValidate>
         <p className="text-sm text-gray-600 dark:text-gray-400">{longer ? RULES.longer(policy) : RULES.regular(policy)}</p>
 
         {bankOn && (
@@ -111,9 +133,7 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
             <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type of leave <span className="text-red-500" aria-hidden="true">*</span></legend>
             <div className="flex gap-4">
               {(catOn ? [['sick', 'Paid sick leave'], ['unpaid', 'Unpaid leave (loss of pay)']] : [['sick', 'Sick leave'], ['paid', 'Paid leave']]).map(([value, label]) => (
-                <label key={value} className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
-                  <input type="radio" name="leave-category" value={value} checked={form.category === value} onChange={set('category')} /> {label}
-                </label>
+                <Choice key={value} value={value} label={label} checked={form.category === value} onChange={set('category')} />
               ))}
             </div>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -125,10 +145,21 @@ const ApplyLeaveModal = ({ isOpen, leaveType, policy, onClose, onDone, onSwitchT
           </fieldset>
         )}
 
+        {!bankOn && !longer && (
+          <fieldset>
+            <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type of leave</legend>
+            <div className="flex flex-wrap gap-4">
+              {[['', `Paid leave (${dayWord(policy?.regularAllowanceDays ?? 2)} a month)`], ['unpaid', 'Unpaid leave']].map(([value, label]) => (
+                <Choice key={label} value={value} label={label} checked={form.category === value} onChange={set('category')} />
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="leave-start" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First day <span className="text-red-500" aria-hidden="true">*</span></label>
-            <input id="leave-start" type="date" className="input" min={todayKey()} value={form.startDate} onChange={set('startDate')} required aria-required="true" />
+            <input id="leave-start" type="date" className="input" min={todayKey()} value={form.startDate} onChange={setStart} required aria-required="true" />
           </div>
           <div>
             <label htmlFor="leave-end" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last day <span className="text-red-500" aria-hidden="true">*</span></label>

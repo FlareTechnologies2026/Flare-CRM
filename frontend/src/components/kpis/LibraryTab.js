@@ -129,7 +129,7 @@ const LibraryTab = () => {
                     </dl>
                     <Menu as="div" className="relative self-end sm:self-center">
                       <Menu.Button aria-label={`Actions for ${d.name}`} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><EllipsisVerticalIcon className="h-5 w-5" /></Menu.Button>
-                      <Menu.Items className="glass absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-2xl focus:outline-none">
+                      <Menu.Items className="dropdown-glass absolute right-0 z-20 mt-1 w-48 overflow-hidden focus:outline-none">
                         {archived ? (
                           <>
                             <MenuItem onClick={() => unarchive(d)}>Unarchive</MenuItem>

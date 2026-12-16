@@ -44,7 +44,7 @@ const PolicyPanel = ({ policy, onSaved }) => {
 
   if (!policy) return null;
   return (
-    <Card>
+    <Card className="!rounded-md">
       <CardHeader>
         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Leave policy</h3>
         <p className="text-xs text-gray-500 dark:text-gray-400">Only a superadmin can change this. Every change is written to the audit log.{policy.updatedAt ? ` Last changed ${formatWhen(policy.updatedAt)}.` : ' Using the built-in defaults.'}</p>
