@@ -11,11 +11,13 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/dateUtils';
 import { BILLING_ENABLED } from '../config/features';
+import AttendancePolicyPanel from '../components/attendance/AttendancePolicyPanel';
+import WfhDaysPanel from '../components/attendance/WfhDaysPanel';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState(0);
   const { isSuperAdmin } = useAuth();
-  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs', ...(isSuperAdmin ? ['MCP Access'] : [])];
+  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs', ...(isSuperAdmin ? ['Attendance', 'MCP Access'] : [])];
 
   return (
     <div className="space-y-6">
@@ -53,6 +55,7 @@ const Settings = () => {
             </div>
           </Tab.Panel>
           <Tab.Panel><AuditLogsPanel /></Tab.Panel>
+          {isSuperAdmin && <Tab.Panel className="space-y-6"><AttendancePolicyPanel /><WfhDaysPanel /></Tab.Panel>}
           {isSuperAdmin && <Tab.Panel><McpAccessPanel /></Tab.Panel>}
         </Tab.Panels>
       </Tab.Group>

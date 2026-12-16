@@ -19,7 +19,7 @@ const auditLogSchema = new mongoose.Schema({
   entity: {
     type: String,
     required: true,
-    enum: ['user', 'lead', 'client', 'project', 'quote', 'invoice', 'service', 'settings', 'auth', 'expense', 'broadcast', 'investor', 'kpi', 'role', 'jobrole', 'board', 'card', 'leave', 'agreement']
+    enum: ['user', 'lead', 'client', 'project', 'quote', 'invoice', 'service', 'settings', 'auth', 'expense', 'broadcast', 'investor', 'kpi', 'role', 'jobrole', 'board', 'card', 'leave', 'agreement', 'attendance']
   },
   entityId: {
     type: mongoose.Schema.Types.ObjectId

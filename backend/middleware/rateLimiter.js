@@ -50,9 +50,38 @@ const exportLimiter = rateLimit({
   legacyHeaders: false
 });
 
+// Attendance check-in and check-out: per person, not per address, because a whole office shares one IP.
+// Mount it after `protect`.
+const punchLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10,
+  keyGenerator: (req) => String(req.user._id),
+  message: {
+    success: false,
+    message: 'Too many attempts, please wait a minute and try again'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Attendance requests: each one emails the approvers. Per person; mount it after `protect`.
+const attendanceRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20,
+  keyGenerator: (req) => String(req.user._id),
+  message: {
+    success: false,
+    message: 'Too many requests, please try again later'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 module.exports = {
   apiLimiter,
   authLimiter,
   passwordResetLimiter,
-  exportLimiter
+  exportLimiter,
+  punchLimiter,
+  attendanceRequestLimiter
 };

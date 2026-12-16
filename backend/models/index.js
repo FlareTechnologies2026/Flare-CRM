@@ -17,6 +17,10 @@ const Settings = require('./Settings');
 const Expense = require('./Expense');
 const Leave = require('./Leave');
 const LeaveLedger = require('./LeaveLedger');
+const AttendanceDay = require('./AttendanceDay');
+const AttendancePolicy = require('./AttendancePolicy');
+const AttendanceRequest = require('./AttendanceRequest');
+const WfhDeclaration = require('./WfhDeclaration');
 const CredentialFolder = require('./CredentialFolder');
 const Credential = require('./Credential');
 const Investor = require('./Investor');
@@ -64,6 +68,10 @@ module.exports = {
   Expense,
   Leave,
   LeaveLedger,
+  AttendanceDay,
+  AttendancePolicy,
+  AttendanceRequest,
+  WfhDeclaration,
   CredentialFolder,
   Credential,
   Investor,

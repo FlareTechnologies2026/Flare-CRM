@@ -270,6 +270,28 @@ export const leaveAPI = {
   downloadDocument: (id, docId) => api.get(`/leaves/${id}/documents/${docId}`, { responseType: 'blob' })
 };
 
+export const attendanceAPI = {
+  getToday: () => api.get('/attendance/today'),
+  getMonth: (params) => api.get('/attendance/me', { params }),
+  getTeam: (params) => api.get('/attendance/team', { params }),
+  getReport: (params) => api.get('/attendance/report', { params }),
+  exportReport: (params) => api.get('/attendance/report.csv', { params, responseType: 'blob' }),
+  getFlags: (params) => api.get('/attendance/flags', { params }),
+  checkIn: (data) => api.post('/attendance/check-in', data),
+  checkOut: (data) => api.post('/attendance/check-out', data),
+  addNote: (data) => api.post('/attendance/note', data),
+  getRequests: (params) => api.get('/attendance/requests', { params }),
+  createRequest: (data) => api.post('/attendance/requests', data),
+  decideRequest: (id, data) => api.patch(`/attendance/requests/${id}/status`, data),
+  cancelRequest: (id) => api.post(`/attendance/requests/${id}/cancel`, {}),
+  getWfhDays: () => api.get('/attendance/wfh-days'),
+  declareWfh: (data) => api.post('/attendance/wfh-days', data),
+  removeWfh: (id, data) => api.delete(`/attendance/wfh-days/${id}`, { data }),
+  getPolicy: () => api.get('/attendance/policy'),
+  updatePolicy: (data) => api.put('/attendance/policy', data),
+  testLocation: (data) => api.post('/attendance/policy/test', data)
+};
+
 export const broadcastAPI = {
   getAll: () => api.get('/broadcasts'),
   getOne: (id) => api.get(`/broadcasts/${id}`),

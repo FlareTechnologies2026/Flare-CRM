@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon, ArrowRightOnRectangleIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
+import { useAttendance } from '../../context/AttendanceContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useJobRoles } from '../../context/JobRolesContext';
 import { navFor, isActivePath, roleLabelFor, initialsOf } from './navItems';
@@ -13,7 +14,8 @@ const Sidebar = ({ isOpen, onClose }) => {
   const { isDarkMode, toggleDarkMode } = useTheme();
   const { jobRoleLabel } = useJobRoles();
   const { pathname } = useLocation();
-  const { primary, utility, admin } = navFor(user);
+  const { enabled: attendance } = useAttendance();
+  const { primary, utility, admin } = navFor(user, { attendance });
 
   const group = (title, items) => items.length > 0 && (
     <div className="space-y-1">
