@@ -11,6 +11,8 @@ const attendanceRetention = require('../services/attendanceRetention');
 const monthlyReports = require('../services/monthlyReports');
 const kpiReminders = require('../services/kpi/reminders');
 const clientKpis = require('../services/clientKpis');
+const trelloSync = require('../services/trello/sync');
+const trelloConfig = require('../services/trello/config');
 
 // Compared in constant time (timingSafeEqual); with no strong secret configured the endpoints are disabled.
 function authorised(req) {
@@ -170,6 +172,27 @@ router.get('/kpi-reminders', async (req, res) => {
   } catch (err) {
     console.error('KPI reminders job failed:', err.message);
     res.status(500).json({ success: false, message: 'KPI reminders job failed' });
+  }
+});
+
+// Daily Trello sync (23:45 IST, see .github/workflows/trello-sync.yml): repairs what the webhooks missed, before the KPI
+// periods close. Idempotent: a second run changes nothing. A board with a problem returns 500 so the workflow goes red;
+// the other boards are still synced.
+router.get('/trello-sync', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || secret.length < 16) {
+    return res.status(503).json({ success: false, message: 'Scheduler is not configured (CRON_SECRET missing or too short)' });
+  }
+  if (!authorised(req)) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  if (!trelloConfig.enabled()) return res.status(503).json({ success: false, message: 'Trello sync is off' });
+
+  try {
+    const result = await trelloSync.reconcile();
+    const failed = result.boardsWithProblems > 0;
+    res.status(failed ? 500 : 200).json({ success: !failed, ...result });
+  } catch (err) {
+    console.error('Trello sync job failed:', trelloSync.shortError(err));
+    res.status(500).json({ success: false, message: 'Trello sync job failed' });
   }
 });
 

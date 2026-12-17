@@ -4,6 +4,7 @@ const Board = require('../models/Board');
 const CardCompletion = require('../models/CardCompletion');
 const Card = require('../models/Card');
 const { openCardFilter } = require('../services/boards/queries');
+const { openTrelloCards } = require('../services/trello/openCards');
 const Quote = require('../models/Quote');
 const Invoice = require('../models/Invoice');
 const User = require('../models/User');
@@ -67,8 +68,11 @@ exports.getMyWork = asyncHandler(async (req, res, next) => {
     .limit(200)
     .lean();
 
-  const myCards = cards
-    .filter((c) => c.board)
+  const trelloCards = (await openTrelloCards({ assignees: userId })).map((c) => ({
+    _id: c._id, title: c.title, deadline: c.deadline, board: { name: c.boardName }, list: null, source: c.source, url: c.url
+  }));
+
+  const myCards = [...cards.filter((c) => c.board), ...trelloCards]
     .sort((a, b) => {
       if (!a.deadline && !b.deadline) return 0;
       if (!a.deadline) return 1;
@@ -86,6 +90,7 @@ exports.getMyWork = asyncHandler(async (req, res, next) => {
     .lean();
   const perBoard = new Map();
   for (const c of myCards) {
+    if (c.source === 'trello') continue;
     const k = String(c.board._id);
     const r = perBoard.get(k) || { openCards: 0, overdueCards: 0 };
     r.openCards += 1;
@@ -341,13 +346,15 @@ async function getCardStats(user) {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
   const monthStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - IST_OFFSET_MS);
 
-  const [openCards, overdueCards, completedThisMonth, boards] = await Promise.all([
+  const [openCards, overdueCards, completedThisMonth, boards, trello] = await Promise.all([
     Card.countDocuments(await openCardFilter({ assignees: user._id })),
     Card.countDocuments(await openCardFilter({ assignees: user._id, deadline: { $lt: now } })),
     CardCompletion.countDocuments({ assignees: user._id, doneAt: { $gte: monthStart } }),
-    Board.countDocuments({ archivedAt: null, 'members.user': user._id })
+    Board.countDocuments({ archivedAt: null, 'members.user': user._id }),
+    openTrelloCards({ assignees: user._id })
   ]);
-  return { openCards, overdueCards, completedThisMonth, boards };
+  const trelloOverdue = trello.filter((c) => c.deadline && c.deadline < now).length;
+  return { openCards: openCards + trello.length, overdueCards: overdueCards + trelloOverdue, completedThisMonth, boards };
 }
 
 async function getInvoiceStats(user) {

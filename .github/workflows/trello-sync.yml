@@ -1,0 +1,39 @@
+# Daily Trello sync at 23:45 IST (18:15 UTC), before the KPI period close at 00:30 IST. Webhooks keep the CRM live during
+# the day; this repairs anything they missed and re-creates a lost webhook. Safe to run twice: the second run changes nothing.
+# While the sync is off on the server (TRELLO_SYNC_ENABLED is not true) the endpoint answers 503 and this run fails, so
+# enable the workflow only once the sync is switched on.
+#
+# Repository secrets required (same ones the other schedulers use):
+#   APP_URL      stable public origin of the deployed backend, e.g. https://crm.example.com
+#   CRON_SECRET  identical to the CRON_SECRET env var on the server (16+ random chars)
+name: Trello sync
+
+on:
+  schedule:
+    - cron: '15 18 * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: trello-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Call the Trello sync endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET repository secrets." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 280 \
+            --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/trello-sync"

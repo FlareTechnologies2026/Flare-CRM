@@ -13,11 +13,12 @@ import { formatDate } from '../utils/dateUtils';
 import { BILLING_ENABLED } from '../config/features';
 import AttendancePolicyPanel from '../components/attendance/AttendancePolicyPanel';
 import WfhDaysPanel from '../components/attendance/WfhDaysPanel';
+import TrelloPanel from '../components/settings/TrelloPanel';
 
 const Settings = () => {
   const [activeTab, setActiveTab] = useState(0);
   const { isSuperAdmin } = useAuth();
-  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs', ...(isSuperAdmin ? ['Attendance', 'MCP Access'] : [])];
+  const tabs = ['Services', 'Email Templates', 'Currency', 'System Settings', 'Audit Logs', ...(isSuperAdmin ? ['Attendance', 'MCP Access', 'Trello'] : [])];
 
   return (
     <div className="space-y-6">
@@ -57,6 +58,7 @@ const Settings = () => {
           <Tab.Panel><AuditLogsPanel /></Tab.Panel>
           {isSuperAdmin && <Tab.Panel className="space-y-6"><AttendancePolicyPanel /><WfhDaysPanel /></Tab.Panel>}
           {isSuperAdmin && <Tab.Panel><McpAccessPanel /></Tab.Panel>}
+          {isSuperAdmin && <Tab.Panel><TrelloPanel /></Tab.Panel>}
         </Tab.Panels>
       </Tab.Group>
     </div>

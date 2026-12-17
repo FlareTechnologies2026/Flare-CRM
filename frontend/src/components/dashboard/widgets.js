@@ -255,17 +255,22 @@ export const MyCardsList = ({ DueBadge, load }) => {
       </div>
       {!data ? <p className="py-6 text-center text-sm text-slate-400">Loading…</p> : cards.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">No cards assigned to you.</p> : (
         <ul className="stagger-children max-h-80 space-y-2 overflow-y-auto pr-1">
-          {cards.map((card) => (
+          {cards.map((card) => {
+            const trello = card.source === 'trello';
+            const Row = trello ? 'a' : Link; // a Trello card opens in Trello
+            const target = trello ? { href: card.url, target: '_blank', rel: 'noopener noreferrer' } : { to: `/boards/${card.board._id}/cards/${card._id}` };
+            return (
             <li key={card._id}>
-              <Link to={`/boards/${card.board._id}/cards/${card._id}`} className="flex items-center justify-between gap-3 rounded-2xl bg-white/70 p-3 transition-all hover:-translate-y-0.5 hover:shadow-glass dark:bg-white/[0.04]">
+              <Row {...target} className="flex items-center justify-between gap-3 rounded-2xl bg-white/70 p-3 transition-all hover:-translate-y-0.5 hover:shadow-glass dark:bg-white/[0.04]">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-ink dark:text-white">{card.title}</span>
-                  <span className="block truncate text-xs text-slate-500">{card.board.name}{card.list ? ` · ${card.list.name}` : ''}</span>
+                  <span className="block truncate text-xs text-slate-500">{card.board.name}{trello ? ' · Trello' : card.list ? ` · ${card.list.name}` : ''}</span>
                 </span>
                 <span className="flex-shrink-0"><DueBadge card={card} now={now} /></span>
-              </Link>
+              </Row>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

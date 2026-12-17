@@ -42,6 +42,9 @@ const GoalCheckIn = require('./GoalCheckIn');
 const ClientKpi = require('./ClientKpi');
 const ClientKpiResult = require('./ClientKpiResult');
 const CardCompletion = require('./CardCompletion');
+const TrelloBoardLink = require('./TrelloBoardLink');
+const TrelloMemberLink = require('./TrelloMemberLink');
+const TrelloCard = require('./TrelloCard');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
 const ExpenseCategoryBudget = require('./ExpenseCategoryBudget');
@@ -93,6 +96,9 @@ module.exports = {
   ClientKpi,
   ClientKpiResult,
   CardCompletion,
+  TrelloBoardLink,
+  TrelloMemberLink,
+  TrelloCard,
   StoredFile,
   DigestRun,
   ExpenseCategoryBudget,

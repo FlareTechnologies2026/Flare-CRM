@@ -6,6 +6,7 @@ import FreshnessNote from '../analytics/FreshnessNote';
 import PeriodModeControl from '../analytics/PeriodModeControl';
 import useReport from '../analytics/useReport';
 import { formatIst } from '../kpis/kpiStatus';
+import { TrelloTag } from '../kpis/SourceTag';
 
 const th = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400';
 const td = 'px-3 py-2 text-gray-700 dark:text-gray-200';
@@ -71,8 +72,8 @@ const DeliveryReport = ({ state, setState }) => {
 
             <Table caption="By board" head={['Board', 'Completed', 'On time', 'Overdue now']} empty={data.byBoard.length === 0 ? 'No completed or overdue cards in this period.' : null}>
               {data.byBoard.map((r) => (
-                <tr key={r.boardId || 'unknown'}>
-                  <th scope="row" className="px-3 py-2 text-left font-normal">{r.boardId ? <Link to={`/boards/${r.boardId}`} className="text-gray-900 hover:underline dark:text-white">{r.name}</Link> : <span className="text-gray-600 dark:text-gray-300">{r.name}</span>}</th>
+                <tr key={r.key}>
+                  <th scope="row" className="px-3 py-2 text-left font-normal">{r.boardId ? <Link to={`/boards/${r.boardId}`} className="text-gray-900 hover:underline dark:text-white">{r.name}</Link> : <span className="text-gray-600 dark:text-gray-300">{r.name}{r.source === 'trello' ? ' (Trello)' : ''}</span>}</th>
                   <td className={td}>{r.completed}</td><td className={td}>{onTimeText(r)}</td><td className={td}>{r.overdueNow || '—'}</td>
                 </tr>
               ))}
@@ -91,8 +92,8 @@ const DeliveryReport = ({ state, setState }) => {
               head={['Card', 'Board', 'Assigned to', 'Due date', 'Overdue']} empty={data.overdueNow.length === 0 ? 'Nothing is overdue.' : null}>
               {data.overdueNow.map((c) => (
                 <tr key={c.cardId}>
-                  <th scope="row" className="px-3 py-2 text-left font-normal text-gray-900 dark:text-white"><Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="hover:underline">{c.title}</Link></th>
-                  <td className={td}><Link to={`/boards/${c.boardId}`} className="hover:underline">{c.boardName}</Link></td>
+                  <th scope="row" className="px-3 py-2 text-left font-normal text-gray-900 dark:text-white">{c.source === 'trello' ? <>{c.title} <TrelloTag url={c.url} /></> : <Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="hover:underline">{c.title}</Link>}</th>
+                  <td className={td}>{c.boardId ? <Link to={`/boards/${c.boardId}`} className="hover:underline">{c.boardName}</Link> : c.boardName}</td>
                   <td className={td}>{c.assignees.join(', ') || '—'}</td>
                   <td className={td}>{formatIst(c.deadline, { time: true })}</td>
                   <td className={td}>{c.daysOverdue} {c.daysOverdue === 1 ? 'day' : 'days'}</td>

@@ -77,11 +77,38 @@ const attendanceRequestLimiter = rateLimit({
   legacyHeaders: false
 });
 
+// Trello webhook. A burst beyond this is not lost: Trello retries, and the daily sync repairs the rest.
+const trelloWebhookLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 120,
+  message: {
+    success: false,
+    message: 'Too many requests, please try again later'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Settings -> Trello "Sync now": one a minute for everyone, because it reads every linked board.
+const trelloSyncLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 1,
+  keyGenerator: () => 'trello-sync',
+  message: {
+    success: false,
+    message: 'The sync ran less than a minute ago. Please wait a moment.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 module.exports = {
   apiLimiter,
   authLimiter,
   passwordResetLimiter,
   exportLimiter,
   punchLimiter,
-  attendanceRequestLimiter
+  attendanceRequestLimiter,
+  trelloWebhookLimiter,
+  trelloSyncLimiter
 };

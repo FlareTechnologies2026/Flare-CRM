@@ -441,6 +441,17 @@ export const jobRoleAPI = {
   remove: (key, data) => api.delete(`/admin/job-roles/${key}`, { data })
 };
 
+// Settings -> Trello (superadmin)
+export const trelloAPI = {
+  getStatus: () => api.get('/integrations/trello'),
+  lookupBoard: (url) => api.post('/integrations/trello/boards/lookup', { url }),
+  linkBoard: (data) => api.post('/integrations/trello/boards', data),
+  updateBoard: (id, data) => api.patch(`/integrations/trello/boards/${id}`, data),
+  unlinkBoard: (id) => api.delete(`/integrations/trello/boards/${id}`),
+  setMember: (trelloMemberId, user) => api.put(`/integrations/trello/members/${trelloMemberId}`, { user }),
+  sync: () => api.post('/integrations/trello/sync', {})
+};
+
 export const adminAPI = {
   getMcpCredentials: () => api.get('/admin/mcp-credentials'),
   issueMcpCredential: (data) => api.post('/admin/mcp-credentials', data),

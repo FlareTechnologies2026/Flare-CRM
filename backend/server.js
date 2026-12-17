@@ -126,6 +126,7 @@ app.use('/api/goals', require('./routes/goals'));
 app.use('/api/client-kpis', require('./routes/clientKpis'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
+app.use('/api/integrations', require('./routes/integrations'));
 // Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions schedulers. Broadcasts are
 // sent by the in-app scheduler; /api/cron/broadcasts stays as a manual trigger.
 app.use('/api/cron', cronRoutes);

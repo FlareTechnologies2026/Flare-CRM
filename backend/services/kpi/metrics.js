@@ -5,6 +5,7 @@ const Card = require('../../models/Card');
 const Board = require('../../models/Board');
 const Lead = require('../../models/Lead');
 const { openCardFilter } = require('../boards/queries');
+const { openTrelloCards } = require('../trello/openCards');
 
 const RECORD_LIMIT = 200;
 const LEAD_SOURCES = Lead.schema.path('source').enumValues;
@@ -51,8 +52,8 @@ async function completionsByOwnerAll({ start, end, boardId = null }) {
   return new Map(rows.map((r) => [key(r._id), r]));
 }
 
-// completions per board (same onTime semantics). boardIds = null means every board. Rows with no board (history of
-// deleted projects) group under the key "null".
+// completions per board (same onTime semantics). boardIds = null means every board, Trello boards included: those have the
+// key "trello:<board id>" and carry their name. CRM rows with no board (history of deleted projects) have the key "null".
 async function completionsByBoard({ boardIds = null, ownerId = null, start, end }) {
   const match = { doneAt: { $gte: start, $lt: end } };
   if (boardIds) match.board = { $in: boardIds };
@@ -61,25 +62,39 @@ async function completionsByBoard({ boardIds = null, ownerId = null, start, end 
     { $match: match },
     {
       $group: {
-        _id: '$board',
+        _id: { $cond: [{ $eq: ['$source', 'trello'] }, { $concat: ['trello:', '$trello.boardId'] }, '$board'] },
+        name: { $last: '$trello.boardName' },
         total: { $sum: 1 },
         withDeadline: { $sum: { $cond: [{ $ne: ['$onTime', null] }, 1, 0] } },
         onTime: { $sum: { $cond: [{ $eq: ['$onTime', true] }, 1, 0] } }
       }
     }
   ]);
-  return new Map(rows.map((r) => [key(r._id), { total: r.total, withDeadline: r.withDeadline, onTime: r.onTime }]));
+  return new Map(rows.map((r) => [key(r._id), { total: r.total, withDeadline: r.withDeadline, onTime: r.onTime, name: r.name || null }]));
 }
+
+// For a lean CardCompletion with `board` populated
+const completionBoardName = (r) => (r.board ? r.board.name : (r.trello && r.trello.boardName) || null);
+const trelloLink = (r) => (r.source === 'trello' ? { source: 'trello', url: r.trello && r.trello.url } : {});
 
 async function completedCardRows(ownerId, start, end) {
   const rows = await CardCompletion.find({ assignees: ownerId, doneAt: { $gte: start, $lt: end } })
     .populate('board', 'name').sort({ doneAt: -1 }).limit(RECORD_LIMIT).lean();
-  return rows.map((r) => ({ title: r.title, board: r.board ? r.board.name : null, deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime }));
+  return rows.map((r) => ({ title: r.title, board: completionBoardName(r), deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime, ...trelloLink(r) }));
 }
 
-// Open cards past their deadline on boards and lists that are not archived (shared by compute and sourceRecords)
+// Open cards past their deadline on boards and lists that are not archived, in the CRM and on linked Trello boards (shared
+// by compute and sourceRecords). Trello cards have no `board`; they carry `source`, `url` and `trelloBoardId`.
 async function overdueCards(ownerIds, end, asOf) {
   const cutoff = new Date(Math.min(new Date(asOf).getTime(), new Date(end).getTime()));
+  const [crm, trello] = await Promise.all([
+    overdueCrmCards(ownerIds, cutoff),
+    openTrelloCards({ assignees: { $in: ownerIds }, due: { $ne: null, $lt: cutoff } })
+  ]);
+  return [...crm, ...trello];
+}
+
+async function overdueCrmCards(ownerIds, cutoff) {
   const cards = await Card.find(await openCardFilter({ assignees: { $in: ownerIds }, deadline: { $lt: cutoff } }))
     .select('title assignees board deadline').lean();
   if (!cards.length) return [];
@@ -92,7 +107,7 @@ const CATALOGUE = {
   cards_completed: {
     key: 'cards_completed',
     label: 'Cards completed',
-    description: 'Counts the cards you were assigned to that were marked Done in the period. A card with several assignees counts in full for each of them. Periods run on India time (IST): a card finished at 11:59 pm on the last day still counts in that period.',
+    description: 'Counts the cards you were assigned to that were marked Done in the period, on CRM boards and linked Trello boards. A card with several assignees counts in full for each of them. Periods run on India time (IST): a card finished at 11:59 pm on the last day still counts in that period.',
     unit: 'count', direction: 'higher_is_better', accumulates: true, teamOutcome: false,
     params: {},
     recordsType: 'cards',
@@ -106,7 +121,7 @@ const CATALOGUE = {
   cards_on_time_rate: {
     key: 'cards_on_time_rate',
     label: 'On-time completion rate',
-    description: 'Of the cards you completed in the period that had a deadline, the percentage finished on or before that deadline. Cards without a deadline are left out, and their number is shown. Periods run on India time (IST).',
+    description: 'Of the cards you completed in the period (on CRM boards and linked Trello boards) that had a deadline, the percentage finished on or before that deadline. Cards without a deadline are left out, and their number is shown. Periods run on India time (IST).',
     unit: 'percent', direction: 'higher_is_better', accumulates: false, teamOutcome: false,
     params: {},
     recordsType: 'cards',
@@ -127,7 +142,7 @@ const CATALOGUE = {
   cards_overdue_open: {
     key: 'cards_overdue_open',
     label: 'Overdue open cards',
-    description: 'How many of your cards that are are not complete and are past their due date, on boards that are not archived. This is a snapshot of the moment it is read; for a finished period it shows the figure as of when the period was closed.',
+    description: 'How many of your cards are not complete and are past their due date, on boards that are not archived and on linked Trello boards. This is a snapshot of the moment it is read; for a finished period it shows the figure as of when the period was closed.',
     unit: 'count', direction: 'lower_is_better', accumulates: false, teamOutcome: false,
     params: {},
     recordsType: 'cards',
@@ -142,7 +157,7 @@ const CATALOGUE = {
     },
     async sourceRecords({ ownerId, end, asOf }) {
       return (await overdueCards([ownerId], end, asOf)).slice(0, RECORD_LIMIT)
-        .map((c) => ({ title: c.title, board: c.boardName, deadline: c.deadline, doneAt: null, onTime: null }));
+        .map((c) => ({ title: c.title, board: c.boardName, deadline: c.deadline, doneAt: null, onTime: null, ...(c.source ? { source: c.source, url: c.url } : {}) }));
     }
   },
 
@@ -230,4 +245,4 @@ function publicCatalogue() {
   }));
 }
 
-module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES, completionsByOwner, completionsByOwnerAll, completionsByBoard, overdueCards };
+module.exports = { CATALOGUE, validateParams, publicCatalogue, LEAD_SOURCES, completionsByOwner, completionsByOwnerAll, completionsByBoard, overdueCards, completionBoardName, trelloLink };

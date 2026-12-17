@@ -9,8 +9,9 @@ const Lead = require('../../models/Lead');
 const Leave = require('../../models/Leave');
 const User = require('../../models/User');
 const { LEAD_CATEGORIES } = require('../../utils/leadCategories');
-const { completionsByBoard, completionsByOwnerAll, overdueCards } = require('../kpi/metrics');
+const { completionsByBoard, completionsByOwnerAll, overdueCards, completionBoardName, trelloLink } = require('../kpi/metrics');
 const { openCardFilter } = require('../boards/queries');
+const { openTrelloCards } = require('../trello/openCards');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OVERDUE_LIST_LIMIT = 100;
@@ -18,13 +19,18 @@ const COMPLETED_LIST_LIMIT = 20;
 
 const key = (id) => String(id);
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
+// A card's board as a map key. Trello boards are not CRM boards, so theirs can't be used as a board id or in a link.
+const boardKey = (c) => (c.source === 'trello' ? `trello:${c.trelloBoardId}` : key(c.board));
+const isTrelloKey = (k) => k.startsWith('trello:');
+const cardRef = (c) => ({ cardId: key(c._id), title: c.title, boardId: c.board ? key(c.board) : null, boardName: c.boardName, ...(c.source ? { source: c.source, url: c.url } : {}) });
 const round1 = (n) => Math.round(n * 10) / 10;
 const pct = (num, den) => (den > 0 ? round1((num / den) * 100) : null);
 const daysOverdue = (deadline, now) => Math.max(1, Math.floor((now.getTime() - new Date(deadline).getTime()) / DAY_MS));
 
 /**
  * Open / overdue cards and active-board count for each owner.
- * An "active board" is a non-archived board the person is a member of AND has at least one open assigned card on.
+ * An "active board" is a non-archived board the person is a member of AND has at least one open assigned card on, or a
+ * linked Trello board they have an open card on.
  * Returns Map(ownerId -> { openCards, overdueCards, activeBoards }).
  */
 async function workContext(ownerIds, now = new Date()) {
@@ -47,6 +53,15 @@ async function workContext(ownerIds, now = new Date()) {
       o.openCards += 1;
       if (c.deadline && new Date(c.deadline) < now) o.overdueCards += 1;
       if (liveBoards.get(key(c.board)).has(key(a))) boardsSeen.get(key(a)).add(key(c.board));
+    }
+  }
+  for (const c of await openTrelloCards({ assignees: { $in: ids } })) {
+    for (const a of c.assignees) {
+      const o = out.get(key(a));
+      if (!o) continue;
+      o.openCards += 1;
+      if (c.deadline && new Date(c.deadline) < now) o.overdueCards += 1;
+      boardsSeen.get(key(a)).add(boardKey(c));
     }
   }
   for (const [id, set] of boardsSeen) out.get(id).activeBoards = set.size;
@@ -82,14 +97,14 @@ async function personWork(ownerId, period, now = new Date()) {
     overdueCards: overdue
       .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
       .slice(0, OVERDUE_LIST_LIMIT)
-      .map((c) => ({ cardId: key(c._id), title: c.title, boardId: key(c.board), boardName: c.boardName, deadline: c.deadline, daysOverdue: daysOverdue(c.deadline, now) })),
+      .map((c) => ({ ...cardRef(c), deadline: c.deadline, daysOverdue: daysOverdue(c.deadline, now) })),
     completed: {
       count: completedCount,
       rows: completedRows.map((r) => ({
         title: r.title,
-        board: r.board ? r.board.name : null,
+        board: completionBoardName(r),
         boardId: r.board ? key(r.board._id) : null,
-        deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime
+        deadline: r.deadline, doneAt: r.doneAt, onTime: r.onTime, ...trelloLink(r)
       }))
     },
     boards: memberBoards.map((b) => {
@@ -117,8 +132,14 @@ async function myBoardPeople(viewerId) {
   return { available: true, ids };
 }
 
-// Open cards past their due date on boards that are not archived, optionally for one board and/or one person
+// Open cards past their due date on boards that are not archived, optionally for one (CRM) board and/or one person.
+// Linked Trello boards are included unless one CRM board was asked for.
 async function overdueOpenCards({ boardId = null, ownerId = null, now }) {
+  const trello = boardId ? [] : await openTrelloCards({ due: { $ne: null, $lt: now }, ...(ownerId ? { assignees: oid(ownerId) } : {}) });
+  return [...await overdueOnBoards({ boardId, ownerId, now }), ...trello];
+}
+
+async function overdueOnBoards({ boardId, ownerId, now }) {
   const extra = { deadline: { $lt: now } };
   if (boardId) extra.board = oid(boardId);
   if (ownerId) extra.assignees = oid(ownerId);
@@ -139,23 +160,27 @@ async function deliveryReport({ period, boardId = null, ownerId = null, now = ne
   ]);
 
   const overdueByBoard = new Map();
+  const trelloNames = new Map([...byBoardMap].filter(([k]) => isTrelloKey(k)).map(([k, v]) => [k, v.name]));
   const overdueByOwner = new Map();
   for (const c of overdue) {
-    overdueByBoard.set(key(c.board), (overdueByBoard.get(key(c.board)) || 0) + 1);
+    overdueByBoard.set(boardKey(c), (overdueByBoard.get(boardKey(c)) || 0) + 1);
+    if (c.source === 'trello') trelloNames.set(boardKey(c), c.boardName);
     for (const a of c.assignees || []) overdueByOwner.set(key(a), (overdueByOwner.get(key(a)) || 0) + 1);
   }
 
   // boards. The key "null" is completions recorded before Boards whose project no longer exists.
   const boardKeys = new Set([...byBoardMap.keys(), ...overdueByBoard.keys()]);
   const isUnknown = (k) => k === 'null' || k === 'undefined';
-  const realIds = [...boardKeys].filter((k) => !isUnknown(k));
+  const realIds = [...boardKeys].filter((k) => !isUnknown(k) && !isTrelloKey(k));
   const boardDocs = realIds.length ? await Board.find({ _id: { $in: realIds.map(oid) } }).select('name').lean() : [];
   const boardNames = new Map(boardDocs.map((b) => [key(b._id), b.name]));
   const byBoard = [...boardKeys].map((id) => {
     const c = byBoardMap.get(id) || { total: 0, withDeadline: 0, onTime: 0 };
     return {
-      boardId: isUnknown(id) ? null : id,
-      name: isUnknown(id) ? 'Unknown board' : (boardNames.get(id) || 'Unknown board'),
+      key: id, // unique even when there is no CRM board to link to
+      boardId: isUnknown(id) || isTrelloKey(id) ? null : id,
+      name: boardNames.get(id) || trelloNames.get(id) || 'Unknown board',
+      ...(isTrelloKey(id) ? { source: 'trello' } : {}),
       completed: c.total, onTime: c.onTime, withDeadline: c.withDeadline, onTimePct: pct(c.onTime, c.withDeadline), overdueNow: overdueByBoard.get(id) || 0
     };
   }).sort((a, b) => b.overdueNow - a.overdueNow || b.completed - a.completed || a.name.localeCompare(b.name));
@@ -182,7 +207,7 @@ async function deliveryReport({ period, boardId = null, ownerId = null, now = ne
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
     .slice(0, OVERDUE_LIST_LIMIT)
     .map((c) => ({
-      cardId: key(c._id), title: c.title, boardId: key(c.board), boardName: c.boardName, deadline: c.deadline,
+      ...cardRef(c), deadline: c.deadline,
       daysOverdue: daysOverdue(c.deadline, now), assignees: (c.assignees || []).map((a) => assigneeName.get(key(a)) || 'Deleted user')
     }));
 

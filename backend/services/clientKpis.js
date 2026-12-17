@@ -2,7 +2,7 @@
 // Metabase's customer-facing analytics). Periods (IST), statuses and explanations come from the employee KPI engine
 // (services/kpi/periods.js and status.js), so "on track" means the same thing everywhere.
 //
-// Automatic client KPIs are calculated from the client's boards (CATALOGUE); manual ones (e.g. a satisfaction score)
+// Automatic client KPIs are calculated from the client's boards, in the CRM and in Trello (CATALOGUE); manual ones (e.g. a satisfaction score)
 // are entered by the client's account manager or someone with clients.edit. Monthly or quarterly. Open automatic results
 // are calculated live; the daily KPI job closes finished periods (closeDuePeriods), freezing value, status and target.
 // Read: clients.view. Create / edit / archive: clients.edit. Every change is audit-logged on the client.
@@ -17,6 +17,7 @@ const AuditLog = require('../models/AuditLog');
 const { AppError } = require('../middleware/errorHandler');
 const { getPeriod, shiftPeriod, listPeriods } = require('./kpi/periods');
 const { evaluate, LATE_ENTRY_GRACE_DAYS } = require('./kpi/status');
+const { openTrelloCards } = require('./trello/openCards');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (id) => String(id);
@@ -29,16 +30,16 @@ const clientName = (c) => (c ? c.displayName || c.companyName : 'Deleted client'
 const CATALOGUE = {
   tasks_completed: {
     label: 'Tasks completed', unit: 'count', direction: 'higher_is_better', accumulates: true,
-    description: "Cards completed on the client's boards in the period."
+    description: "Cards completed on the client's boards in the period, linked Trello boards included."
   },
   on_time_rate: {
     label: 'On-time delivery', unit: 'percent', direction: 'higher_is_better', accumulates: false,
-    description: "Of the cards completed on the client's boards in the period that had a due date, the share completed by it.",
+    description: "Of the cards completed on the client's boards (linked Trello boards included) in the period that had a due date, the share completed by it.",
     noDataNote: 'No card with a due date was completed in this period yet.'
   },
   overdue_open: {
     label: 'Open tasks past due', unit: 'count', direction: 'lower_is_better', accumulates: false, pointInTime: true,
-    description: "Cards on the client's active boards that are not complete and past their due date. A snapshot, frozen when the period closes."
+    description: "Cards on the client's active boards (linked Trello boards included) that are not complete and past their due date. A snapshot, frozen when the period closes."
   }
 };
 const publicCatalogue = () => Object.entries(CATALOGUE).map(([k, m]) => ({ key: k, label: m.label, description: m.description, unit: m.unit, direction: m.direction, accumulates: m.accumulates }));
@@ -50,13 +51,18 @@ async function computeAuto(metricKey, clientId, start, end, asOf) {
   const until = new Date(Math.min(end.getTime(), asOf.getTime()));
   if (metricKey === 'overdue_open') {
     const boards = await Board.find({ client: clientId, archivedAt: null }).distinct('_id');
-    return boards.length ? Card.countDocuments({ board: { $in: boards }, doneAt: null, archivedAt: null, deadline: { $ne: null, $lt: until } }) : 0;
+    const [crm, trello] = await Promise.all([
+      Card.countDocuments({ board: { $in: boards }, doneAt: null, archivedAt: null, deadline: { $ne: null, $lt: until } }),
+      openTrelloCards({ client: clientId, due: { $ne: null, $lt: until } })
+    ]);
+    return crm + trello.length;
   }
+  // CRM rows are found by the client's boards; Trello rows carry the client they were completed for
   const boards = await Board.find({ client: clientId }).distinct('_id');
-  if (!boards.length) return metricKey === 'tasks_completed' ? 0 : null;
-  if (metricKey === 'tasks_completed') return CardCompletion.countDocuments({ board: { $in: boards }, doneAt: { $gte: start, $lt: until } });
+  const mine = { $or: [{ board: { $in: boards } }, { client: clientId }], doneAt: { $gte: start, $lt: until } };
+  if (metricKey === 'tasks_completed') return CardCompletion.countDocuments(mine);
   if (metricKey === 'on_time_rate') {
-    const rows = await CardCompletion.find({ board: { $in: boards }, doneAt: { $gte: start, $lt: until }, onTime: { $ne: null } }).select('onTime').lean();
+    const rows = await CardCompletion.find({ ...mine, onTime: { $ne: null } }).select('onTime').lean();
     return rows.length ? round1((rows.filter((r) => r.onTime).length / rows.length) * 100) : null;
   }
   throw new Error(`Unknown client metric: ${metricKey}`);

@@ -11,6 +11,7 @@ import PeriodModeControl from '../components/analytics/PeriodModeControl';
 import StatusStrip from '../components/analytics/StatusStrip';
 import useUrlState from '../components/analytics/useUrlState';
 import { formatIst } from '../components/kpis/kpiStatus';
+import { TrelloTag } from '../components/kpis/SourceTag';
 
 const ACCESS_LABEL = { superadmin: 'Super Admin', admin: 'Admin', fte: 'Full Time (FTE)', intern: 'Intern' };
 const DEFAULTS = { mode: 'now', frequency: '', date: '' };
@@ -131,7 +132,9 @@ const TeamMember = () => {
                       <ul className="space-y-2">
                         {work.overdueCards.slice(0, 10).map((c) => (
                           <li key={c.cardId} className="text-sm">
-                            <Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="font-medium text-gray-900 hover:underline dark:text-white">{c.title}</Link>
+                            {c.source === 'trello'
+                              ? <><span className="font-medium text-gray-900 dark:text-white">{c.title}</span> <TrelloTag url={c.url} /></>
+                              : <Link to={`/boards/${c.boardId}/cards/${c.cardId}`} className="font-medium text-gray-900 hover:underline dark:text-white">{c.title}</Link>}
                             <p className="text-xs text-gray-500 dark:text-gray-400">{c.boardName} · {c.daysOverdue} {c.daysOverdue === 1 ? 'day' : 'days'} overdue</p>
                           </li>
                         ))}
@@ -144,7 +147,7 @@ const TeamMember = () => {
                       <ul className="space-y-2">
                         {work.completed.rows.slice(0, 10).map((c, i) => (
                           <li key={i} className="text-sm">
-                            <p className="font-medium text-gray-900 dark:text-white">{c.title}</p>
+                            <p className="font-medium text-gray-900 dark:text-white">{c.title}{c.source === 'trello' && <> <TrelloTag url={c.url} /></>}</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">{c.board || '—'} · {formatIst(c.doneAt)}{c.onTime === false ? ' · late' : ''}</p>
                           </li>
                         ))}

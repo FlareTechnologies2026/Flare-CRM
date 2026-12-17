@@ -14,7 +14,7 @@ import KpiBulletBar from '../components/kpis/KpiBulletBar';
 import RetrospectiveBox from '../components/kpis/RetrospectiveBox';
 import KpiEvents, { eventMarkersPlugin } from '../components/kpis/KpiEvents';
 import { accentColor } from '../components/ui/accent';
-import SourceTag from '../components/kpis/SourceTag';
+import SourceTag, { TrelloTag } from '../components/kpis/SourceTag';
 import KpiUpdateModal from '../components/kpis/KpiUpdateModal';
 import useKpiMeta from '../components/kpis/useKpiMeta';
 import { FREQUENCY_LABEL, UNIT_ADORNMENT, formatIst } from '../components/kpis/kpiStatus';
@@ -52,7 +52,7 @@ const SourceRecords = ({ records }) => {
       ['Card', 'Board', 'Due date', 'Done', 'On time'].map((h) => <th key={h} className={th}>{h}</th>),
       rows.map((r, i) => (
         <tr key={i}>
-          <td className={td}>{r.title}</td><td className={td}>{r.board || '—'}</td>
+          <td className={td}>{r.title}{r.source === 'trello' && <> <TrelloTag url={r.url} /></>}</td><td className={td}>{r.board || '—'}</td>
           <td className={td}>{r.deadline ? formatIst(r.deadline, { time: true }) : '—'}</td>
           <td className={td}>{r.doneAt ? formatIst(r.doneAt, { time: true }) : '—'}</td>
           <td className={td}>{r.onTime === null || r.onTime === undefined ? (r.doneAt ? 'No deadline' : 'Overdue') : r.onTime ? 'Yes' : 'No'}</td>
