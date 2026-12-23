@@ -80,3 +80,11 @@ export const shiftMonth = (month, n) => {
   const i = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
   return `${Math.floor(i / 12)}-${pad((i % 12) + 1)}`;
 };
+
+// A note in sentence case with its full stop: "at a client meeting" -> "At a client meeting."
+export const sentenceCase = (text) => {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const cased = t.charAt(0).toUpperCase() + t.slice(1).replace(/([.!?]\s+)([a-z])/g, (_, p, c) => p + c.toUpperCase());
+  return /[.!?]$/.test(cased) ? cased : `${cased}.`;
+};

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { CheckCircleIcon, ExclamationTriangleIcon, MapPinIcon } from '@heroicons/react/24/outline';
 import { Card, CardBody } from '../common/Card';
@@ -10,10 +9,10 @@ import StatusChips from './StatusChips';
 import { attendanceAPI } from '../../services/api';
 import { useAttendance } from '../../context/AttendanceContext';
 import { errorMessage, formatKey } from '../leaves/leaveUtils';
-import { formatClock, formatMinutes, formatTime, getLocation, istClock, punchResult } from './attendanceUtils';
+import { formatClock, formatMinutes, formatTime, getLocation, istClock, punchResult, sentenceCase } from './attendanceUtils';
 
 // One punch of today: its time and result, and (for a flagged one) a place to explain it, once.
-const PunchLine = ({ label, punch, field, mode, canMark, onSaved }) => {
+const PunchLine = ({ label, punch, field, mode, canMark, onSaved, plain = false }) => {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   if (!punch) return null;
@@ -23,7 +22,7 @@ const PunchLine = ({ label, punch, field, mode, canMark, onSaved }) => {
     if (!note.trim() || busy) return;
     setBusy(true);
     try {
-      onSaved((await attendanceAPI.addNote({ punch: field, note: note.trim() })).data.data);
+      onSaved((await attendanceAPI.addNote({ punch: field, note: sentenceCase(note) })).data.data);
       toast.success('Note added');
     } catch (err) {
       toast.error(errorMessage(err, 'Could not save the note'));
@@ -35,12 +34,12 @@ const PunchLine = ({ label, punch, field, mode, canMark, onSaved }) => {
   return (
     <div className="space-y-2">
       <p className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <Icon aria-hidden="true" className={`mt-0.5 h-4 w-4 flex-shrink-0 ${punch.verified ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
+        {!plain && <Icon aria-hidden="true" className={`mt-0.5 h-4 w-4 flex-shrink-0 ${punch.verified ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />}
         <span><strong className="font-semibold text-gray-900 dark:text-white">{label} {formatTime(punch.at)}</strong> · {punchResult(punch, mode)}{canExplain ? ': add a note' : ''}</span>
       </p>
-      {punch.note && <p className="ml-6 text-sm text-gray-500 dark:text-gray-400">“{punch.note}”</p>}
+      {punch.note && <p className={`${plain ? '' : 'ml-6 '}text-sm text-gray-500 dark:text-gray-400`}>“{sentenceCase(punch.note)}”</p>}
       {canExplain && (
-        <form onSubmit={save} className="ml-6 flex max-w-md gap-2">
+        <form onSubmit={save} className={`${plain ? '' : 'ml-6 '}flex max-w-md gap-2`}>
           <label htmlFor={`note-${field}`} className="sr-only">Note about this punch ({label.toLowerCase()})</label>
           <input id={`note-${field}`} className="input !py-1.5 !text-sm" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: at a client meeting" />
           <button type="submit" className="btn btn-secondary !py-1.5" disabled={busy || !note.trim()}>{busy ? 'Saving…' : 'Save'}</button>
@@ -120,30 +119,33 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
     );
   } else if (today.started && canMark) {
     button = (
-      <button type="button" onClick={start} disabled={!!step} className={`btn btn-primary w-full sm:w-auto ${compact ? '' : '!px-10 !py-4 !text-base'}`}>
+      <button type="button" onClick={start} disabled={!!step} className={compact
+          ? 'inline-flex items-center gap-2 text-base font-semibold text-ink underline-offset-4 hover:underline disabled:opacity-50 dark:text-white'
+          : 'btn btn-primary w-full !rounded-md !px-10 !py-4 !text-base sm:w-auto'}>
         <MapPinIcon className="h-5 w-5" aria-hidden="true" />
         {step === 'locating' ? 'Finding your location…' : step === 'saving' ? 'Saving…' : nextVerb}
       </button>
     );
   }
 
+  const Shell = compact ? 'div' : Card; // on the dashboard it sits flat on the page, not in a card
   return (
-    <Card className={compact ? '' : '!rounded-md'}>
-      <CardBody className="!p-5">
+    <Shell className={compact ? '' : '!rounded-md'}>
+      <CardBody className={compact ? '!p-0' : '!p-4'}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{compact ? 'Attendance' : `Today, ${formatKey(today.date)}`}</h2>
-              {today.started && <StatusChips day={today} />}
+          <div className={`min-w-0 flex-1 ${compact ? 'space-y-3' : 'space-y-2'}`}>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className={`font-semibold text-gray-900 dark:text-white ${compact ? 'text-xl tracking-tight' : 'text-sm'}`}>{compact ? 'Attendance' : `Today, ${formatKey(today.date)}`}</h2>
+              {today.started && <StatusChips day={today} plain={compact} />}
             </div>
             {!today.started && <p className="text-sm text-gray-600 dark:text-gray-400">Attendance starts on {formatKey(today.startDate)}. You can check in from that day.</p>}
             {today.checkIn && (
-              <p className="text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white">
-                {formatMinutes(workedSoFar)} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{running ? 'so far' : 'worked'}</span>
+              <p className={`${compact ? 'text-[1.7rem]' : 'text-2xl'} font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white`}>
+                {compact ? <><span className="text-base font-normal text-gray-500 dark:text-gray-400">Time spent:</span> {formatMinutes(workedSoFar)}</> : <>{formatMinutes(workedSoFar)} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{running ? 'so far' : 'worked'}</span></>}
               </p>
             )}
-            <PunchLine label="Checked in" field="checkIn" punch={today.checkIn} mode={today.mode} canMark={canMark} onSaved={setToday} />
-            <PunchLine label="Checked out" field="checkOut" punch={today.checkOut} mode={today.mode} canMark={canMark} onSaved={setToday} />
+            <PunchLine label="Checked in" field="checkIn" punch={today.checkIn} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
+            <PunchLine label="Checked out" field="checkOut" punch={today.checkOut} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
             {today.status === 'on_leave' && !today.checkIn && (
               <p className="text-sm text-gray-600 dark:text-gray-400">You are on approved leave today. Check in only if you are working.</p>
             )}
@@ -154,9 +156,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
           <div className="flex flex-shrink-0 flex-col items-stretch gap-2 sm:items-end" aria-live="polite">
             {button}
             {step === 'locating' && <p className="text-xs text-gray-500 dark:text-gray-400">If your browser asks, choose Allow.</p>}
-            {compact
-              ? <Link to="/attendance" className="text-center text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400">Open attendance</Link>
-              : <button type="button" className="text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setDialog('about')}>What is recorded?</button>}
+            {!compact && <button type="button" className="text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setDialog('about')}>What is recorded?</button>}
           </div>
         </div>
       </CardBody>
@@ -186,7 +186,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
           </div>
         </div>
       </Modal>
-    </Card>
+    </Shell>
   );
 };
 
