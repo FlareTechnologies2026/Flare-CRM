@@ -364,7 +364,7 @@ export default function BoardView() {
   }
   if (status.error || !data) {
     return (
-      <div className="rounded-3xl border border-dashed border-slate-300 bg-white/50 p-10 text-center backdrop-blur dark:border-white/10 dark:bg-white/[0.03]">
+      <div className="rounded-lg border border-dashed border-slate-300 bg-white/50 p-10 text-center backdrop-blur dark:border-white/10 dark:bg-white/[0.03]">
         <p role="alert" className="text-sm text-gray-700 dark:text-gray-200">{status.error || 'Board not found.'}</p>
         <div className="mt-4 flex justify-center gap-2">
           <button type="button" className="btn btn-secondary" onClick={() => load()}>Retry</button>
@@ -428,7 +428,7 @@ export default function BoardView() {
       </header>
 
       {board.archivedAt && (
-        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
           This board is archived and read-only. {perms.canArchiveBoard && <button type="button" className="font-medium underline" onClick={() => setDialog('settings')}>Restore it</button>} to make changes.
         </div>
       )}

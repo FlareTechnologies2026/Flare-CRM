@@ -8,13 +8,13 @@ import { isGood, isOffTrack, needsUpdate } from './kpiStatus';
 
 const SkeletonRows = () => (
   <div className="space-y-3" aria-hidden="true">
-    {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}
+    {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" />)}
   </div>
 );
 
 const Chip = ({ active, count, label, onClick, tone }) => (
   <button type="button" onClick={onClick} aria-pressed={active}
-    className={`rounded-xl border px-4 py-2 text-left transition-colors ${active ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 bg-white hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700/50'}`}>
+    className={`rounded-xl border px-4 py-2 text-left transition-colors ${active ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 bg-white hover:bg-gray-50 dark:border-gray-700 dark:bg-[#0d0d0d] dark:hover:bg-gray-700/50'}`}>
     <span className={`text-lg font-semibold ${tone}`}>{count}</span>
     <span className="ml-2 text-sm text-gray-600 dark:text-gray-300">{label}</span>
   </button>

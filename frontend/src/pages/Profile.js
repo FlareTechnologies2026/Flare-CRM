@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 
 const label = 'mb-1.5 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400';
 const Panel = ({ title, hint, children }) => (
-  <section className="glass max-w-2xl rounded-3xl p-6">
+  <section className="glass max-w-2xl rounded-lg p-6">
     <h2 className="text-lg font-semibold tracking-tight text-ink dark:text-white">{title}</h2>
     {hint && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{hint}</p>}
     <div className="mt-5">{children}</div>
@@ -97,8 +97,7 @@ const Profile = () => {
           <ArrowLeftIcon className="h-5 w-5" />
         </button>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">Your profile</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Manage your account settings</p>
+          <h1 className="text-3xl font-medium text-ink dark:text-white">Your profile</h1>
         </div>
       </div>
 
@@ -148,7 +147,7 @@ const Profile = () => {
 
       {activeTab === 'notifications' && (
         <Panel title="Email notifications" hint="Choose which emails Flare CRM sends you.">
-          <div className="flex items-start justify-between gap-4 rounded-3xl border border-white/80 bg-white/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.04]">
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-white/80 bg-white/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.04]">
             <div>
               <label htmlFor="pf-kpi-reminders" className="font-medium text-ink dark:text-white">KPI reminders and alerts</label>
               <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">

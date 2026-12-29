@@ -227,8 +227,7 @@ const ClientEdit = () => {
           <ArrowLeftIcon className="h-6 w-6" />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Edit Client</h1>
-          <p className="text-gray-500 dark:text-gray-400">Update company details and contacts</p>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Edit Client</h1>
         </div>
       </div>
 
@@ -382,7 +381,7 @@ const ClientEdit = () => {
               {contacts.map((contact) => {
                 const isEditing = editingContactId === contact._id;
                 return (
-                  <div key={contact._id} className="p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
+                  <div key={contact._id} className="p-4 rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
                     {isEditing ? (
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

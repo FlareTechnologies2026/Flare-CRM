@@ -10,7 +10,7 @@ const PeriodPicker = ({ frequency, onFrequencyChange, period, isCurrent, onPrev,
     <div role="group" aria-label="Reporting period length" className="inline-flex rounded-xl bg-gray-100 p-0.5 dark:bg-gray-700">
       {frequencies.map((f) => (
         <button key={f} type="button" onClick={() => onFrequencyChange(f)} aria-pressed={frequency === f}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${frequency === f ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}`}>
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${frequency === f ? 'bg-white text-gray-900 shadow-sm dark:bg-[#0d0d0d] dark:text-white' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}`}>
           {FREQUENCY_LABEL[f]}
         </button>
       ))}

@@ -8,7 +8,7 @@ const Leave = require('../models/Leave');
 const User = require('../models/User');
 const { loadWfh, isWfhDay } = require('./attendanceWfh');
 const { AppError } = require('../middleware/errorHandler');
-const { evaluatePunch, getDayStatus, haversineMeters, normalizeIp, roundCoordinate, toMinutes } = require('../utils/attendanceRules');
+const { evaluatePunch, extraMinutes, getDayStatus, haversineMeters, normalizeIp, roundCoordinate, toMinutes } = require('../utils/attendanceRules');
 const { locationCleanupEnabled } = require('../utils/featureFlags');
 const { todayKey, monthKeyOf, addDays, keyToStoredDate, storedDateToKey } = require('../utils/istDate');
 
@@ -156,7 +156,7 @@ const presentPunch = (p) => (p ? {
 } : null);
 
 // Everything a status depends on, for these people and dates (inclusive), read in bulk. Returns (user, date) ->
-// { record, wfh, status, tags, minutes, holiday? }. Every view goes through this.
+// { record, wfh, status, tags, minutes, extraMinutes, autoCheckOut, holiday? }. Every view goes through this.
 async function loadDays({ users, from, to, policy, now }) {
   const ids = users.map((u) => u._id);
   const [records, leaves, isWfh] = await Promise.all([
@@ -178,7 +178,9 @@ async function loadDays({ users, from, to, policy, now }) {
     const record = recordOf.get(`${user._id}|${date}`) || null;
     const onLeave = (leavesOf.get(String(user._id)) || []).some(([start, end]) => start <= date && date <= end);
     const wfh = isWfh(user._id, date);
-    return { record, wfh, ...getDayStatus(user, date, { record, onLeave, wfh, policy, now }) };
+    const day = getDayStatus(user, date, { record, onLeave, wfh, policy, now });
+    const extra = day.minutes == null ? 0 : extraMinutes(record, { date, wfh, policy });
+    return { record, wfh, autoCheckOut: false, extraMinutes: extra, ...day };
   };
 }
 
@@ -221,8 +223,8 @@ async function getToday({ user, now = new Date() }) {
 const monthBounds = (month) => ({ first: `${month}-01`, last: addDays(`${monthKeyOf(addDays(`${month}-01`, 31))}-01`, -1) });
 
 // Month totals, the same ones in My month and in the report. `present` includes the WFH days.
-const newTotals = () => ({ present: 0, wfh: 0, late: 0, leftEarly: 0, missedCheckOut: 0, unverified: 0, absent: 0, onLeave: 0, workedDaysOff: 0, minutes: 0 });
-function addToTotals(totals, { status, tags, minutes }) {
+const newTotals = () => ({ present: 0, wfh: 0, late: 0, leftEarly: 0, missedCheckOut: 0, unverified: 0, absent: 0, onLeave: 0, workedDaysOff: 0, minutes: 0, extraMinutes: 0 });
+function addToTotals(totals, { status, tags, minutes, extraMinutes: extra }) {
   if (status === 'present' || status === 'wfh') totals.present += 1;
   if (status === 'wfh') totals.wfh += 1;
   if (status === 'absent') totals.absent += 1;
@@ -233,6 +235,7 @@ function addToTotals(totals, { status, tags, minutes }) {
   if (tags.includes('unverified')) totals.unverified += 1;
   if (tags.includes('worked_day_off')) totals.workedDaysOff += 1;
   totals.minutes += minutes || 0;
+  totals.extraMinutes += extra || 0; // already in minutes; shown separately, never as overtime
 }
 
 async function getMonth({ user, month, now = new Date() }) {

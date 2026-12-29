@@ -21,9 +21,9 @@ const MONO = {
   pageBg: { dark: 'transparent', light: 'transparent' }, // the body carries the wash (src/index.css --page-wash)
   rowBg: { dark: 'rgba(255,255,255,0.03)', light: 'rgba(255,255,255,0.55)' },
   textPrimary: { dark: '#ffffff', light: '#111318' },
-  textSecondary: { dark: 'rgba(255,255,255,0.55)', light: 'rgba(17,19,24,0.55)' },
-  textMuted: { dark: 'rgba(255,255,255,0.3)', light: 'rgba(17,19,24,0.35)' },
-  chartTick: { dark: 'rgba(255,255,255,0.35)', light: 'rgba(17,19,24,0.45)' },
+  textSecondary: { dark: 'rgba(255,255,255,0.55)', light: '#000000' },
+  textMuted: { dark: 'rgba(255,255,255,0.3)', light: '#000000' },
+  chartTick: { dark: 'rgba(255,255,255,0.35)', light: '#000000' },
   chartGrid: { dark: 'rgba(255,255,255,0.06)', light: 'rgba(17,19,24,0.06)' },
   iconBg: { dark: 'rgba(255,255,255,0.08)', light: 'rgba(17,19,24,0.06)' }
 };

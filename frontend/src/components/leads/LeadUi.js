@@ -290,7 +290,7 @@ export const ErrorSummary = ({ errors, labels = {} }) => {
   useEffect(() => { if (entries.length && ref.current) ref.current.focus(); }, [entries.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!entries.length) return null;
   return (
-    <div ref={ref} tabIndex={-1} role="alert" className="rounded-3xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
+    <div ref={ref} tabIndex={-1} role="alert" className="rounded-lg border border-red-200 bg-red-50/90 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
       <p className="font-semibold">Please fix {entries.length === 1 ? 'this' : 'these'} before saving:</p>
       <ul className="list-disc pl-5 mt-1">
         {entries.map(([field, message]) => (

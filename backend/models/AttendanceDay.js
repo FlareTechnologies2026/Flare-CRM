@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const MODES = ['office', 'remote', 'wfh'];
 const FLAGS = ['OUTSIDE_GEOFENCE', 'LOW_ACCURACY', 'NO_LOCATION'];
 const HISTORY_ACTIONS = ['checked_in', 'checked_out', 'note_added', 'corrected'];
+const PRESENCE_STATUSES = ['available', 'away', 'on_call', 'in_meeting', 'do_not_disturb'];
 
 // One check-in or check-out. `at` is the server clock, or the approved time when `corrected`. Coordinates are rounded to 5 decimals (about 1 m).
 const punchSchema = new mongoose.Schema({
@@ -34,6 +35,12 @@ const historySchema = new mongoose.Schema({
   before: { type: new mongoose.Schema({ checkIn: { type: replacedPunchSchema }, checkOut: { type: replacedPunchSchema } }, { _id: false }), default: undefined }
 }, { _id: false });
 
+// The status a person last chose while checked in. It is overwritten each time: no history of statuses is kept.
+const presenceSchema = new mongoose.Schema({
+  status: { type: String, enum: PRESENCE_STATUSES, required: true },
+  since: { type: Date, required: true }
+}, { _id: false });
+
 // One document per person per IST calendar date. The day's status (present, late...) is derived when read, never stored.
 const attendanceDaySchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -42,6 +49,7 @@ const attendanceDaySchema = new mongoose.Schema({
   checkIn: { type: punchSchema, default: undefined },
   checkOut: { type: punchSchema, default: undefined },
   corrected: { type: Boolean, default: false },
+  presence: { type: presenceSchema, default: undefined },
   history: { type: [historySchema], default: undefined }
 }, { timestamps: true });
 
@@ -51,4 +59,5 @@ attendanceDaySchema.index({ date: 1 });
 const AttendanceDay = mongoose.model('AttendanceDay', attendanceDaySchema);
 AttendanceDay.MODES = MODES;
 AttendanceDay.FLAGS = FLAGS;
+AttendanceDay.PRESENCE_STATUSES = PRESENCE_STATUSES;
 module.exports = AttendanceDay;

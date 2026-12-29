@@ -5,6 +5,7 @@ const attendance = require('../services/attendance');
 const requests = require('../services/attendanceRequests');
 const emails = require('../services/attendanceEmails');
 const reports = require('../services/attendanceReports');
+const { isWfhSaturday } = require('../services/attendanceWfh');
 const { countOldLocations } = require('../services/attendanceRetention');
 const { locationCleanupEnabled } = require('../utils/featureFlags');
 
@@ -30,20 +31,23 @@ const getTeam = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: await attendance.getTeamDay({ date: req.query.date }) });
 });
 
-// @desc    A month's totals for everyone; with `user`, for one person and with their days
-// @route   GET /api/attendance/report?month=YYYY-MM&user=
+// @desc    Totals for everyone for a month or a range of dates; with `user`, for one person and with their days
+// @route   GET /api/attendance/report?month=YYYY-MM&user=  or  ?from=YYYY-MM-DD&to=YYYY-MM-DD&user=
 const getReport = asyncHandler(async (req, res) => {
-  res.status(200).json({ success: true, data: await reports.getReport({ month: req.query.month, user: req.query.user }) });
+  const { month, from, to, user } = req.query;
+  res.status(200).json({ success: true, data: await reports.getReport({ month, from, to, user }) });
 });
 
-// @desc    The same month as CSV
-// @route   GET /api/attendance/report.csv?month=YYYY-MM
+// @desc    The same period as CSV
+// @route   GET /api/attendance/report.csv?month=YYYY-MM  or  ?from=YYYY-MM-DD&to=YYYY-MM-DD
 const exportReport = asyncHandler(async (req, res) => {
-  const report = await reports.getReport({ month: req.query.month });
+  const { month, from, to } = req.query;
+  const report = await reports.getReport({ month, from, to });
   if (!report.enabled) throw attendance.fail('Attendance is not switched on.', 403, 'ATTENDANCE_OFF');
-  await audit(req, 'export', undefined, `Exported the attendance report for ${report.month} (${report.people.length} people)`);
+  const period = report.month || `${report.from} to ${report.to}`;
+  await audit(req, 'export', undefined, `Exported the attendance report for ${period} (${report.people.length} people)`);
   res.set('Content-Type', 'text/csv; charset=utf-8');
-  res.set('Content-Disposition', `attachment; filename="attendance-${report.month}.csv"`);
+  res.set('Content-Disposition', `attachment; filename="attendance-${report.month || `${report.from}_${report.to}`}.csv"`);
   res.set('X-Content-Type-Options', 'nosniff');
   res.status(200).send(`\ufeff${reports.reportCsv(report)}`); // the mark makes Excel read names as UTF-8
 });
@@ -129,7 +133,8 @@ const declareWfh = asyncHandler(async (req, res) => {
 const removeWfh = asyncHandler(async (req, res) => {
   const row = await requests.removeWfh({ id: req.params.id, actor: req.user, reason: req.body.reason });
   await audit(req, 'delete', row._id, `Removed the WFH day ${row.date}`, { metadata: { reason: req.body.reason } });
-  emails.inBackground(emails.wfhDay(row, { removed: true }), row._id);
+  // A Saturday stays WFH without the declaration, so nobody is told to come in
+  if (!isWfhSaturday(row.date)) emails.inBackground(emails.wfhDay(row, { removed: true }), row._id);
   res.status(200).json({ success: true, message: 'WFH day removed' });
 });
 

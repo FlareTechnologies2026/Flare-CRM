@@ -41,7 +41,7 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md', clear = false })
             >
               <Dialog.Panel className={`w-full ${sizes[size]} transform overflow-hidden p-6 text-left align-middle transition-all ${clear
                 ? 'relative rounded-lg border border-black/15 shadow-xl before:absolute before:inset-0 before:-z-10 before:rounded-lg before:bg-white/70 before:backdrop-blur-xl dark:border-white/20 dark:before:bg-black/60'
-                : 'rounded-[28px] border border-white/60 bg-white/55 shadow-lift backdrop-blur-xl backdrop-saturate-150 dark:border-white/25 dark:bg-white/[0.10]'}`}>
+                : 'rounded-lg border border-black/15 bg-white shadow-xl dark:border-white/20 dark:bg-[#0d0d0d]'}`}>
                 <div className="mb-5 flex items-center justify-between gap-4 border-b border-ink-line/70 pb-4 dark:border-white/[0.06]">
                   <Dialog.Title as="h3" className="text-lg font-semibold tracking-tight text-ink dark:text-white">
                     {title}

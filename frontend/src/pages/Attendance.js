@@ -6,16 +6,17 @@ import TodayCard from '../components/attendance/TodayCard';
 import MyMonth from '../components/attendance/MyMonth';
 import TeamDay from '../components/attendance/TeamDay';
 import TeamReport from '../components/attendance/TeamReport';
+import TeamStatus from '../components/attendance/TeamStatus';
 import TeamRequests from '../components/attendance/TeamRequests';
 import MyRequests from '../components/attendance/MyRequests';
 import RequestModal from '../components/attendance/RequestModal';
 import UnderlineTabs from '../components/ui/UnderlineTabs';
 import { can } from '../components/leaves/leaveUtils';
 
-const TABS = [{ key: 'mine', label: 'My attendance' }, { key: 'requests', label: 'Requests' }, { key: 'team', label: 'Team' }, { key: 'reports', label: 'Reports' }];
+const TABS = [{ key: 'mine', label: 'My attendance' }, { key: 'status', label: 'Team status' }, { key: 'requests', label: 'Requests' }, { key: 'team', label: 'Team' }, { key: 'reports', label: 'Reports' }];
 const MANAGER_TABS = ['team', 'reports'];
 
-// Attendance: check in and out, see my own month, send requests and, for managers, everyone's day, requests and reports. The times, statuses and hours all come from the server.
+// Attendance: check in and out, see my own month and the team's live status, send requests and, for managers, everyone's day, requests and reports. The times, statuses and hours all come from the server.
 const Attendance = () => {
   const { user } = useAuth();
   const { today, loading, enabled, refresh } = useAttendance();
@@ -36,8 +37,9 @@ const Attendance = () => {
 
   return (
     <div className="sharp-controls space-y-6">
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Attendance</h1>
-      <UnderlineTabs label="Attendance sections" value={tab} onChange={setTab} options={tabs} className="border-b border-gray-200 dark:border-white/10" />
+      <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Attendance</h1>
+      <UnderlineTabs label="Attendance sections" value={tab} onChange={setTab} options={tabs} className="flex-wrap border-b border-gray-200 dark:border-white/10" />
+      {tab === 'status' && <TeamStatus canMark={canMark} />}
       {tab === 'team' && <><TeamRequests refreshKey={refreshKey} onChanged={changed} /><TeamDay refreshKey={refreshKey} /></>}
       {tab === 'reports' && <TeamReport startDate={today.startDate} canExport={can(user, 'reports.export')} />}
       {tab === 'requests' && <MyRequests canMark={canMark} remote={user.workMode === 'remote' || today.mode === 'remote'} refreshKey={refreshKey} onAsk={setAsking} onChanged={changed} />}

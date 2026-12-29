@@ -28,7 +28,7 @@ const useLoad = (load, deps = []) => {
 const listOf = (res) => { const d = res.data.data; return Array.isArray(d) ? d : (d && (d.items || d.boards || d.leads)) || []; };
 
 export const SectionTitle = ({ title, hint, action }) => (
-  <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
     <div>
       <h2 className="text-lg font-semibold tracking-tight text-ink dark:text-white">{title}</h2>
       {hint && <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
@@ -53,11 +53,11 @@ export const Greeting = ({ user, subtitle }) => {
   );
 };
 
-// stats: [{ title, value, sub, to, tone? }]  Flat columns split by thin rules: title, a large value, one line of context
+// stats: [{ title, value, sub, to, tone? }]  Flat columns split by thin rules, centred: title, a large value, one line of context
 export const StatTiles = ({ stats }) => (
   <div className={`grid grid-cols-2 gap-y-5 ${stats.length >= 4 ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
     {stats.map((s, i) => (
-      <Link key={s.title} to={s.to} className={`group block min-w-0 border-slate-400 pl-5 pr-3 dark:border-slate-600 ${i % 2 === 0 ? 'border-l-0 pl-0' : 'border-l'} ${stats.length >= 4 ? (i === 0 ? 'xl:border-l-0 xl:pl-0' : 'xl:border-l xl:pl-6') : 'lg:border-l lg:pl-6 lg:first:border-l-0 lg:first:pl-0'}`}>
+      <Link key={s.title} to={s.to} className={`group block min-w-0 border-black/20 px-4 text-center dark:border-white/40 ${i % 2 === 0 ? 'border-l-0' : 'border-l'} ${stats.length >= 4 ? (i === 0 ? 'xl:border-l-0' : 'xl:border-l') : 'lg:border-l lg:first:border-l-0'}`}>
         <p className="text-base font-semibold text-ink dark:text-white">{s.title}</p>
         <p className={`mt-3 truncate text-4xl font-bold tracking-tight ${s.tone === 'bad' && s.value ? 'text-rose-600 dark:text-rose-300' : 'text-ink dark:text-white'}`}>{s.value}</p>
         {s.sub && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{s.sub}</p>}
@@ -105,7 +105,7 @@ export const ProjectsGrid = ({ scope = null, limit = 8, title = 'Projects in pro
   return (
     <section>
       <SectionTitle title={title} hint={hint} action={<MoreLink to="/boards">All boards</MoreLink>} />
-      {!data ? <div className="h-64 animate-pulse rounded-3xl bg-white/50 dark:bg-white/[0.04]" /> : (
+      {!data ? <div className="h-64 animate-pulse rounded-lg bg-white/50 dark:bg-white/[0.04]" /> : (
         <div className="stagger-children grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {boards.map((b) => <ProjectCard key={b._id} b={b} />)}
         </div>
@@ -125,14 +125,11 @@ const PipelineCard = ({ l, today, canDrag, onOpen }) => {
   return (
     <div ref={setNodeRef} {...attributes} {...(canDrag ? listeners : {})} role="button" tabIndex={0} aria-label={leadTitle(l)}
       onClick={() => onOpen(l)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(l); else if (canDrag && listeners?.onKeyDown) listeners.onKeyDown(e); }}
-      className={`flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white/80 p-2.5 transition-all hover:-translate-y-0.5 hover:shadow-glass focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-white/[0.06] dark:bg-white/[0.05] ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isDragging ? 'opacity-30' : ''}`}>
-      <AvatarStack people={[{ _id: l._id, firstName: l.firstName || l.company, lastName: l.lastName }]} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink dark:text-white">{leadTitle(l)}</span>
-        <span className={`block truncate text-[11px] ${late ? 'text-rose-600 dark:text-rose-300' : 'text-slate-500'}`}>
-          {due ? `${late ? 'Follow-up overdue' : 'Follow up'} · ${formatDate(due, 'd MMM')}` : 'No follow-up date'}
-        </span>
-      </span>
+      className={`rounded-md border border-slate-200 bg-white px-3 py-2.5 transition-colors hover:border-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-white/10 dark:bg-[#0d0d0d] dark:hover:border-white/30 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isDragging ? 'opacity-30' : ''}`}>
+      <p className="truncate text-sm font-semibold text-ink dark:text-white">{leadTitle(l)}</p>
+      <p className={`mt-1 truncate text-xs ${late ? 'text-rose-600 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}>
+        {due ? `${late ? 'Follow-up overdue' : 'Follow up'} · ${formatDate(due, 'd MMM')}` : 'No follow-up date'}
+      </p>
     </div>
   );
 };
@@ -140,12 +137,15 @@ const PipelineCard = ({ l, today, canDrag, onOpen }) => {
 const PipelineColumn = ({ stage, items, loaded, lit, children }) => {
   const { setNodeRef } = useDroppable({ id: `stage:${stage}` });
   return (
-    <div ref={setNodeRef} className="min-h-[7rem] w-60 flex-shrink-0 sm:min-w-[11rem] sm:w-auto sm:flex-1">
-      <div className={`mb-3 flex items-baseline justify-between text-base font-semibold text-ink dark:text-white ${lit ? 'underline underline-offset-4' : ''}`}>
-        {stageLabel(stage)} <span className="text-base font-semibold">{items.length}</span>
+    <div ref={setNodeRef} className="group flex min-h-[10rem] w-60 flex-shrink-0 flex-col sm:w-auto sm:min-w-[11rem] sm:flex-1 sm:basis-0">
+      <div className={`flex items-center justify-center gap-2 border-l border-black/20 px-3 py-0.5 group-first:border-l-0 dark:border-white/40 ${lit ? 'underline underline-offset-4' : ''}`}>
+        <span className="truncate text-sm font-semibold text-ink dark:text-white">{stageLabel(stage)}</span>
+        <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{items.length}</span>
       </div>
-      {children}
-      {loaded && items.length === 0 && <div className={`rounded-2xl border border-dashed p-3 text-center text-xs ${lit ? 'border-ink text-ink dark:border-white dark:text-white' : 'border-slate-300/80 text-slate-400 dark:border-white/10'}`}>{lit ? 'Drop here' : 'Empty'}</div>}
+      <div className="flex-1 p-3">
+        {children}
+        {loaded && items.length === 0 && <p className={`rounded-md border border-dashed py-4 text-center text-xs ${lit ? 'border-ink text-ink dark:border-white dark:text-white' : 'border-transparent text-slate-400 dark:text-slate-500'}`}>{lit ? 'Drop here' : 'No leads'}</p>}
+      </div>
     </div>
   );
 };
@@ -205,7 +205,7 @@ export const PipelineColumns = () => {
         onDragOver={({ over }) => setOverStage(over ? String(over.id).replace('stage:', '') : null)}
         onDragCancel={() => { setActiveId(null); setOverStage(null); }}
         onDragEnd={onDragEnd}>
-        <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
+        <div className="flex overflow-x-auto pt-1 [scrollbar-width:thin]">
           {columns.map((c) => (
             <PipelineColumn key={c.stage} stage={c.stage} items={c.items} loaded={!!leads} lit={target === c.stage}>
               <ul className="space-y-2">
@@ -218,7 +218,7 @@ export const PipelineColumns = () => {
           ))}
         </div>
         <DragOverlay>
-          {active ? <div className="rounded-2xl border border-white/80 bg-white p-2.5 text-sm font-medium text-ink shadow-lift dark:bg-[#1b1d24] dark:text-white">{leadTitle(active)}</div> : null}
+          {active ? <div className="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-ink shadow-lift dark:border-white/20 dark:bg-[#111111] dark:text-white">{leadTitle(active)}</div> : null}
         </DragOverlay>
       </DndContext>
     </section>
@@ -262,7 +262,7 @@ export const KpiPulse = ({ personal = false }) => {
         )}
         </div>
       </div>
-      <div className="border-slate-400 dark:border-slate-600 lg:col-span-3 lg:border-l lg:pl-6">
+      <div className="border-black/20 dark:border-white/40 lg:col-span-3 lg:border-l lg:pl-6">
         <SectionTitle title="Goals" action={<MoreLink to="/kpis?tab=goals">All goals</MoreLink>} />
         <div>
         {goalList.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">{goals.data ? 'No active goals.' : 'Loading…'}</p> : (
@@ -287,7 +287,7 @@ export const ActivityList = ({ items = [], title = 'Recent activity' }) => (
   <section>
     <p className="mb-3 flex items-center gap-2 font-semibold text-ink dark:text-white"><ClockIcon className="h-5 w-5 text-slate-400" /> {title}</p>
     {items.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">No recent activity</p> : (
-      <ul className="stagger-children divide-y divide-white/70 dark:divide-white/[0.05]">
+      <ul className="stagger-children divide-y divide-black/20 dark:divide-white/40">
         {items.slice(0, 6).map((a, i) => (
           <li key={a._id || i} className="flex items-start gap-3 py-2.5">
             <AvatarStack people={[{ _id: a.user?._id || i, firstName: a.user?.firstName || '•', lastName: a.user?.lastName }]} size="sm" />

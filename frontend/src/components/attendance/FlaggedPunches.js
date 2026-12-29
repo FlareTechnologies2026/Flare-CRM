@@ -3,24 +3,24 @@ import { Card } from '../common/Card';
 import { Pagination } from '../common/Table';
 import { attendanceAPI } from '../../services/api';
 import { formatKey, personName } from '../leaves/leaveUtils';
-import { formatTime, punchResult, requestError, shiftDay, shiftMonth } from './attendanceUtils';
+import { formatTime, punchResult, requestError } from './attendanceUtils';
 
-// The check-ins and check-outs of a month that could not be verified, with the person's explanation. To read, not to decide:
+// The check-ins and check-outs of a period (`from` to `to`) that could not be verified, with the person's explanation. To read, not to decide:
 // a wrong time is changed by a correction request.
-const FlaggedPunches = ({ month }) => {
+const FlaggedPunches = ({ from, to, note = '', emptyText }) => {
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState({ flags: null, pagination: null, loading: true, error: null });
 
-  useEffect(() => { setPage(1); }, [month]);
+  useEffect(() => { setPage(1); }, [from, to]);
   useEffect(() => {
     let current = true;
     setState((s) => ({ ...s, loading: true, error: null }));
-    attendanceAPI.getFlags({ from: `${month}-01`, to: shiftDay(`${shiftMonth(month, 1)}-01`, -1), page })
+    attendanceAPI.getFlags({ from, to, page })
       .then((res) => { if (current) setState({ ...res.data.data, loading: false, error: null }); })
       .catch((e) => { if (current) setState({ flags: null, pagination: null, loading: false, error: requestError(e, 'Could not load the unverified check-ins') }); });
     return () => { current = false; };
-  }, [month, page, retry]);
+  }, [from, to, page, retry]);
 
   const { flags, pagination, loading, error } = state;
   return (
@@ -28,11 +28,12 @@ const FlaggedPunches = ({ month }) => {
       <div>
         <h2 id="flags-title" className="text-sm font-semibold text-gray-900 dark:text-white">Unverified check-ins and check-outs{pagination ? ` (${pagination.total})` : ''}</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400">Saved, but not confirmed at the office. Poor indoor GPS is a common reason.</p>
+        {note && <p className="text-xs text-gray-700 dark:text-gray-300">{note}</p>}
       </div>
       {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error} <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>Retry</button></p>}
       {!error && (
         <Card className={`!rounded-md transition-opacity ${loading && flags ? 'opacity-60' : ''}`}>
-          {!flags?.length ? <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400" role="status">{loading ? 'Loading…' : 'None this month.'}</p> : (
+          {!flags?.length ? <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400" role="status">{loading ? 'Loading…' : emptyText}</p> : (
             <ul className="divide-y divide-gray-200 dark:divide-white/10">
               {flags.map((f) => (
                 <li key={f.id} className="flex flex-col gap-1 p-4 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">

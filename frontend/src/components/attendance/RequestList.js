@@ -51,7 +51,7 @@ const ReviewModal = ({ review, onClose, onDone }) => {
   return (
     <Modal isOpen={!!review} onClose={busy ? () => {} : onClose} title={reject ? '✕ Reject this request' : '✓ Approve this request'} size="md">
       <form onSubmit={submit} className="sharp-controls space-y-4">
-        <div className="space-y-1 rounded-2xl border border-white/80 bg-white/70 p-3 dark:border-white/[0.06] dark:bg-white/[0.04]">
+        <div className="space-y-1 rounded-lg border border-white/80 bg-white/70 p-3 dark:border-white/[0.06] dark:bg-white/[0.04]">
           <p className="text-sm font-medium text-gray-900 dark:text-white">{personName(shown.request.user)}</p>
           <Summary r={shown.request} />
         </div>
@@ -60,7 +60,7 @@ const ReviewModal = ({ review, onClose, onDone }) => {
           <textarea id="request-comment" rows={3} maxLength={500} className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{reject && 'At least 5 characters. '}The person receives this by email.</p>
         </div>
-        {error && <p className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{error}</p>}
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{error}</p>}
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Back</button>
           <button type="submit" className={`btn ${reject ? 'btn-danger' : 'btn-primary'}`} disabled={!ok || busy}>{busy ? 'Saving…' : reject ? 'Reject request' : 'Approve request'}</button>

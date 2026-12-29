@@ -8,7 +8,7 @@ import { attendanceAPI } from '../../services/api';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useJobRoles } from '../../context/JobRolesContext';
 import { errorMessage, formatKey, personName, todayKey } from '../leaves/leaveUtils';
-import { WEEKDAYS, formatMinutes, formatTime, punchResult, shiftDay, weekdayIndex } from './attendanceUtils';
+import { AUTO_CHECK_OUT, WEEKDAYS, extraText, formatMinutes, formatTime, punchResult, shiftDay, weekdayIndex } from './attendanceUtils';
 
 const tagged = (tag) => (p) => p.tags.includes(tag);
 // The filters above the list. A person can be in more than one (late and unverified). `always` ones show even at zero.
@@ -24,13 +24,14 @@ const GROUPS = [
   { key: 'unverified', label: 'Unverified', test: tagged('unverified') }
 ];
 
-const Punch = ({ punch, mode }) => (punch ? (
+const Punch = ({ punch, mode, auto = false }) => (punch ? (
   <>
     <span className="font-medium tabular-nums text-gray-900 dark:text-white">{formatTime(punch.at)}</span>
     <span className={`block text-xs ${punch.verified ? 'text-gray-500 dark:text-gray-400' : 'text-amber-700 dark:text-amber-300'}`}>{punchResult(punch, mode)}</span>
     {punch.note && <span className="block text-xs text-gray-500 dark:text-gray-400">“{punch.note}”</span>}
   </>
-) : <span className="text-gray-400 dark:text-gray-500">—</span>);
+) : auto ? <span className="font-medium tabular-nums text-gray-900 dark:text-white">{AUTO_CHECK_OUT}</span>
+  : <span className="text-gray-400 dark:text-gray-500">—</span>);
 
 // Everyone's day, for people who manage attendance. Statuses come from the server, by the same rules as My month.
 const TeamDay = ({ refreshKey }) => {
@@ -112,8 +113,8 @@ const TeamDay = ({ refreshKey }) => {
                           </TableCell>
                           <TableCell className="!whitespace-normal"><StatusChips day={p} /></TableCell>
                           <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkIn} mode={p.mode} /></TableCell>
-                          <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkOut} mode={p.mode} /></TableCell>
-                          <TableCell className="tabular-nums">{hours(p)}</TableCell>
+                          <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut} /></TableCell>
+                          <TableCell className="tabular-nums">{hours(p)}{extraText(p) && <span className="block text-xs text-gray-500 dark:text-gray-400">{extraText(p)}</span>}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -132,10 +133,11 @@ const TeamDay = ({ refreshKey }) => {
                         {p.checkIn && <span className="flex-shrink-0 text-sm tabular-nums text-gray-700 dark:text-gray-300">{hours(p)}</span>}
                       </div>
                       <StatusChips day={p} />
+                      {extraText(p) && <p className="text-xs text-gray-500 dark:text-gray-400">Hours: {extraText(p)}</p>}
                       {p.checkIn && (
                         <dl className="grid grid-cols-2 gap-3 text-sm">
                           <div><dt className="text-xs text-gray-500 dark:text-gray-400">In</dt><dd><Punch punch={p.checkIn} mode={p.mode} /></dd></div>
-                          <div><dt className="text-xs text-gray-500 dark:text-gray-400">Out</dt><dd><Punch punch={p.checkOut} mode={p.mode} /></dd></div>
+                          <div><dt className="text-xs text-gray-500 dark:text-gray-400">Out</dt><dd><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut} /></dd></div>
                         </dl>
                       )}
                     </li>

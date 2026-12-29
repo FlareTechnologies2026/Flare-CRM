@@ -283,12 +283,11 @@ const UserManagement = () => {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-ink shadow-pill dark:bg-white">
+            <div className="p-3 rounded-lg bg-ink shadow-pill dark:bg-white">
               <ShieldCheckIcon className="h-7 w-7 text-white dark:text-ink" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">User Management</h1>
-              <p className="text-slate-500 dark:text-slate-400">Manage users, roles, and permissions</p>
+              <h1 className="text-3xl font-medium text-slate-900 dark:text-white">User Management</h1>
             </div>
           </div>
         </div>
@@ -332,7 +331,7 @@ const UserManagement = () => {
           { label: 'Super Admins', value: stats.superadmins, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
           { label: 'Admins', value: stats.admins, color: 'from-primary-400 to-primary-600', shadow: 'shadow-primary-500/20' },
         ].map((stat) => (
-          <div key={stat.label} className="glass rounded-3xl p-4">
+          <div key={stat.label} className="glass rounded-lg p-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{stat.value}</p>
             <div className={`h-1 w-12 rounded-full bg-gradient-to-r ${stat.color} mt-2`} />
@@ -341,12 +340,12 @@ const UserManagement = () => {
       </div>
 
       {/* Filters */}
-      <div className="glass rounded-3xl p-4">
+      <div className="glass rounded-lg p-4">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <MagnifyingGlassIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search users by name or email..."
@@ -386,7 +385,7 @@ const UserManagement = () => {
           return (
             <div
               key={u._id}
-              className={`group glass rounded-3xl hover:-translate-y-0.5 hover:shadow-lift transition-all duration-300 overflow-hidden ${
+              className={`group glass rounded-lg hover:-translate-y-0.5 hover:shadow-lift transition-all duration-300 overflow-hidden ${
                 !u.isActive ? 'opacity-60' : ''
               }`}
             >
@@ -550,7 +549,7 @@ const UserManagement = () => {
               <h4 className="text-sm font-semibold text-slate-500 uppercase tracking-wider pt-2">Access Level *</h4>
               <div className="space-y-2">
                 {roleOptions.map(role => (
-                  <label key={role.value} className={`flex items-center p-3 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
+                  <label key={role.value} className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
                       : 'border-white/80 bg-white/60 hover:border-slate-300 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:border-white/20'
@@ -586,7 +585,7 @@ const UserManagement = () => {
               </div>
 
               {formData.role === 'superadmin' ? (
-                <div className="flex flex-col items-center justify-center h-64 bg-white/40 dark:bg-white/[0.02] rounded-3xl border-2 border-dashed border-slate-300 dark:border-white/10">
+                <div className="flex flex-col items-center justify-center h-64 bg-white/40 dark:bg-white/[0.02] rounded-lg border-2 border-dashed border-slate-300 dark:border-white/10">
                   <ShieldExclamationIcon className="h-12 w-12 text-red-400" />
                   <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Full Access</p>
                   <p className="text-xs text-slate-500 mt-1">Super Admin has all permissions by default</p>
@@ -597,7 +596,7 @@ const UserManagement = () => {
                     const allSelected = group.perms.every(p => formData.permissions.includes(p));
                     const someSelected = group.perms.some(p => formData.permissions.includes(p));
                     return (
-                      <div key={group.group} className="rounded-2xl border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
+                      <div key={group.group} className="rounded-lg border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                         <label className="flex items-center cursor-pointer mb-2">
                           <input
                             type="checkbox"
@@ -713,7 +712,7 @@ const UserManagement = () => {
               <label className="mb-2 ml-3 block text-xs font-medium text-slate-500 dark:text-slate-400">Access Level</label>
               <div className="space-y-2">
                 {roleOptions.map(role => (
-                  <label key={role.value} className={`flex items-center p-3 rounded-2xl border-2 cursor-pointer transition-all duration-200 ${
+                  <label key={role.value} className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
                     formData.role === role.value
                       ? `${role.selected} shadow-sm`
                       : 'border-white/80 bg-white/60 hover:border-slate-300 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:border-white/20'
@@ -768,7 +767,7 @@ const UserManagement = () => {
                   const allSelected = group.perms.every(p => formData.permissions.includes(p));
                   const someSelected = group.perms.some(p => formData.permissions.includes(p));
                   return (
-                    <div key={group.group} className="rounded-2xl border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
+                    <div key={group.group} className="rounded-lg border border-white/80 bg-white/60 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                       <label className="flex items-center cursor-pointer mb-2">
                         <input
                           type="checkbox"

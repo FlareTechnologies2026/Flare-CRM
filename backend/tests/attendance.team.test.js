@@ -1,15 +1,18 @@
 // Attendance with leave, and the Team view: which leave counts, who is listed, what a manager can see. In-memory MongoDB.
 // Run with: npm test
-const { test, before, after, beforeEach } = require('node:test');
+const { test, before, after, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./attendanceHttp');
 
 const { AttendanceDay, Leave, User } = H;
 const service = require('../services/attendance');
-const { todayKey, addDays } = require('../utils/istDate');
+const { todayKey, addDays, weekdayOf } = require('../utils/istDate');
 
 let app;
 let u;
+// On a Saturday everyone works from home, so tests that punch "today" on the real clock run as if two days later
+beforeEach(() => { if (weekdayOf(todayKey()) === 6) mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 86400000 }); });
+afterEach(() => mock.timers.reset());
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
 beforeEach(async () => {
@@ -94,7 +97,8 @@ test('the team view shows each person\'s status for the day', async () => {
   const t = await team(DAY);
   assert.deepEqual([u.ann, u.bob, u.rem, gone, away].map((x) => words(t.of(x))),
     ['present', 'present late missed_check_out unverified', 'present left_early', 'absent', 'on_leave']);
-  assert.deepEqual([t.of(u.ann).minutes, t.of(u.bob).minutes, t.of(u.rem).mode, t.of(gone).mode], [540, null, 'remote', null]);
+  assert.deepEqual([t.of(u.ann).minutes, t.of(u.bob).minutes, t.of(u.rem).mode, t.of(gone).mode], [540, 540, 'remote', null]);
+  assert.deepEqual([u.ann, u.bob, gone, away].map((x) => t.of(x).autoCheckOut), [false, true, false, false]);
 
   // During the day nobody is absent yet
   const during = await team(DAY, ist(DAY, '12:00:00'));

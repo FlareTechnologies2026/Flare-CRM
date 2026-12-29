@@ -70,7 +70,7 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
   };
 
   const title = view.name === 'form' ? (view.role ? `Rename job role: ${view.role.name}` : 'Add job role') : view.name === 'remove' ? 'Remove job role' : 'Manage job roles';
-  const errorBox = error ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{error}</p> : null;
+  const errorBox = error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{error}</p> : null;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="lg">
@@ -83,9 +83,9 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
             </button>
           </div>
           {jobRoles.length === 0 ? (
-            <p className="rounded-3xl border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No job roles yet. Add the first one.</p>
+            <p className="rounded-lg border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No job roles yet. Add the first one.</p>
           ) : (
-            <ul className="divide-y divide-ink-line/60 overflow-hidden rounded-3xl border border-white/80 bg-white/60 dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.03]">
+            <ul className="divide-y divide-ink-line/60 overflow-hidden rounded-lg border border-white/80 bg-white/60 dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.03]">
               {jobRoles.map((r) => (
                 <li key={r.key} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-800 dark:bg-primary-500/20 dark:text-primary-100 sm:flex">
@@ -137,7 +137,7 @@ const ManageJobRolesModal = ({ isOpen, onClose, onChanged }) => {
           <div className="space-y-4">
             <p className="text-sm text-slate-700 dark:text-slate-300">You are about to remove the job role <strong>{role.name}</strong>. This cannot be undone.</p>
             {inUse ? (
-              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-900/20">
                 <p className="text-sm text-amber-800 dark:text-amber-200">{parts.join(' and ')} {role.userCount + role.kpiCount === 1 ? 'uses' : 'use'} this job role. Choose what happens to them. Nobody is deleted and nobody's access changes. People's KPIs follow their new job role.</p>
                 <label className={label} htmlFor="job-role-choice">Move them to</label>
                 <select id="job-role-choice" value={choice} onChange={(e) => setChoice(e.target.value)} className="input">

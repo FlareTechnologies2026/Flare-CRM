@@ -77,6 +77,19 @@ const attendanceRequestLimiter = rateLimit({
   legacyHeaders: false
 });
 
+// Attendance live status: per person, like the punches. Mount it after `protect`.
+const presenceLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10,
+  keyGenerator: (req) => String(req.user._id),
+  message: {
+    success: false,
+    message: 'Too many status changes, please wait a minute and try again'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 // Trello webhook. A burst beyond this is not lost: Trello retries, and the daily sync repairs the rest.
 const trelloWebhookLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
@@ -109,6 +122,7 @@ module.exports = {
   exportLimiter,
   punchLimiter,
   attendanceRequestLimiter,
+  presenceLimiter,
   trelloWebhookLimiter,
   trelloSyncLimiter
 };

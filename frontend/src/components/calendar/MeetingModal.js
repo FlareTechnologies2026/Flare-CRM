@@ -224,7 +224,7 @@ const MeetingModal = ({ isOpen, onClose, date, onCreated, meeting }) => {
         <FieldError>{errors.externalParticipants}</FieldError>
         {internal.length + external.length === 0 && <p className="text-xs text-slate-500">{editing ? 'A meeting always keeps at least one participant: the organiser stays if you remove everyone.' : "If you don't add anyone, you'll be invited as the only participant."}</p>}
 
-        <div className="rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
+        <div className="rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white"><VideoCameraIcon className="h-5 w-5" aria-hidden="true" />Video meeting link</div>
             {(!room || (editing && !roomIsNew)) && (

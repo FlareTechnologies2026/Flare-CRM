@@ -2,7 +2,7 @@ import React from 'react';
 
 // Rounded glass surfaces (see .glass in index.css)
 export const Card = ({ children, className = '' }) => (
-  <div className={`glass rounded-3xl transition-shadow duration-300 ${className}`}>
+  <div className={`glass rounded-lg transition-shadow duration-300 ${className}`}>
     {children}
   </div>
 );

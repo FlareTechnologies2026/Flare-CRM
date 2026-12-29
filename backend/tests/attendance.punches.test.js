@@ -1,18 +1,21 @@
 // Attendance over HTTP and through the service: permissions on every route, the policy, check-in and check-out, the IST day
 // boundary and what is (and is not) logged. In-memory MongoDB. Run with: npm test
-const { test, before, after, beforeEach } = require('node:test');
+const { test, before, after, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./attendanceHttp');
 
 const { AttendanceDay, AttendancePolicy, AuditLog, User } = H;
 const service = require('../services/attendance');
-const { todayKey, addDays } = require('../utils/istDate');
+const { todayKey, addDays, weekdayOf } = require('../utils/istDate');
 const { PERMISSIONS } = require('../utils/permissions');
 const ACCESS_LEVEL_DEFAULTS = require('../utils/accessLevelDefaults');
 const { schemas } = require('../middleware/validate');
 
 let app;
 let u;
+// On a Saturday everyone works from home, so tests that punch "today" on the real clock run as if two days later
+beforeEach(() => { if (weekdayOf(todayKey()) === 6) mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 86400000 }); });
+afterEach(() => mock.timers.reset());
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
 beforeEach(async () => {
@@ -38,6 +41,8 @@ const rejectsWith = (promise, status, code) => assert.rejects(promise, (e) => { 
 const ROUTES = [
   ['GET', '/attendance/today', 'attendance.view'],
   ['GET', '/attendance/me', 'attendance.view'],
+  ['GET', '/attendance/live', 'attendance.view'], // live status: see attendance.presence.test.js
+  ['PUT', '/attendance/status', 'attendance.mark'],
   ['GET', '/attendance/team', 'attendance.manage'],
   ['GET', '/attendance/report', 'attendance.manage'],
   ['GET', '/attendance/report.csv', 'attendance.manage'], // and reports.export: see attendance.reports.test.js
@@ -130,7 +135,7 @@ test('the superadmin sets the policy; bad combinations are refused; the audit en
   assert.deepEqual([ok.body.data.startDate, ok.body.data.officeIps, ok.body.data.graceMinutes], [today, ['203.0.113.7'], 10]);
   assert.equal(await AttendancePolicy.countDocuments(), 1);
 
-  const logs = await AuditLog.find({ entity: 'attendance' }).sort({ createdAt: 1 }).lean();
+  const logs = await AuditLog.find({ entity: 'attendance' }).sort({ createdAt: 1, _id: 1 }).lean();
   assert.equal(logs.length, 2); // the two that succeeded
   assert.match(logs[1].description, /moved 100 m/);
   assert.deepEqual([logs[1].changes.before.graceMinutes, logs[1].changes.after.graceMinutes, logs[1].changes.after.officeIpCount], [15, 10, 1]);
@@ -295,11 +300,39 @@ test('my month lists every day with its status, and adds up the totals', async (
   assert.deepEqual([s['02'], s['03'], s['04'], s['05'], s['06'], s['07'], s['08'], s['09'], s['14']], [
     'not_tracked', 'present', 'present late left_early', 'present missed_check_out unverified', 'absent', 'day_off worked_day_off', 'not_checked_in_yet', 'upcoming', 'day_off'
   ]);
-  assert.deepEqual(m.totals, { present: 3, wfh: 0, late: 1, leftEarly: 1, missedCheckOut: 1, unverified: 1, absent: 1, onLeave: 0, workedDaysOff: 1, minutes: 540 + 480 + 60 });
+  assert.deepEqual(m.totals, { present: 3, wfh: 0, late: 1, leftEarly: 1, missedCheckOut: 1, unverified: 1, absent: 1, onLeave: 0, workedDaysOff: 1, minutes: 540 + 480 + 540 + 60, extraMinutes: 0 });
 
   const over = await app.api('GET', `/attendance/me?month=2027-02&user=${u.bob._id}`, u.ann); // asking for someone else's month changes nothing
   assert.equal(over.body.data.days.filter((d) => d.checkIn).length, 4);
   for (const bad of ['2027-13', '2027-2', 'now']) assert.equal((await app.api('GET', `/attendance/me?month=${bad}`, u.ann)).status, 400);
+});
+
+// ---- Saturdays --------------------------------------------------------------------------------------------------
+
+test('a working Saturday is WFH for everyone: the location is not checked, and remote staff stay remote', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  const run = (fn, user, time, location) => service[fn]({ user, location, now: ist('2027-02-13', time) });
+  const today = (user, time) => service.getToday({ user, now: ist('2027-02-13', time) });
+  const first = await today(u.ann, '09:00:00');
+  assert.deepEqual([first.mode, first.status, first.tags, first.autoCheckOut], ['wfh', 'not_checked_in_yet', ['wfh_day'], false]);
+  const day = await run('checkIn', u.ann, '09:30:00', at(9000));
+  assert.deepEqual([day.mode, day.checkIn.verified, day.checkIn.flags, day.checkIn.distanceMeters], ['wfh', true, [], undefined]);
+  const out = await run('checkOut', u.ann, '18:30:00', null);
+  assert.deepEqual([out.checkOut.verified, out.checkOut.flags], [true, []]);
+  assert.equal((await today(u.ann, '19:00:00')).status, 'wfh');
+  assert.equal((await run('checkIn', u.rem, '09:30:00', null)).mode, 'remote');
+  assert.equal((await today(u.rem, '10:00:00')).status, 'present');
+});
+
+test('a Saturday starts at IST midnight, and a holiday Saturday stays a day off with the location checked', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  const run = (user, now) => service.checkIn({ user, location: at(9000), now });
+  assert.equal((await run(u.ann, ist('2027-02-12', '23:59:59'))).mode, 'office'); // Friday
+  assert.equal((await run(u.bob, ist('2027-02-13', '00:00:00'))).mode, 'wfh'); // still Friday in UTC
+  const holiday = await run(u.ann, ist('2027-05-01', '10:00:00')); // May Day, a Saturday
+  assert.deepEqual([holiday.mode, holiday.checkIn.flags], ['office', ['OUTSIDE_GEOFENCE']]);
+  const t = await service.getToday({ user: u.ann, now: ist('2027-05-01', '11:00:00') });
+  assert.deepEqual([t.status, t.tags, t.holiday], ['day_off', ['worked_day_off', 'unverified'], 'May Day']);
 });
 
 // ---- work mode --------------------------------------------------------------------------------------------------

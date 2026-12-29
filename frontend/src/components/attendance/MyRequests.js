@@ -22,6 +22,7 @@ const MyRequests = ({ canMark, remote, refreshKey, onAsk, onChanged }) => {
           <button type="button" className="btn btn-secondary" onClick={() => onAsk({ type: 'correction' })}>Request a correction</button>
         </div>
       )}
+      {!remote && <p className="text-sm text-gray-600 dark:text-gray-400">Working Saturdays are work from home for everyone, so they need no request.</p>}
       {!remote && mine.length > 0 && (
         <div className="rounded-md border border-gray-200 p-4 text-sm dark:border-white/10">
           <h2 className="font-medium text-gray-900 dark:text-white">Work-from-home days set by the company</h2>

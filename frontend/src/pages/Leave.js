@@ -194,7 +194,7 @@ const Leave = () => {
   return (
     <div className="sharp-controls space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Leave</h1>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Leave</h1>
         {canCreate && (
           <div className="flex flex-wrap gap-6">
             <button type="button" onClick={() => setApplyType('monthly_paid')} className="btn btn-plain" title={RULES.regular(policy)}>Request regular leave</button>

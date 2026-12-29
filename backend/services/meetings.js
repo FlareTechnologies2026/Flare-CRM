@@ -62,15 +62,25 @@ function serialize(m, { detailed = false } = {}) {
   };
 }
 
+// One person's meetings: those they take part in, and those they organised (a creator who picked other participants is
+// not listed among them). No user means everyone's.
+const ofUser = (user) => (user ? { $or: [{ 'internalParticipants.user': user }, { createdBy: user }] } : {});
+
+// Who the views can be filtered by. Names and job only: no email, role or permissions.
+async function people() {
+  return User.find({ isActive: true, isServiceAccount: { $ne: true } })
+    .select('firstName lastName jobRole avatar').sort({ firstName: 1, lastName: 1, _id: 1 }).lean();
+}
+
 // Everyone with calendar access sees every meeting. Cancelled meetings are not shown.
-async function month({ year, month: monthNum, tz }) {
+async function month({ year, month: monthNum, tz, user }) {
   const zone = validTimeZone(tz) ? tz : 'UTC';
   const y = parseInt(year);
   const m = parseInt(monthNum);
   if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12)) throw httpError(400, 'Invalid month');
   const from = new Date(Date.UTC(y, m - 1, 1) - 1.5 * DAY_MS);
   const to = new Date(Date.UTC(y, m, 1) + 1.5 * DAY_MS);
-  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: from, $lt: to } }).select('title startTime endTime timezone status').sort({ startTime: 1 }).lean();
+  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: from, $lt: to }, ...ofUser(user) }).select('title startTime endTime timezone status').sort({ startTime: 1 }).lean();
   const prefix = `${y}-${String(m).padStart(2, '0')}-`;
   const days = {};
   for (const r of rows) {
@@ -81,11 +91,11 @@ async function month({ year, month: monthNum, tz }) {
   return { year: y, month: m, timezone: zone, days };
 }
 
-async function day({ date, tz }) {
+async function day({ date, tz, user }) {
   const zone = validTimeZone(tz) ? tz : 'UTC';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Invalid date');
   const mid = new Date(`${date}T12:00:00Z`);
-  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: new Date(mid.getTime() - 1.5 * DAY_MS), $lt: new Date(mid.getTime() + 1.5 * DAY_MS) } })
+  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: new Date(mid.getTime() - 1.5 * DAY_MS), $lt: new Date(mid.getTime() + 1.5 * DAY_MS) }, ...ofUser(user) })
     .populate('createdBy', 'firstName lastName').sort({ startTime: 1 }).lean();
   return { date, timezone: zone, items: rows.filter((r) => dayKey(r.startTime, zone) === date).map((r) => serialize(r, { detailed: true })) };
 }
@@ -453,7 +463,7 @@ async function cancel(actor, id, opts = {}) {
 }
 
 module.exports = {
-  month, day, searchContacts, generateRoom, create, update, cancel,
+  people, month, day, searchContacts, generateRoom, create, update, cancel,
   // exported for tests
   buildIcs, dayKey, validTimeZone, resolveParticipants,
 };

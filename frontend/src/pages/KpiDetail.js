@@ -23,7 +23,7 @@ import { backTarget } from '../utils/backLink';
 ChartJS.register(CategoryScale, LinearScale, BarController, BarElement, LineController, PointElement, LineElement, Tooltip, Legend);
 
 const Panel = ({ title, children, action }) => (
-  <section className="glass rounded-3xl p-5">
+  <section className="glass rounded-lg p-5">
     {(title || action) && (
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
@@ -126,15 +126,15 @@ const KpiDetail = () => {
         maintainAspectRatio: false,
         plugins: { legend: { position: 'bottom', labels: { color: isDarkMode ? '#d1d5db' : '#374151' } }, eventMarkers: { markers, color: isDarkMode ? '#fbbf24' : '#b45309' } },
         scales: {
-          x: { ticks: { color: isDarkMode ? '#9ca3af' : '#6b7280', maxRotation: 45 }, grid: { display: false } },
-          y: { beginAtZero: true, ticks: { color: isDarkMode ? '#9ca3af' : '#6b7280' }, grid: { color: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } },
+          x: { ticks: { color: isDarkMode ? '#9ca3af' : '#000000', maxRotation: 45 }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: isDarkMode ? '#9ca3af' : '#000000' }, grid: { color: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } },
         },
       },
     };
   }, [data, isDarkMode]);
 
   if (loading && !data) {
-    return <div className="space-y-4" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}</div>;
+    return <div className="space-y-4" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" />)}</div>;
   }
   if (error && !data) {
     return (
@@ -170,7 +170,7 @@ const KpiDetail = () => {
 
       <header>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{definition.name}</h1>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{definition.name}</h1>
           <SourceTag definition={definition} description={description} showUpdated={false} />
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{FREQUENCY_LABEL[definition.frequency]}</span>
           {definition.jobRole && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{jobRoleLabel(definition.jobRole)}</span>}

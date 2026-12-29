@@ -71,7 +71,7 @@ const Agreements = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Agreements</h1>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Agreements</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">Vendor agreements generated as PDFs. Each one is saved here and cannot be edited, only replaced or voided.</p>
         </div>
         {canCreate && (

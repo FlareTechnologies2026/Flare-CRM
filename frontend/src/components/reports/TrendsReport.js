@@ -38,7 +38,7 @@ const BarWithTable = ({ title, ariaLabel, labels, values, tooltips, target, perc
     ],
   };
   return (
-    <figure className="glass space-y-2 rounded-3xl p-4">
+    <figure className="glass space-y-2 rounded-lg p-4">
       <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">{title}</figcaption>
       <div className="h-56" role="img" aria-label={ariaLabel}><Chart type="bar" data={data} options={options} /></div>
       {skipNote && <p className="text-xs text-gray-500 dark:text-gray-400">{skipNote}</p>}
@@ -145,7 +145,7 @@ const TrendsReport = ({ state, setState }) => {
                   {data.grid.rows.length === 0 && <tr><td colSpan={data.grid.periods.length + 1} className="px-3 py-6 text-center text-gray-500">No results in these periods.</td></tr>}
                   {data.grid.rows.map((r) => (
                     <tr key={r.id}>
-                      <th scope="row" className="sticky left-0 bg-white px-3 py-2 text-left font-medium text-gray-900 dark:bg-gray-800 dark:text-white">
+                      <th scope="row" className="sticky left-0 bg-white px-3 py-2 text-left font-medium text-gray-900 dark:bg-[#0d0d0d] dark:text-white">
                         {data.applied.definition ? <Link to={`/team/${r.id}`} className="hover:underline">{r.label}</Link> : r.label}
                       </th>
                       {r.cells.map((c) => (

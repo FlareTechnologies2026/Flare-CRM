@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import Modal from '../common/Modal';
 import { attendanceAPI } from '../../services/api';
 import { todayKey } from '../leaves/leaveUtils';
-import { requestError, shiftDay } from './attendanceUtils';
+import { requestError, shiftDay, weekdayIndex } from './attendanceUtils';
 
 const MIN_REASON = 10;
 const label = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
@@ -27,7 +27,8 @@ const RequestModal = ({ request, windowDays, startDate, onClose, onSent }) => {
   const today = todayKey();
   const later = (a, b) => (a > b ? a : b);
   const set = (key) => (e) => { const { value } = e.target; setError(''); setForm((f) => ({ ...f, [key]: value })); };
-  const ready = form.date && form.reason.trim().length >= MIN_REASON && (!correction || form.checkInAt || form.checkOutAt);
+  const saturday = !correction && !!form.date && weekdayIndex(form.date) === 5;
+  const ready = !saturday && form.date && form.reason.trim().length >= MIN_REASON && (!correction || form.checkInAt || form.checkOutAt);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -60,6 +61,7 @@ const RequestModal = ({ request, windowDays, startDate, onClose, onSent }) => {
           <input id="request-date" type="date" className="input" required value={form.date} onChange={set('date')}
             min={correction ? later(shiftDay(today, -windowDays), startDate) : later(today, startDate)} max={correction ? today : undefined} />
         </div>
+        {saturday && <p className="text-sm text-gray-700 dark:text-gray-300" role="status">No request is needed for a Saturday. A working Saturday is already work from home, and a holiday is a day off.</p>}
         {correction && (
           <div className="grid grid-cols-2 gap-4">
             <div><label htmlFor="request-in" className={label}>Check-in</label><input id="request-in" type="time" className="input" value={form.checkInAt} onChange={set('checkInAt')} /></div>
@@ -71,7 +73,7 @@ const RequestModal = ({ request, windowDays, startDate, onClose, onSent }) => {
           <textarea id="request-reason" rows={3} maxLength={500} className="input" required value={form.reason} onChange={set('reason')} aria-describedby="request-reason-help" />
           <p id="request-reason-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">At least {MIN_REASON} characters.</p>
         </div>
-        {error && <p className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{error}</p>}
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{error}</p>}
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Back</button>
           <button type="submit" className="btn btn-primary" disabled={!ready || busy}>{busy ? 'Sending…' : 'Send request'}</button>

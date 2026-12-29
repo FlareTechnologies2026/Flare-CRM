@@ -6,10 +6,11 @@ import Modal from '../common/Modal';
 import ConfirmModal from '../expenses/ConfirmModal';
 import PrivacyNotice from './PrivacyNotice';
 import StatusChips from './StatusChips';
+import MyStatus from './MyStatus';
 import { attendanceAPI } from '../../services/api';
 import { useAttendance } from '../../context/AttendanceContext';
 import { errorMessage, formatKey } from '../leaves/leaveUtils';
-import { formatClock, formatMinutes, formatTime, getLocation, istClock, punchResult, sentenceCase } from './attendanceUtils';
+import { extraText, formatClock, formatMinutes, formatTime, getLocation, istClock, punchResult, sentenceCase } from './attendanceUtils';
 
 // One punch of today: its time and result, and (for a flagged one) a place to explain it, once.
 const PunchLine = ({ label, punch, field, mode, canMark, onSaved, plain = false }) => {
@@ -146,6 +147,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
             )}
             <PunchLine label="Checked in" field="checkIn" punch={today.checkIn} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
             <PunchLine label="Checked out" field="checkOut" punch={today.checkOut} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
+            {extraText(today) && <p className="text-sm text-gray-600 dark:text-gray-400">Your time today {extraText(today)}.</p>}
             {today.status === 'on_leave' && !today.checkIn && (
               <p className="text-sm text-gray-600 dark:text-gray-400">You are on approved leave today. Check in only if you are working.</p>
             )}
@@ -159,6 +161,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
             {!compact && <button type="button" className="text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setDialog('about')}>What is recorded?</button>}
           </div>
         </div>
+        {running && canMark && <div className="mt-3"><MyStatus /></div>}
       </CardBody>
 
       <PrivacyNotice isOpen={dialog === 'notice' || dialog === 'about'} today={today} onAccept={dialog === 'notice' ? () => punch(false) : undefined} onClose={() => setDialog(null)} />

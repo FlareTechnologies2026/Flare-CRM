@@ -8,7 +8,7 @@ const { AttendanceDay, AttendanceRequest, AuditLog, User, WfhDeclaration, mail }
 const service = require('../services/attendance');
 const requests = require('../services/attendanceRequests');
 const emails = require('../services/attendanceEmails');
-const { todayKey, addDays } = require('../utils/istDate');
+const { todayKey, addDays, weekdayOf } = require('../utils/istDate');
 const { isWorkingDay } = require('../utils/leaveDays');
 
 let app;
@@ -43,7 +43,8 @@ const statusOn = async (user, date, now = NOW) => {
   const d = (await service.getMonth({ user, month: date.slice(0, 7), now })).days.find((x) => x.date === date);
   return [d.status, ...d.tags].join(' ');
 };
-const nextWorkingDay = () => { let d = addDays(todayKey(), 1); while (!isWorkingDay(d)) d = addDays(d, 1); return d; };
+// Not a Saturday: those are WFH already
+const nextWorkingDay = () => { let d = addDays(todayKey(), 1); while (!isWorkingDay(d) || weekdayOf(d) === 6) d = addDays(d, 1); return d; };
 
 // ---- WFH requests -----------------------------------------------------------------------------------------------
 
@@ -182,6 +183,37 @@ test('if the day changes during the approval, nothing is overwritten and the req
   assert.deepEqual([again.status, again.reviewedBy, again.history.length], ['Pending', undefined, 1]);
   await decide(r); // and it can be decided after another look
   assert.deepEqual((await AttendanceDay.findOne({ user: u.ann._id })).checkIn.at, ist('2027-02-10', '09:30:00'));
+});
+
+// ---- Saturdays and automatic check-out --------------------------------------------------------------------------
+
+test('on a working Saturday nothing needs asking or declaring; a holiday Saturday is still a day off', async () => {
+  await rejectsWith(ask(u.ann, { date: '2027-02-13' }), 409, 'ALREADY_WFH');
+  await rejectsWith(ask(u.ann, { date: '2027-05-01' }), 400, 'DAY_OFF'); // May Day
+  await rejectsWith(declare({ date: '2027-02-13' }), 409, 'ALREADY_DECLARED');
+  await rejectsWith(declare({ date: '2027-05-01' }), 400, 'DAY_OFF');
+  assert.equal(await statusOn(u.ann, '2027-02-13'), 'upcoming wfh_day');
+  assert.equal(await statusOn(u.ann, '2027-05-01'), 'day_off');
+  assert.deepEqual([await WfhDeclaration.countDocuments(), await AttendanceRequest.countDocuments()], [0, 0]);
+});
+
+test('a correction on a Saturday with nothing recorded creates a WFH day', async () => {
+  await decide(await fix(u.ann, { date: '2027-02-06', checkInAt: '09:30', checkOutAt: '18:30' }));
+  assert.equal((await AttendanceDay.findOne({ user: u.ann._id })).mode, 'wfh');
+  assert.equal(await statusOn(u.ann, '2027-02-06'), 'wfh');
+});
+
+test('an approved correction replaces the automatic check-out with the real one', async () => {
+  await punch('checkIn', u.ann, DAY, '09:30:00');
+  const day = async () => (await service.getMonth({ user: u.ann, month: '2027-02', now: NOW })).days.find((x) => x.date === DAY);
+  let d = await day();
+  assert.deepEqual([d.autoCheckOut, d.minutes, d.checkOut, d.tags], [true, 540, null, ['missed_check_out']]);
+  assert.equal((await AttendanceDay.findOne({ user: u.ann._id })).checkOut, undefined); // nothing was written
+  const r = await fix(u.ann, { checkOutAt: '13:00' });
+  assert.equal((await day()).minutes, 540); // a waiting request changes nothing
+  await decide(r);
+  d = await day();
+  assert.deepEqual([d.autoCheckOut, d.minutes, d.checkOut.corrected, d.tags], [false, 210, true, ['left_early']]);
 });
 
 // ---- deciding ---------------------------------------------------------------------------------------------------
@@ -356,4 +388,14 @@ test('a failing email never fails the request, and one bad address does not stop
   assert.equal(r.status, 201);
   for (let i = 0; i < 40 && !mail.sent.length; i += 1) await new Promise((res) => { setTimeout(res, 25); });
   assert.deepEqual(mail.sent.map((m) => m.to), ['manager@x.com']);
+});
+
+test('removing an old Saturday declaration sends no "work as usual" email', async () => {
+  let date = addDays(todayKey(), 7);
+  while (weekdayOf(date) !== 6 || !isWorkingDay(date)) date = addDays(date, 1);
+  const row = await WfhDeclaration.create({ date, scope: 'all', reason: 'Declared before Saturdays were WFH', createdBy: u.boss._id });
+  const res = await app.api('DELETE', `/attendance/wfh-days/${row._id}`, u.boss, { reason: 'Not needed any more' });
+  assert.equal(res.status, 200);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(mail.sent.length, 0);
 });

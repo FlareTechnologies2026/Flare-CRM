@@ -9,7 +9,7 @@ const PrivacyNotice = ({ isOpen, today, onAccept, onClose }) => (
       <dl className="space-y-3">
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">What is recorded</dt>
-          <dd>The time, your location at that moment{today.ipCheckEnabled ? ', whether you were on the office network (yes or no)' : ''}, and any note you add.</dd>
+          <dd>The time, your location at that moment{today.ipCheckEnabled ? ', whether you were on the office network (yes or no)' : ''}, any note you add, and the status you choose while checked in (for example Away or On a call).</dd>
         </div>
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">Why</dt>
@@ -17,7 +17,7 @@ const PrivacyNotice = ({ isOpen, today, onAccept, onClose }) => (
         </div>
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">Who can see it</dt>
-          <dd>You, and the people who manage attendance.</dd>
+          <dd>You and the people who manage attendance see your record. Colleagues with attendance access see your live status only, including when a calendar meeting shows you as in a meeting. They do not see times or location.</dd>
         </div>
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">How long it is kept</dt>

@@ -144,7 +144,7 @@ const QuoteDetails = () => {
           </button>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{quote.quoteNumber}</h1>
+              <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{quote.quoteNumber}</h1>
               <StatusBadge status={quote.status} />
             </div>
             <p className="text-gray-500 dark:text-gray-400">{quote.title}</p>

@@ -15,10 +15,18 @@ const note = Joi.object({
   note: Joi.string().trim().min(1).max(200).required().messages({ 'string.empty': 'Write a short note', 'any.required': 'Write a short note' })
 });
 const month = Joi.string().pattern(/^20\d{2}-(0[1-9]|1[0-2])$/).messages({ 'string.pattern.base': 'Month must be YYYY-MM' });
-const monthQuery = Joi.object({ month });
-const reportQuery = Joi.object({ month, user: Joi.string().hex().length(24).lowercase() });
-
 const dateKey = Joi.string().custom((v, helpers) => (isDateKey(v) ? v : helpers.error('any.invalid')));
+
+// A report covers a month, or `from` to `to`: both ends included, at most 366 days. Only years 20xx, like `month`.
+const rangeDate = dateKey.pattern(/^20/).messages({ 'any.invalid': 'Dates must be valid dates (YYYY-MM-DD)', 'string.pattern.base': 'Dates must be valid dates (YYYY-MM-DD)' });
+const periodQuery = (extra = {}) => Joi.object({ month, from: rangeDate, to: rangeDate, ...extra })
+  .and('from', 'to')
+  .without('month', ['from', 'to'])
+  .custom((q, helpers) => (q.from && (q.from > q.to || daysBetween(q.from, q.to) > 365) ? helpers.error('range') : q))
+  .messages({ range: 'Choose a range of up to 366 days, with the start before the end', 'object.and': 'Give both the start and the end date', 'object.without': 'Choose a month or a date range, not both' });
+const monthQuery = periodQuery(); // also the CSV; My month reads only `month`
+const reportQuery = periodQuery({ user: Joi.string().hex().length(24).lowercase() });
+
 const teamQuery = Joi.object({ date: dateKey.messages({ 'any.invalid': 'Date must be a valid date (YYYY-MM-DD)' }) });
 
 const flagDate = dateKey.messages({ 'any.invalid': 'Dates must be valid dates (YYYY-MM-DD)' });

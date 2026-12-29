@@ -37,7 +37,7 @@ function buildBands(goals) {
 
 const GoalNode = ({ g, jobRoleLabel, setRef, active, onHover }) => (
   <Link ref={setRef} to={`/kpis/goals/${g.id}`} onMouseEnter={() => onHover(g.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(g.id)} onBlur={() => onHover(null)}
-    className={`group relative block rounded-3xl border p-3 transition-all duration-300 ${active === false ? 'opacity-40' : ''} ${active ? 'border-transparent bg-ink text-white shadow-lift dark:bg-white dark:text-ink' : 'border-white bg-white hover:-translate-y-0.5 hover:shadow-glass dark:border-white/[0.06] dark:bg-[#1a1d24]'}`}>
+    className={`group relative block rounded-lg border p-3 transition-all duration-300 ${active === false ? 'opacity-40' : ''} ${active ? 'border-transparent bg-ink text-white shadow-lift dark:bg-white dark:text-ink' : 'border-white bg-white hover:-translate-y-0.5 hover:shadow-glass dark:border-white/[0.06] dark:bg-[#1a1d24]'}`}>
     <div className="flex items-center gap-2.5">
       <AvatarStack people={g.owner ? [{ _id: g.owner._id, firstName: g.owner.firstName, lastName: g.owner.lastName }] : []} size="sm" />
       <div className="min-w-0 flex-1">
@@ -56,7 +56,7 @@ const KpiNode = ({ k, setRef, active, onHover }) => {
   const judged = k.good + k.below;
   return (
     <div ref={setRef} onMouseEnter={() => onHover(`k:${k.id}`)} onMouseLeave={() => onHover(null)}
-      className={`rounded-3xl border px-3 py-2.5 transition-all duration-300 ${active === false ? 'opacity-40' : ''} ${active ? 'border-transparent bg-ink text-white shadow-lift dark:bg-white dark:text-ink' : 'border-white bg-white dark:border-white/[0.06] dark:bg-[#1a1d24]'}`}>
+      className={`rounded-lg border px-3 py-2.5 transition-all duration-300 ${active === false ? 'opacity-40' : ''} ${active ? 'border-transparent bg-ink text-white shadow-lift dark:bg-white dark:text-ink' : 'border-white bg-white dark:border-white/[0.06] dark:bg-[#1a1d24]'}`}>
       <p className={`truncate text-sm font-medium ${active ? '' : 'text-ink dark:text-white'}`}>{k.name}</p>
       <p className={`text-[11px] ${active ? 'opacity-70' : 'text-slate-500'}`}>{judged ? `${k.good} of ${judged} on target` : 'Nothing to judge yet'}{k.awaiting ? ` · ${k.awaiting} awaiting` : ''}</p>
     </div>
@@ -118,7 +118,7 @@ const GoalMap = ({ goals, jobRoleLabel }) => {
   const col = 'stagger-children relative flex flex-col justify-start gap-3';
 
   return (
-    <div className="glass overflow-x-auto rounded-3xl p-4 sm:p-6">
+    <div className="glass overflow-x-auto rounded-lg p-4 sm:p-6">
       <div ref={box} className="relative grid min-w-[760px] gap-x-16 gap-y-6" style={{ gridTemplateColumns: `repeat(${headers.length}, minmax(0, 1fr))` }}>
         <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
           {paths.map((p, i) => {

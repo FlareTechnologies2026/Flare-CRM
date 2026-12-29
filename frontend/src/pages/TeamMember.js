@@ -27,7 +27,7 @@ const Section = ({ title, subtitle, children }) => (
 );
 
 const InlineError = ({ message }) => (
-  <div role="alert" className="rounded-3xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{message}</div>
+  <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">{message}</div>
 );
 
 // One person: their KPIs (with the previous period and a recent-status strip) and the work context around them.
@@ -81,14 +81,14 @@ const TeamMember = () => {
           <>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{user.firstName} {user.lastName}</h1>
+                <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{user.firstName} {user.lastName}</h1>
                 <p className="text-gray-500 dark:text-gray-400">{[jobRoleLabel(user.jobRole) || 'No job role', ACCESS_LABEL[user.role] || user.role].join(' · ')}</p>
               </div>
               {data.kpiAccess && <Link to={`/reports?report=trends&owner=${user._id}&frequency=${trendFrequency}`} className="btn btn-secondary text-sm">View trends in Reports</Link>}
             </div>
 
             {work && work.leave.length > 0 && (
-              <div className="flex items-start gap-2 rounded-3xl border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-100">
+              <div className="flex items-start gap-2 rounded-lg border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-100">
                 <CalendarDaysIcon className="mt-0.5 h-5 w-5 flex-shrink-0" aria-hidden="true" />
                 <span>On approved leave {leaveDays} {leaveDays === 1 ? 'day' : 'days'} in this period ({work.leave.map((l) => `${formatIst(l.startDate)}–${formatIst(l.endDate)}`).join(', ')})</span>
               </div>
@@ -98,11 +98,11 @@ const TeamMember = () => {
 
             <Section title="KPIs">
               {!data.kpiAccess ? (
-                <div className="rounded-3xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
                   KPI results need the “View all KPIs” permission (ask an admin).
                 </div>
               ) : data.errors && data.errors.kpi ? <InlineError message={data.errors.kpi} />
-                : kpi && kpi.rows.length === 0 ? <p className="rounded-3xl border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No KPIs are assigned to this person{state.mode === 'period' ? ' for this period' : ''}.</p>
+                : kpi && kpi.rows.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 bg-white/40 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.02]">No KPIs are assigned to this person{state.mode === 'period' ? ' for this period' : ''}.</p>
                   : kpi && (
                     <div className="space-y-4">
                       {kpi.rows.map((row) => {
@@ -126,7 +126,7 @@ const TeamMember = () => {
             <Section title="Work context" subtitle="Context to help a conversation. It doesn't explain the results on its own.">
               {data.errors && data.errors.work ? <InlineError message={data.errors.work} /> : work && (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                  <div className="glass rounded-3xl p-4">
+                  <div className="glass rounded-lg p-4">
                     <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Overdue open cards ({work.overdueCards.length})</h3>
                     {work.overdueCards.length === 0 ? <p className="text-sm text-gray-500">Nothing overdue.</p> : (
                       <ul className="space-y-2">
@@ -141,7 +141,7 @@ const TeamMember = () => {
                       </ul>
                     )}
                   </div>
-                  <div className="glass rounded-3xl p-4">
+                  <div className="glass rounded-lg p-4">
                     <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Completed this period ({work.completed.count})</h3>
                     {work.completed.count === 0 ? <p className="text-sm text-gray-500">No cards completed in this period.</p> : (
                       <ul className="space-y-2">
@@ -155,7 +155,7 @@ const TeamMember = () => {
                       </ul>
                     )}
                   </div>
-                  <div className="glass rounded-3xl p-4">
+                  <div className="glass rounded-lg p-4">
                     <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Boards ({work.boards.length})</h3>
                     {work.boards.length === 0 ? <p className="text-sm text-gray-500">Not on any board.</p> : (
                       <ul className="space-y-2">
