@@ -181,9 +181,9 @@ router.get('/kpi-reminders', async (req, res) => {
   }
 });
 
-// Daily Trello sync (23:45 IST, see .github/workflows/trello-sync.yml): repairs what the webhooks missed, before the KPI
-// periods close. Idempotent: a second run changes nothing. A board with a problem returns 500 so the workflow goes red;
-// the other boards are still synced.
+// Trello sync: repairs what the webhooks missed. The app's own scheduler (services/trello/scheduler.js) runs this at 23:45
+// IST; this endpoint is kept for a manual run. Idempotent: a second run changes nothing, and a call during a run joins it.
+// A board with a problem returns 500; the other boards are still synced.
 router.get('/trello-sync', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) {

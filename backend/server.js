@@ -40,6 +40,8 @@ connectDB()
   .then(() => {
     // Sends scheduled broadcasts from inside the app (production only; see services/broadcastScheduler.js).
     require('./services/broadcastScheduler').start();
+    // Nightly Trello repair at 23:45 IST (production only, while the sync is on; see services/trello/scheduler.js).
+    require('./services/trello/scheduler').start();
     return Promise.all([require('./services/roles').ensureSystemRoles(), require('./services/jobRoles').ensureSeedJobRoles()]);
   })
   .catch((err) => console.error('Could not set up built-in roles / job roles:', err.message));
@@ -127,8 +129,8 @@ app.use('/api/client-kpis', require('./routes/clientKpis'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/team', require('./routes/team'));
 app.use('/api/integrations', require('./routes/integrations'));
-// Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions schedulers. Broadcasts are
-// sent by the in-app scheduler; /api/cron/broadcasts stays as a manual trigger.
+// Secret-authenticated (CRON_SECRET), not session-authenticated: called by the GitHub Actions schedulers. Broadcasts and
+// the Trello sync run on in-app schedulers; their /api/cron endpoints stay as manual triggers.
 app.use('/api/cron', cronRoutes);
 
 // Health check

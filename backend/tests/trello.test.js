@@ -18,6 +18,7 @@ const work = require('../services/analytics/work');
 const content = require('../services/monthlyReports/content');
 const sync = require('../services/trello/sync');
 const links = require('../services/trello/links');
+const scheduler = require('../services/trello/scheduler');
 const realClient = { ...require('../services/trello/client') };
 const Client = require('../models/Client');
 const ClientKpi = require('../models/ClientKpi');
@@ -286,6 +287,77 @@ test('reconcile brings back a lost or disabled webhook, and one broken board doe
   assert.ok((await TrelloBoardLink.findById(linkId).lean()).lastSyncError);
   const cron = await fetch(`${base}/cron/trello-sync`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
   assert.equal(cron.status, 500);
+});
+
+// ---------- nightly schedule ----------
+
+test('scheduler: production only and only while the sync is on; importing it starts nothing', () => {
+  assert.equal(scheduler.enabled({ NODE_ENV: 'production', TRELLO_SYNC_ENABLED: 'true' }), true);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'production', TRELLO_SYNC_ENABLED: 'false' }), false);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'production' }), false);
+  assert.equal(scheduler.enabled({ NODE_ENV: 'development', TRELLO_SYNC_ENABLED: 'true' }), false);
+  assert.equal(scheduler.start(), false); // NODE_ENV is not production here
+});
+
+test('scheduler: the slot is the most recent 23:45 IST', () => {
+  const slot = (iso) => scheduler.lastSlot(new Date(iso)).toISOString();
+  assert.equal(slot('2026-10-06T18:14:59.999Z'), '2026-10-05T18:15:00.000Z', '23:44:59 IST: still last night');
+  assert.equal(slot('2026-10-06T18:15:00.000Z'), '2026-10-06T18:15:00.000Z', '23:45 IST');
+  assert.equal(slot('2026-10-06T18:45:00.000Z'), '2026-10-06T18:15:00.000Z', '00:15 IST the next day');
+});
+
+// Ticks at a fixed time in October. `ran` says whether the boards were really synced: a sync stamps lastSyncAt.
+function clock(t0) {
+  scheduler.stop(); // forget earlier ticks
+  const setSynced = (iso) => TrelloBoardLink.updateMany({}, { $set: { lastSyncAt: iso && new Date(iso) } });
+  const ran = async (minutes) => {
+    const before = await TrelloBoardLink.findOne().lean();
+    await new Promise((r) => setTimeout(r, 2));
+    await scheduler.tick(new Date(new Date(t0).getTime() + minutes * 60000));
+    return Number((await TrelloBoardLink.findOne().lean()).lastSyncAt) !== Number(before.lastSyncAt);
+  };
+  return { setSynced, ran };
+}
+
+test('scheduler: syncs once per night, and makes up a night the server missed', async () => {
+  const { board } = await world();
+  t.move(t.addCard(board), board.done, at(6)); // the event never arrives
+  const { setSynced, ran } = clock('2026-10-06T18:15:00Z');
+
+  await setSynced('2026-10-06T10:00:00Z');
+  assert.equal(await ran(-1), false, '23:44 IST: last night is done, tonight is not due');
+  assert.equal((await rows()).length, 0);
+  assert.equal(await ran(0), true, '23:45 IST');
+  assert.equal((await rows()).length, 1);
+  assert.equal(await ran(1), false);
+  assert.equal(await ran(600), false);
+
+  scheduler.stop(); // a restart the next morning
+  await setSynced('2026-10-06T18:16:00Z');
+  assert.equal(await ran(600), false, 'last night was done before the restart');
+  scheduler.stop();
+  await setSynced('2026-10-06T10:00:00Z');
+  assert.equal(await ran(600), true, 'last night was missed');
+});
+
+test('scheduler: a board with a problem is tried 3 times, 10 minutes apart, then left until the next night', async () => {
+  const { board } = await world();
+  const { setSynced, ran } = clock('2026-10-06T18:15:00Z');
+  await setSynced('2026-10-06T10:00:00Z');
+  const saved = t.boards.get(board.id);
+  t.boards.delete(board.id);
+  assert.equal(await ran(0), true);
+  assert.equal(await ran(9), false, 'too soon');
+  assert.equal(await ran(10), true);
+  assert.equal(await ran(20), true);
+  assert.equal(await ran(30), false, 'gave up for tonight');
+  assert.ok((await TrelloBoardLink.findOne().lean()).lastSyncError, 'shown in Settings');
+
+  t.boards.set(board.id, saved);
+  await setSynced('2026-10-06T18:35:00Z');
+  assert.equal(await ran(24 * 60), true, 'the next night');
+  assert.equal((await TrelloBoardLink.findOne().lean()).lastSyncError, null);
+  assert.equal(await ran(24 * 60 + 10), false, 'no retry after a good run');
 });
 
 // ---------- linking ----------
