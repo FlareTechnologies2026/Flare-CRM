@@ -18,10 +18,8 @@ export const STATUS = {
 export const TAG = {
   late: { label: 'Late', variant: 'warning' },
   left_early: { label: 'Left early', variant: 'warning' },
-  missed_check_out: { label: 'Missed check-out', variant: 'danger' },
+  auto_checked_out: { label: 'Auto check-out', variant: 'danger' },
   unverified: { label: 'Unverified', variant: 'warning' },
-  worked_day_off: { label: 'Worked on a day off', variant: 'info' },
-  worked_on_leave: { label: 'Worked on leave', variant: 'info' },
   wfh_day: { label: 'WFH day', variant: 'info' }
 };
 
@@ -32,10 +30,13 @@ export const LIVE_STATUS = {
   on_call: { label: 'On a call', dot: 'bg-blue-500' },
   in_meeting: { label: 'In a meeting', dot: 'bg-purple-500' },
   do_not_disturb: { label: 'Do not disturb', dot: 'bg-red-500' },
-  checked_out: { label: 'Checked out', dot: 'bg-gray-400 dark:bg-gray-500' }
+  checked_out: { label: 'Checked out', dot: 'bg-gray-400 dark:bg-gray-500' },
+  not_checked_in: { label: 'Not checked in', dot: 'bg-gray-300 dark:bg-gray-600' },
+  on_leave: { label: 'On leave', dot: 'bg-pink-500' },
+  day_off: { label: 'Day off', dot: 'bg-slate-500' }
 };
 
-// What the Out time reads when the day was closed for someone who forgot to check out
+// What the Out time reads on an older day that has no stored check-out
 export const AUTO_CHECK_OUT = '12:00 am (automatic)';
 
 export const REQUEST_LABEL = { wfh: 'Work from home', correction: 'Correction' };
@@ -56,17 +57,17 @@ const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour:
 export const istClock = (date) => clock.format(date);
 
 export const formatMinutes = (minutes) => (minutes == null ? '—' : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} m`);
-// Time at the office after the working day. Already part of the hours, and never overtime. '' when there is none.
-export const extraText = (day) => (day.extraMinutes > 0 ? `includes ${formatMinutes(day.extraMinutes)} extra time` : '');
+// Time beyond the daily cap. Not part of the hours, and never overtime. '' when there is none.
+export const extraText = (day) => (day.extraMinutes > 0 ? `+${formatMinutes(day.extraMinutes)} extra time, not counted` : '');
 export const formatDistance = (meters) => (meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`);
 
 // The result of one punch in words. `mode` is the day's mode (office, remote or wfh).
 export const punchResult = (punch, mode = 'office') => {
   if (!punch) return '';
   if (punch.corrected) return 'Corrected';
+  if (punch.auto) return 'Automatic';
   if (mode === 'remote') return 'Working remotely';
   if (mode === 'wfh') return 'Working from home';
-  if (punch.ipMatched) return 'On the office network';
   if (punch.verified) return punch.distanceMeters === undefined ? 'Working from home' : `At office, ${formatDistance(punch.distanceMeters)}`;
   if (punch.flags.includes('NO_LOCATION')) return 'No location was shared';
   if (punch.flags.includes('OUTSIDE_GEOFENCE')) return `Outside office, ${formatDistance(punch.distanceMeters)}`;

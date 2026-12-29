@@ -100,7 +100,7 @@ const EmployeePicker = ({ value = [], onChange, label = 'Assign employees', opti
                 <div className="flex items-center justify-between">
                   <span>
                     {u.firstName} {u.lastName}{' '}
-                    <span className="text-gray-400 capitalize">· {u.role?.replace('_', ' ')}</span>
+                    {u.role && <span className="text-gray-400 capitalize">· {u.role.replace('_', ' ')}</span>}
                   </span>
                   {selectedIds.includes(u._id) && <CheckIcon className="h-4 w-4 text-primary-900" />}
                 </div>

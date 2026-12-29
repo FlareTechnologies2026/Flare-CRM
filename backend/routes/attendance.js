@@ -19,6 +19,7 @@ router.get('/today', checkPermission('attendance.view'), c.getToday);
 router.get('/me', checkPermission('attendance.view'), validate(v.monthQuery, 'query'), c.getMyMonth);
 router.get('/live', checkPermission('attendance.view'), presence.getLive);
 router.put('/status', checkPermission('attendance.mark'), presenceLimiter, validate(presenceV.setStatus), presence.setStatus);
+router.delete('/status', checkPermission('attendance.mark'), presenceLimiter, presence.clearStatus);
 router.get('/team', checkPermission('attendance.manage'), validate(v.teamQuery, 'query'), c.getTeam);
 router.get('/report', checkPermission('attendance.manage'), validate(v.reportQuery, 'query'), c.getReport);
 router.get('/report.csv', checkPermission('attendance.manage'), checkPermission('reports.export'), exportLimiter, validate(v.monthQuery, 'query'), c.exportReport);

@@ -8,7 +8,7 @@ Attendance is **off until the superadmin saves a start date** (Settings, Attenda
 ## Is the person at the office?
 `evaluatePunch` in `utils/attendanceRules.js` decides this. It is a pure function.
 - **Office staff.** Verified when the distance (in whole metres) is within `radiusMeters` (300) and the accuracy is within `maxAccuracyMeters` (150). Otherwise the punch is saved and flagged `OUTSIDE_GEOFENCE`, `LOW_ACCURACY` or `NO_LOCATION`. A punch is never blocked because of location.
-- **Office network.** Off by default. When on, a request from one of `officeIps` is verified even if GPS failed or was far away. Use it only with a static office IP.
+- **The office network is not checked.** That option was removed. Older punches keep their `ipMatched` value, which is not shown.
 - **Remote staff** (`User.workMode: 'remote'`, changed in User Management with `users.edit`, audited). Always verified. A location is stored if given, but no distance is worked out or stored.
 - **A WFH day.** The same as remote staff, for that day only. It is a WFH day when it is a working Saturday, a WFH request was approved, or the superadmin declared it (`services/attendanceWfh.js`).
 
@@ -21,24 +21,32 @@ Geolocation can be faked on some phones. A verified punch is good evidence, not 
 ## The day
 One `AttendanceDay` per person per IST date (unique index). Check-in and check-out are single conditional writes, so double taps and two devices cannot record two. A check-out never crosses midnight.
 
-**Automatic check-out.** A past day (IST) with a check-in and no check-out counts **9 hours** (540 minutes), whatever the check-in time. The day has `autoCheckOut: true`, keeps the `missed_check_out` tag and is never `left_early`. Today stays open until 12:00 AM. Nothing is written and there is no cron job: it is worked out when the day is read, so an approved correction stores a real check-out and replaces it. It also applies on days off and on leave. Every day in `today`, `me`, `team` and `report` carries `autoCheckOut` (true or false).
+**No check-in on a day off or on leave.** `POST /check-in` answers 400 `DAY_OFF` on Sundays and company holidays and 409 `ON_LEAVE` when approved leave covers today. Pending leave does not block.
+
+**Automatic check-out at the end of the working day** (`workEnd`, 6:30 PM IST). Someone still checked in is checked out at that time.
+- The leave tick (`GET /api/cron/leaves`, every 15 minutes) calls `closeOpenDays`, which stores `checkOut { at, auto: true }` and a history entry `auto_checked_out`. It is safe to repeat and catches up after a gap. A stored check-out does not move when `workEnd` is changed later.
+- Until the tick has run, the day is read as if it were already closed.
+- From `workEnd`, check-in and check-out answer 409 `DAY_ENDED`, and a correction cannot put a time after it.
+- The day has `autoCheckOut: true` and the `auto_checked_out` tag, and is never `left_early`. A manual check-out in the last minute before `workEnd` is not `left_early` either.
+- **Days from before this was released are not rewritten.** The first tick saves `autoCheckOutFrom` (that day) on the policy, and only days from then on are closed. An earlier day without a check-out still reads as 9 hours and stores nothing. Closing those old days would be a bulk update, which needs the owner's approval, a verified backup and a dry run first.
+- Nothing can detect someone who leaves early without checking out: they are credited until `workEnd`. Reports count automatic check-outs per person.
+
+**Daily limit and extra time.** A day counts at most `dailyCapMinutes` (540, set in Settings). Anything beyond it is `extraMinutes`, shown and totalled separately, not added to the hours and **never counted as overtime**. It is worked out when read.
 
 **The status is never stored.** `getDayStatus` works it out when a day is read, and every view must use it. The first match wins:
 
 | Status | When |
 | --- | --- |
-| `day_off` | Sunday or a company holiday (`isWorkingDay`). A punch adds `worked_day_off` |
-| `on_leave` | An approved, undeleted leave covers the date. Pending leave does not count. Someone can still check in: the day stays leave, keeps its hours and gets `worked_on_leave` |
+| `day_off` | Sunday or a company holiday (`isWorkingDay`). Hours are not counted |
+| `on_leave` | An approved, undeleted leave covers the date. Pending leave does not count. Hours are not counted, even if leave was approved after a check-in; the punches stay on the record |
 | `not_tracked` | Before the start date, or before the person's account was created |
-| `present` / `wfh` | There is a check-in; `wfh` on a WFH day. Tags: `late` (after `workStart` + grace, to the second), `left_early`, `missed_check_out` (past days, counted as 9 hours), `unverified` |
+| `present` / `wfh` | There is a check-in; `wfh` on a WFH day. Tags: `late` (after `workStart` + grace, to the second), `left_early`, `auto_checked_out`, `unverified` |
 | `absent` | No check-in on a past day, or today after `workEnd`. A WFH day without a check-in is absent too |
 | `not_checked_in_yet` / `upcoming` | Today before `workEnd` / a future day. `wfh_day` marks a planned WFH day |
 
 `loadDays` in `services/attendance.js` fetches the records, the leave and the WFH days for a set of people and dates. Today, My month and the Team view all use it, and so do the reports, so they cannot disagree.
 
 Because statuses are derived, approving or cancelling a leave later changes the day, and changing the working hours also changes how past days are shown.
-
-**Extra time.** Time at the office after `workEnd` is shown separately as `extraMinutes`, for a day and in the totals and the CSV. It is already part of the hours, is for information only and is **never counted as overtime**. Days from home, remote days and automatic check-outs have none. It is worked out when read, never stored.
 
 ## Requests
 Two types, in `AttendanceRequest`: **WFH** (today or later, one working day each) and **correction** (the check-in, the check-out, or both). Both need a reason of 10 characters. One request of a type can wait per person and day.
@@ -65,7 +73,7 @@ Each email is tried once, after the change is saved. A failure is logged with id
 For `attendance.manage`: everyone's status for one day, past or future. It lists active people who hold `attendance.mark` themselves, plus anyone with a record on that date (so people who have since left still show). Superadmins have every permission without being expected to check in, so they are listed only on days they did. Active people without `attendance.mark` are counted in `cannotCheckIn`, so a missing grant is noticed. Managers see times, results, distances and notes. They do not see coordinates, or the type or reason of a leave.
 
 ## Reports
-For `attendance.manage` (`services/attendanceReports.js`). One row of totals per person for a month, or for any range `from` to `to` (both included, at most 366 days, years 20xx, not together with `month`), and with `user` that person's days too. A range answers `month: null` with `from` and `to`; a month answers all three. They are the same totals as in My month: `present` includes the WFH days, approved leave later in the month is counted, and hours include work on days off and on leave, and 9 hours for each missed check-out.
+For `attendance.manage` (`services/attendanceReports.js`). One row of totals per person for a month, or for any range `from` to `to` (both included, at most 366 days, years 20xx, not together with `month`), and with `user` that person's days too. A range answers `month: null` with `from` and `to`; a month answers all three. They are the same totals as in My month: `present` includes the WFH days, approved leave later in the month is counted, and hours are the counted hours (within the daily limit, nothing for days off or leave). Totals include `autoCheckedOut` and `extraMinutes`. A range cannot end in the future. The screen offers this week, last 7 days, last month or any two dates.
 
 It lists the same people as the Team view. Someone who was deactivated is counted up to the last day they checked in within the period, because the CRM does not record when a person left and every later day would otherwise count as absent. Deactivated people without a check-in in the period are not listed.
 
@@ -89,11 +97,11 @@ The CSV also needs `reports.export`. For a month the first column is `Month` and
 | `POST /requests/:id/cancel` | `attendance.mark`; your own, while waiting |
 | `GET /wfh-days` | `attendance.view`. From today on; the superadmin sees all of them, others the ones that cover them |
 | `POST /wfh-days` with `{ date, scope, users?, reason }`, `DELETE /wfh-days/:id` with `{ reason }` | superadmin |
-| `GET /policy` | `attendance.view`; office coordinates, office IPs and your own IP go to the superadmin only |
+| `GET /policy` | `attendance.view`; office coordinates go to the superadmin only |
 | `PUT /policy` | superadmin |
 | `POST /policy/test` | superadmin. Says what a check-in from here would say, and records nothing. It works while the feature is off, so the pinned location can be checked before going live |
 
-The three `POST` routes for punches and notes share a limit of 10 a minute per person, and sending requests is limited to 20 an hour. Service accounts get 403 everywhere. Errors carry a `code`: `ATTENDANCE_OFF`, `ALREADY_CHECKED_IN`, `NOT_CHECKED_IN`, `ALREADY_CHECKED_OUT`, `NOTE_NOT_ALLOWED`, `OFFICE_REQUIRED`, `START_IN_PAST`, `INVALID_HOURS`, `OFFICE_IPS_REQUIRED`, `PAST_DATE`, `DAY_OFF`, `BEFORE_START`, `ON_LEAVE`, `ALREADY_WFH`, `ALREADY_REQUESTED`, `OUTSIDE_CORRECTION_WINDOW`, `CHECK_IN_REQUIRED`, `INVALID_TIMES`, `SELF_REVIEW`, `REASON_REQUIRED`, `STATUS_CHANGED`, `DAY_CHANGED`, `ALREADY_DECLARED`, `UNKNOWN_PERSON`.
+The three `POST` routes for punches and notes share a limit of 10 a minute per person, and sending requests is limited to 20 an hour. Service accounts get 403 everywhere. Errors carry a `code`: `ATTENDANCE_OFF`, `ALREADY_CHECKED_IN`, `NOT_CHECKED_IN`, `ALREADY_CHECKED_OUT`, `NOTE_NOT_ALLOWED`, `OFFICE_REQUIRED`, `START_IN_PAST`, `INVALID_HOURS`, `DAY_ENDED`, `FUTURE_DATE`, `PAST_DATE`, `DAY_OFF`, `BEFORE_START`, `ON_LEAVE`, `ALREADY_WFH`, `ALREADY_REQUESTED`, `OUTSIDE_CORRECTION_WINDOW`, `CHECK_IN_REQUIRED`, `INVALID_TIMES`, `SELF_REVIEW`, `REASON_REQUIRED`, `STATUS_CHANGED`, `DAY_CHANGED`, `ALREADY_DECLARED`, `UNKNOWN_PERSON`.
 
 ## Permissions
 `attendance.view`, `attendance.mark`, `attendance.manage` (the Team view and deciding requests). **Nobody gets them automatically.** The code defaults in `accessLevelDefaults.js` are copied into the `Role` collection only when a role is first created, so the Admin, Full Time and Intern roles already in a database do not change. Add the permissions to those roles in User Management, Manage roles; until then new users do not get them either. Existing people need them granted as well.
@@ -114,20 +122,15 @@ What it clears cannot be brought back, so switching it on needs the owner's appr
 
 ## Live status and calendar
 
-The **Team status** tab shows who is available now. It is worked out when read (`services/attendancePresence.js`). The only thing stored is `presence { status, since }` on today's `AttendanceDay`, overwritten on each change, so there is no history of statuses and nothing in the audit log.
+The **Team status** tab shows who is available now. It is worked out when read (`services/attendancePresence.js`). The only thing stored is `presence { status, since, until?, note? }` on today's `AttendanceDay`, overwritten on each change, so there is no history of statuses and nothing in the audit log.
 
-The first rule that applies wins:
+The first rule that applies wins: `on_leave`, `day_off`, `not_checked_in`, `checked_out` (by hand, or automatically from `workEnd`), the status the person chose (`away`, `on_call`, `in_meeting`, `do_not_disturb`), `in_meeting` from a scheduled meeting they attend or organised, then `available`. A chosen status is ignored after its `until` time. Choosing `available` at or after a meeting's start overrides it until a later meeting starts. A WFH day is shown as a badge beside the status.
 
-1. Not checked in today, or checked out: `checked_out`.
-2. A chosen status other than `available` (`away`, `on_call`, `in_meeting`, `do_not_disturb`): that status.
-3. A scheduled meeting in progress with the person among the internal participants: `in_meeting`. Choosing `available` at or after the meeting's start overrides it until a later meeting starts.
-4. Otherwise `available`.
-
-The list holds active people who have `attendance.mark` (superadmins only when checked in), plus anyone else active who checked in today. Service accounts are never listed. It shows name, job role, avatar, status and where the status came from: no times, locations, modes, leave or meeting titles.
+The list holds active people who have `attendance.mark` (superadmins only when checked in), plus anyone else active who checked in today. Everyone with `attendance.view` sees name, job role, avatar, status, the note and the end time. `attendance.manage` also sees check-in time, `late` and `unverified`, and distance. Coordinates, leave type and reason and meeting titles are never sent. The person's own status is a dot on their avatar in the header. The page reloads every minute while visible.
 
 | Route | Needs |
 |---|---|
 | `GET /api/attendance/live` | `attendance.view` |
-| `PUT /api/attendance/status` with `{ status }` | `attendance.mark`, checked in and not checked out (otherwise 409 `NOT_CHECKED_IN`); 10 a minute per person. Without `attendance.view` the answer holds your own status only |
+| `PUT /api/attendance/status` with `{ status, until?, note? }`, `DELETE /api/attendance/status` | `attendance.mark`, checked in, before `workEnd` (otherwise 409 `NOT_CHECKED_IN` or `DAY_ENDED`); 10 a minute per person. Without `attendance.view` the answer holds your own status only |
 
-**Calendar.** `GET /api/calendar/people` (`calendar.view`) lists active people for the Person filter. `GET /api/calendar/month` and `/day` accept `user=<id>` and then return only meetings that person takes part in or organised. `calendar.view` is now in the code defaults for Admin, Full Time and Intern. As with the attendance permissions, roles already in a database do not change, so grant it in User Management, Manage roles.
+**Calendar.** `GET /api/calendar/people?date=` (`calendar.view`) lists active people, each with `dayStatus` (`on_leave`, `day_off`, `wfh` or null) for the By person view. `GET /api/calendar/month` and `/day` accept `users=id,id` and then return only meetings one of them takes part in or organised; the screen keeps the choice in the address. `calendar.view` is in the code defaults for Admin, Full Time and Intern. As with the attendance permissions, roles already in a database do not change, so grant it in User Management, Manage roles.

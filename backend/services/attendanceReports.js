@@ -17,6 +17,7 @@ async function getReport({ month, from, to, user: wanted, now = new Date() }) {
   const today = todayKey(now);
   const key = from ? null : month || monthKeyOf(today);
   const { first, last } = from ? { first: from, last: to } : monthBounds(key);
+  if (from && to > today) throw fail('The end date cannot be in the future.', 400, 'FUTURE_DATE');
   const all = await listPeople({ from: first, to: last });
   const users = wanted ? all.filter((u) => String(u._id) === wanted) : all;
   if (wanted && !users.length) throw fail(`This person has no attendance in that ${key ? 'month' : 'period'}.`, 404);
@@ -59,13 +60,12 @@ const COLUMNS = [
   ['Of which WFH', (p) => p.totals.wfh],
   ['Late', (p) => p.totals.late],
   ['Left early', (p) => p.totals.leftEarly],
-  ['Missed check-out', (p) => p.totals.missedCheckOut],
+  ['Auto check-outs', (p) => p.totals.autoCheckedOut],
   ['Absent', (p) => p.totals.absent],
   ['On leave', (p) => p.totals.onLeave],
-  ['Days off worked', (p) => p.totals.workedDaysOff],
   ['Unverified days', (p) => p.totals.unverified],
   ['Hours worked', (p) => (p.totals.minutes / 60).toFixed(2)], // decimal hours, so a spreadsheet can add them up
-  ['Of which extra time (not overtime)', (p) => (p.totals.extraMinutes / 60).toFixed(2)]
+  ['Extra time (not counted)', (p) => (p.totals.extraMinutes / 60).toFixed(2)]
 ];
 
 function reportCsv(report) {

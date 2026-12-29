@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card } from '../common/Card';
 import { Avatar } from '../leads/LeadUi';
 import StatusPicker from './StatusPicker';
 import useLiveStatus from './useLiveStatus';
 import { useJobRoles } from '../../context/JobRolesContext';
 import { personName } from '../leaves/leaveUtils';
-import { LIVE_STATUS } from './attendanceUtils';
+import { LIVE_STATUS, TAG, formatDistance, formatTime } from './attendanceUtils';
 
-// Who is available right now. The server sends only the status: no times, places or meeting names.
+// Who is available right now. Check-in times, tags and distances are sent to managers only; meeting names to nobody.
 const TeamStatus = ({ canMark }) => {
   const { jobRoleLabel } = useJobRoles();
-  const { data, loading, error, saving, reload, setStatus } = useLiveStatus();
+  const { data, loading, error, saving, reload, setStatus, clearStatus, updatedAt } = useLiveStatus();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 10000);
+    return () => clearInterval(id);
+  }, []);
   const [filter, setFilter] = useState('all');
   const people = data?.people || [];
   const filters = [['all', 'Everyone'], ...Object.entries(LIVE_STATUS).map(([key, s]) => [key, s.label])]
@@ -24,8 +29,9 @@ const TeamStatus = ({ canMark }) => {
       {data && (
         <>
           {canMark && (data.me.canSet
-            ? <StatusPicker me={data.me} saving={saving} onPick={setStatus} />
+            ? <StatusPicker me={data.me} saving={saving} onPick={setStatus} onClear={clearStatus} />
             : <p className="text-sm text-gray-600 dark:text-gray-400">You can set your status while you are checked in.</p>)}
+          {updatedAt && <p className="text-xs text-gray-500 dark:text-gray-400">Updated {Math.max(0, Math.round((Date.now() - updatedAt) / 1000))} s ago</p>}
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
             {filters.map((f) => (
               <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}
@@ -48,8 +54,11 @@ const TeamStatus = ({ canMark }) => {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{personName(p.user)}</p>
                         <p className="truncate text-xs text-gray-500 dark:text-gray-400">{jobRoleLabel(p.user.jobRole)}</p>
+                        {(p.note || p.until) && <p className="break-words text-xs text-gray-500 dark:text-gray-400">{[p.note, p.until && `until ${formatTime(p.until)}`].filter(Boolean).join(' · ')}</p>}
+                        {p.checkInAt && <p className="text-xs text-gray-500 dark:text-gray-400">{[`In ${formatTime(p.checkInAt)}`, ...p.tags.map((t) => TAG[t]?.label || t), p.distanceMeters !== undefined && formatDistance(p.distanceMeters)].filter(Boolean).join(' · ')}</p>}
                       </div>
                       <p className="flex flex-shrink-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        {p.wfh && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">WFH</span>}
                         <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${s.dot}`} />
                         {s.label}
                       </p>

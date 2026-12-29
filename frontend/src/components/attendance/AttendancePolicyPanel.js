@@ -19,12 +19,10 @@ const toForm = (p) => ({
   workEnd: p.workEnd,
   graceMinutes: String(p.graceMinutes),
   correctionWindowDays: String(p.correctionWindowDays),
-  ipCheckEnabled: p.ipCheckEnabled,
-  officeIps: p.officeIps.join('\n')
+  dailyCapHours: String(p.dailyCapMinutes / 60)
 });
 const inRange = (v, min, max) => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max;
 const whole = (v, min, max) => inRange(v, min, max) && Number.isInteger(Number(v));
-const listIps = (text) => text.split(/[\s,]+/).filter(Boolean);
 
 // The first thing that stops the form from being saved, in words (the server checks the same rules)
 const problemWith = (form) => {
@@ -36,7 +34,7 @@ const problemWith = (form) => {
   if (!whole(form.graceMinutes, 0, 240)) return 'Grace must be between 0 and 240 minutes.';
   if (!whole(form.correctionWindowDays, 0, 60)) return 'The time limit for corrections must be between 0 and 60 days.';
   if (!form.workStart || !form.workEnd || form.workEnd <= form.workStart) return 'The end of the working day must be after its start.';
-  if (form.ipCheckEnabled && !listIps(form.officeIps).length) return 'Add at least one office IP address, or switch the network check off.';
+  if (!inRange(form.dailyCapHours, 1, 24)) return 'The daily limit must be between 1 and 24 hours.';
   return '';
 };
 
@@ -78,7 +76,7 @@ const AttendancePolicyPanel = () => {
     setForm((f) => ({ ...f, [key]: value }));
   };
   const saved = toForm(policy);
-  const locationChanged = ['lat', 'lng', 'radiusMeters', 'maxAccuracyMeters', 'ipCheckEnabled', 'officeIps'].some((k) => form[k] !== saved[k]);
+  const locationChanged = ['lat', 'lng', 'radiusMeters', 'maxAccuracyMeters'].some((k) => form[k] !== saved[k]);
   const problem = problemWith(form);
 
   const save = async () => {
@@ -94,8 +92,7 @@ const AttendancePolicyPanel = () => {
         workEnd: form.workEnd,
         graceMinutes: Number(form.graceMinutes),
         correctionWindowDays: Number(form.correctionWindowDays),
-        ipCheckEnabled: form.ipCheckEnabled,
-        officeIps: listIps(form.officeIps)
+        dailyCapMinutes: Math.round(Number(form.dailyCapHours) * 60)
       });
       apply(res.data.data);
       setPinNote('');
@@ -188,14 +185,8 @@ const AttendancePolicyPanel = () => {
           </fieldset>
 
           <fieldset className="space-y-4">
-            <legend className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Office network</legend>
-            <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-gray-300" checked={form.ipCheckEnabled} onChange={set('ipCheckEnabled')} />
-              <span>Also verify anyone on the office network, even when GPS fails. Switch this on only if the office has a fixed (static) public IP address.</span>
-            </label>
-            <Field id="att-ips" label="Office IP addresses (one per line)" help={`Your current IP is ${policy.yourIp || 'unknown'}. It is the office address only if you are on the office Wi-Fi now.`}>
-              <textarea id="att-ips" rows={3} className="input" value={form.officeIps} onChange={set('officeIps')} aria-describedby="att-ips-help" />
-            </Field>
+            <legend className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Daily hours</legend>
+            <Field id="att-cap" label="Most hours one day counts" help="Time beyond this is shown as extra time and is not added to the hours."><input id="att-cap" type="number" min="1" max="24" step="0.5" className="input sm:max-w-xs" value={form.dailyCapHours} onChange={set('dailyCapHours')} aria-describedby="att-cap-help" /></Field>
           </fieldset>
 
           <section className="space-y-1 text-sm">

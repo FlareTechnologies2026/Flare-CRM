@@ -14,7 +14,7 @@ import { formatKey, monthLabel, personName, todayKey } from '../leaves/leaveUtil
 import { AUTO_CHECK_OUT, WEEKDAYS, extraText, formatMinutes, formatTime, punchResult, requestError, shiftDay, shiftMonth, weekdayIndex } from './attendanceUtils';
 
 const COLUMNS = [
-  ['present', 'Present'], ['wfh', 'WFH'], ['late', 'Late'], ['leftEarly', 'Left early'], ['missedCheckOut', 'Missed check-out'],
+  ['present', 'Present'], ['wfh', 'WFH'], ['late', 'Late'], ['leftEarly', 'Left early'], ['autoCheckedOut', 'Auto check-outs'],
   ['absent', 'Absent'], ['onLeave', 'On leave'], ['unverified', 'Unverified']
 ];
 const about = (p) => [p.workMode === 'remote' && 'Remote', !p.user.isActive && 'No longer active'].filter(Boolean).join(' · ');
@@ -29,6 +29,16 @@ const rangeProblem = ({ from, to }) => {
   if (from > to) return 'The From date must not be after the To date.';
   if (daysIn(from, to) > MAX_RANGE_DAYS) return `Choose a range of up to ${MAX_RANGE_DAYS} days.`;
   return '';
+};
+
+const presets = () => {
+  const today = todayKey();
+  const last = shiftDay(`${today.slice(0, 7)}-01`, -1);
+  return [
+    ['This week', { from: shiftDay(today, -weekdayIndex(today)), to: today }],
+    ['Last 7 days', { from: shiftDay(today, -6), to: today }],
+    ['Last month', { from: `${last.slice(0, 7)}-01`, to: last }]
+  ];
 };
 
 // `period` is what the server is asked for: { month } or { from, to }
@@ -65,7 +75,7 @@ const PersonDays = ({ person, period, onClose }) => {
               <StatusChips day={d} />
               {d.minutes != null && <span className="ml-auto tabular-nums text-gray-700 dark:text-gray-300">{formatMinutes(d.minutes)}</span>}
             </div>
-            {d.checkIn && <p className="break-words text-xs text-gray-500 dark:text-gray-400">{[punchText('In', d.checkIn, d.mode), d.autoCheckOut ? `Out ${AUTO_CHECK_OUT}` : punchText('Out', d.checkOut, d.mode), extraText(d)].filter(Boolean).join(' · ')}</p>}
+            {d.checkIn && <p className="break-words text-xs text-gray-500 dark:text-gray-400">{[punchText('In', d.checkIn, d.mode), d.autoCheckOut && !d.checkOut ? `Out ${AUTO_CHECK_OUT}` : punchText('Out', d.checkOut, d.mode), extraText(d)].filter(Boolean).join(' · ')}</p>}
           </li>
         ))}
       </ul>
@@ -128,6 +138,7 @@ const TeamReport = ({ startDate, canExport }) => {
         <div className={`flex flex-wrap gap-1 sm:gap-2 ${view === 'month' ? 'items-center' : 'items-end'}`}>
           {view === 'range' ? (
             <>
+              {presets().map(([label, value]) => <button key={label} type="button" className="btn btn-secondary !py-1.5" onClick={() => setRange({ from: value.from < startDate && startDate <= value.to ? startDate : value.from, to: value.to })}>{label}</button>)}
               <h2 id="report-title" className="sr-only" aria-live="polite">{problem ? 'Date range' : periodLabel(period)}</h2>
               {[['from', 'From'], ['to', 'To']].map(([key, label]) => (
                 <div key={key}>
@@ -154,7 +165,7 @@ const TeamReport = ({ startDate, canExport }) => {
               <>
                 <div className="hidden overflow-x-auto xl:block">
                   <Table>
-                    <TableHead><TableRow>{['Person', ...COLUMNS.map(([, label]) => label), 'Hours', 'Of which extra time'].map((h) => <TableHeader key={h} className="!whitespace-normal !px-3">{h}</TableHeader>)}</TableRow></TableHead>
+                    <TableHead><TableRow>{['Person', ...COLUMNS.map(([, label]) => label), 'Hours', 'Extra time (not counted)'].map((h) => <TableHeader key={h} className="!whitespace-normal !px-3">{h}</TableHeader>)}</TableRow></TableHead>
                     <TableBody>
                       {people.map((p) => (
                         <TableRow key={p.user._id}>
@@ -193,7 +204,7 @@ const TeamReport = ({ startDate, canExport }) => {
             )}
           </Card>
         )}
-        <p className="text-xs text-gray-500 dark:text-gray-400">Present includes WFH days. Hours include work on days off and on leave. A past day with a missed check-out counts as 9 hours. Extra time is time at the office after the working day ends; it is already in the hours and is not overtime. Choose a person to see their days.</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">Present includes WFH days. Days off and leave count no hours. Someone who does not check out is checked out automatically when the working day ends. A day counts up to the daily limit; extra time is anything beyond it and is not added to the hours. Choose a person to see their days.</p>
       </section>
       {!problem && (
         <FlaggedPunches from={flags.from} to={flags.to}

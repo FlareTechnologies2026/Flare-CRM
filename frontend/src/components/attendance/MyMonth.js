@@ -8,7 +8,7 @@ import { AUTO_CHECK_OUT, STATUS, TAG, WEEKDAYS, extraText, formatMinutes, format
 
 // The days a correction can still be asked for, and the ones that clearly need it
 const canCorrect = (day, { today, startDate, windowDays }) => day.date >= startDate && day.date <= today && day.date >= shiftDay(today, -windowDays) && day.status !== 'upcoming';
-const needsCorrection = (day) => day.status === 'absent' || day.tags.includes('missed_check_out');
+const needsCorrection = (day) => day.status === 'absent' || day.tags.includes('auto_checked_out');
 
 const LEGEND = ['present', 'absent', 'on_leave', 'day_off'];
 
@@ -72,11 +72,11 @@ const MyMonth = ({ refreshKey, startDate, windowDays, onCorrect }) => {
           <div className={`space-y-4 transition-opacity ${state.loading ? 'opacity-60' : ''}`}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-8">
               <Total label="Hours worked" value={formatMinutes(totals.minutes)} />
-              <Total label="Of which extra time" value={formatMinutes(totals.extraMinutes)} />
+              <Total label="Extra time (not counted)" value={formatMinutes(totals.extraMinutes)} />
               <Total label="Days present" value={totals.present} />
               <Total label="Late" value={totals.late} />
               <Total label="Left early" value={totals.leftEarly} />
-              <Total label="Missed check-out" value={totals.missedCheckOut} />
+              <Total label="Auto check-outs" value={totals.autoCheckedOut} />
               <Total label="Absent" value={totals.absent} />
               <Total label="On leave" value={totals.onLeave} />
             </dl>
@@ -120,8 +120,8 @@ const MyMonth = ({ refreshKey, startDate, windowDays, onCorrect }) => {
                   {day.checkIn && (
                     <>
                       <PunchDetail label="In" punch={day.checkIn} mode={day.mode} />
-                      <PunchDetail label="Out" punch={day.checkOut} mode={day.mode} auto={day.autoCheckOut} />
-                      <p className="text-gray-600 dark:text-gray-400">{day.autoCheckOut ? `${formatMinutes(day.minutes)} counted, because there was no check-out.` : day.minutes != null ? `${formatMinutes(day.minutes)} worked${extraText(day) ? `, ${extraText(day)}` : ''}` : day.date < today ? 'No check-out was recorded, so the hours are unknown.' : 'Still checked in.'}</p>
+                      <PunchDetail label="Out" punch={day.checkOut} mode={day.mode} auto={day.autoCheckOut && !day.checkOut} />
+                      <p className="text-gray-600 dark:text-gray-400">{day.status === 'on_leave' || day.status === 'day_off' ? 'Hours are not counted on a day off or leave.' : day.autoCheckOut ? `${formatMinutes(day.minutes)} counted, with an automatic check-out.` : day.minutes != null ? `${formatMinutes(day.minutes)} worked${extraText(day) ? `, ${extraText(day)}` : ''}` : day.date < today ? 'No check-out was recorded, so the hours are unknown.' : 'Still checked in.'}</p>
                     </>
                   )}
                   {onCorrect && canCorrect(day, { today, startDate, windowDays }) && (

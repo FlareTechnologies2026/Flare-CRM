@@ -62,7 +62,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
   const busy = useRef(false);
   const [, tick] = useState(0);
 
-  const running = !!today?.checkIn && !today?.checkOut;
+  const running = !!today?.checkIn && !today?.checkOut && today?.status !== 'on_leave' && today?.status !== 'day_off';
   useEffect(() => {
     if (!running) return undefined;
     const id = setInterval(() => tick((n) => n + 1), 15000);
@@ -118,7 +118,7 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
         <CheckCircleIcon className="h-5 w-5" aria-hidden="true" /> Done for today
       </span>
     );
-  } else if (today.started && canMark) {
+  } else if (today.next && canMark) {
     button = (
       <button type="button" onClick={start} disabled={!!step} className={compact
           ? 'inline-flex items-center gap-2 text-base font-semibold text-ink underline-offset-4 hover:underline disabled:opacity-50 dark:text-white'
@@ -147,11 +147,14 @@ const TodayCard = ({ canMark, compact = false, onPunched }) => {
             )}
             <PunchLine label="Checked in" field="checkIn" punch={today.checkIn} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
             <PunchLine label="Checked out" field="checkOut" punch={today.checkOut} mode={today.mode} canMark={canMark} onSaved={setToday} plain={compact} />
-            {extraText(today) && <p className="text-sm text-gray-600 dark:text-gray-400">Your time today {extraText(today)}.</p>}
+            {extraText(today) && <p className="text-sm text-gray-600 dark:text-gray-400">{extraText(today)}.</p>}
+            {today.checkOut?.auto && <p className="text-sm text-gray-600 dark:text-gray-400">Checked out at {formatClock(today.workEnd)} (automatic).</p>}
+            {today.started && today.dayEnded && !today.checkIn && today.status === 'absent' && <p className="text-sm text-gray-600 dark:text-gray-400">The working day ended at {formatClock(today.workEnd)}.</p>}
+            {today.status === 'day_off' && !today.checkIn && <p className="text-sm text-gray-600 dark:text-gray-400">Day off today.</p>}
             {today.status === 'on_leave' && !today.checkIn && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">You are on approved leave today. Check in only if you are working.</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">You are on approved leave today.</p>
             )}
-            {today.started && !today.checkIn && today.status !== 'day_off' && today.status !== 'on_leave' && (
+            {today.started && today.next === 'check_in' && (
               <p className="text-sm text-gray-600 dark:text-gray-400">Working hours are {formatClock(today.workStart)} to {formatClock(today.workEnd)}, with {today.graceMinutes} minutes of grace.</p>
             )}
           </div>
