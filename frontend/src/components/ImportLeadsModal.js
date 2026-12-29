@@ -215,14 +215,14 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
       {step === 2 && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-            <div className="rounded-2xl bg-green-50 dark:bg-green-900/20 p-3"><p className="text-2xl font-bold text-green-800 dark:text-green-300">{review.valid.length}</p><p className="text-green-900 dark:text-green-200">ready to import</p></div>
-            <div className="rounded-2xl bg-red-50 dark:bg-red-900/20 p-3"><p className="text-2xl font-bold text-red-800 dark:text-red-300">{review.rejected.length}</p><p className="text-red-900 dark:text-red-200">will be rejected</p></div>
-            <div className="rounded-2xl bg-amber-50 dark:bg-amber-900/20 p-3"><p className="text-2xl font-bold text-amber-900 dark:text-amber-300">{review.repeats.length}</p><p className="text-amber-900 dark:text-amber-200">repeated inside the file</p></div>
+            <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3"><p className="text-2xl font-bold text-green-800 dark:text-green-300">{review.valid.length}</p><p className="text-green-900 dark:text-green-200">ready to import</p></div>
+            <div className="rounded-lg bg-red-50 dark:bg-red-900/20 p-3"><p className="text-2xl font-bold text-red-800 dark:text-red-300">{review.rejected.length}</p><p className="text-red-900 dark:text-red-200">will be rejected</p></div>
+            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3"><p className="text-2xl font-bold text-amber-900 dark:text-amber-300">{review.repeats.length}</p><p className="text-amber-900 dark:text-amber-200">repeated inside the file</p></div>
           </div>
           {review.rejected.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Rejected rows</h3>
-              <div className="max-h-56 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
+              <div className="max-h-56 overflow-auto rounded-lg border border-red-200 dark:border-red-800">
                 <table className="min-w-full text-sm">
                   <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0"><tr className="text-left text-red-900 dark:text-red-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Why</th></tr></thead>
                   <tbody className="divide-y divide-red-100 dark:divide-red-900/40">
@@ -237,7 +237,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
               Possible duplicates inside the file: {review.repeats.slice(0, 6).map((r) => `row ${r.row} repeats row ${r.with} (${r.field})`).join(', ')}{review.repeats.length > 6 ? '...' : ''}. They are still imported, and flagged afterwards. Duplicates of leads already in the CRM are reported once the import finishes.
             </p>
           )}
-          <div className="max-h-56 overflow-auto rounded-2xl border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <div className="max-h-56 overflow-auto rounded-lg border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
             <table className="min-w-full text-sm">
               <caption className="sr-only">Rows ready to import</caption>
               <thead className="sticky top-0 bg-[#f3f5f9] dark:bg-[#15171d]"><tr className="text-left text-gray-700 dark:text-gray-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Company</th><th scope="col" className="px-3 py-2">Email</th><th scope="col" className="px-3 py-2">Source</th></tr></thead>
@@ -268,7 +268,7 @@ const ImportLeadsModal = ({ isOpen, onClose, onComplete, services = [], me }) =>
           </p>
           {result.duplicates.length > 0 && <p className="text-sm text-amber-900 dark:text-amber-200">Possible duplicates were imported and flagged. Use the "Possible duplicate" filter on the Leads page to review them.</p>}
           {result.rejected.length > 0 && (
-            <div className="max-h-56 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
+            <div className="max-h-56 overflow-auto rounded-lg border border-red-200 dark:border-red-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0"><tr className="text-left text-red-900 dark:text-red-200"><th scope="col" className="px-3 py-2">Row</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Why</th></tr></thead>
                 <tbody className="divide-y divide-red-100 dark:divide-red-900/40">

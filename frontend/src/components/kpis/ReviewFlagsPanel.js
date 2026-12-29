@@ -49,7 +49,7 @@ const ReviewFlagsPanel = ({ user }) => {
   };
 
   return (
-    <section aria-labelledby="rf-title" className="glass rounded-3xl p-5">
+    <section aria-labelledby="rf-title" className="glass rounded-lg p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="rf-title" className="text-lg font-semibold text-gray-900 dark:text-white">Review recommendations</h2>

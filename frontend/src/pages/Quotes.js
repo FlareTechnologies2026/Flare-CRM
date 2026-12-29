@@ -41,8 +41,7 @@ const Quotes = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Quotes</h1>
-          <p className="text-gray-500 dark:text-gray-400">Manage quotations and proposals</p>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Quotes</h1>
         </div>
         <button onClick={() => navigate('/quotes/new')} className="btn btn-primary mt-4 sm:mt-0">
           <PlusIcon className="h-5 w-5 mr-2" />
@@ -55,7 +54,7 @@ const Quotes = () => {
           <div className="relative max-w-md">
             <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && fetchQuotes()}

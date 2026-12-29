@@ -257,7 +257,7 @@ const Leads = () => {
       ) : (
         <>
           {duplicates && (
-            <div role="status" className="flex items-start justify-between gap-3 rounded-3xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+            <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
               <div>
                 <p className="font-semibold">{duplicates.name} was saved, but it may already be in the CRM:</p>
                 <ul className="list-disc pl-5 mt-1">

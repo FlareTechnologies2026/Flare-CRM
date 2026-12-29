@@ -25,6 +25,19 @@ export const TAG = {
   wfh_day: { label: 'WFH day', variant: 'info' }
 };
 
+// Live status -> label and dot colour (always shown next to the words)
+export const LIVE_STATUS = {
+  available: { label: 'Available', dot: 'bg-emerald-500' },
+  away: { label: 'Away', dot: 'bg-amber-500' },
+  on_call: { label: 'On a call', dot: 'bg-blue-500' },
+  in_meeting: { label: 'In a meeting', dot: 'bg-purple-500' },
+  do_not_disturb: { label: 'Do not disturb', dot: 'bg-red-500' },
+  checked_out: { label: 'Checked out', dot: 'bg-gray-400 dark:bg-gray-500' }
+};
+
+// What the Out time reads when the day was closed for someone who forgot to check out
+export const AUTO_CHECK_OUT = '12:00 am (automatic)';
+
 export const REQUEST_LABEL = { wfh: 'Work from home', correction: 'Correction' };
 // The server's own words, including the first field that did not pass its checks
 export const requestError = (err, fallback) => err.response?.data?.errors?.[0]?.message || errorMessage(err, fallback);
@@ -43,6 +56,8 @@ const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour:
 export const istClock = (date) => clock.format(date);
 
 export const formatMinutes = (minutes) => (minutes == null ? '—' : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} m`);
+// Time at the office after the working day. Already part of the hours, and never overtime. '' when there is none.
+export const extraText = (day) => (day.extraMinutes > 0 ? `includes ${formatMinutes(day.extraMinutes)} extra time` : '');
 export const formatDistance = (meters) => (meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`);
 
 // The result of one punch in words. `mode` is the day's mode (office, remote or wfh).

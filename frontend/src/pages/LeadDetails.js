@@ -98,8 +98,8 @@ const LeadDetails = () => {
     return (
       <div className="space-y-4" aria-busy="true" aria-label="Loading lead">
         <div className="h-10 w-1/2 rounded-full bg-white/60 dark:bg-white/[0.06] animate-pulse" />
-        <div className="h-24 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6"><div className="lg:col-span-2 h-96 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" /><div className="h-96 rounded-3xl bg-white/60 dark:bg-white/[0.06] animate-pulse" /></div>
+        <div className="h-24 rounded-lg bg-white/60 dark:bg-white/[0.06] animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6"><div className="lg:col-span-2 h-96 rounded-lg bg-white/60 dark:bg-white/[0.06] animate-pulse" /><div className="h-96 rounded-lg bg-white/60 dark:bg-white/[0.06] animate-pulse" /></div>
       </div>
     );
   }
@@ -167,7 +167,7 @@ const LeadDetails = () => {
         <div className="flex items-start gap-3 min-w-0">
           <button type="button" onClick={() => navigate('/leads')} aria-label="Back to leads" className="mt-1 p-2 -ml-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 rounded"><ArrowLeftIcon className="h-6 w-6" /></button>
           <div className="min-w-0 space-y-2">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white break-words">{lead.fullName || lead.company}</h1>
+            <h1 className="text-3xl font-medium text-gray-900 dark:text-white break-words">{lead.fullName || lead.company}</h1>
             <p className="text-gray-700 dark:text-gray-300 flex flex-wrap items-center gap-2">
               {lead.entityType !== 'company' && <span>{lead.company}</span>}
               <CategoryBadge value={lead.category} />
@@ -188,7 +188,7 @@ const LeadDetails = () => {
 
       {/* Read-only explanation, never a silent no-op */}
       {!canEdit && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/80 bg-white/70 px-5 py-3 text-sm text-gray-800 backdrop-blur dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-gray-100">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/80 bg-white/70 px-5 py-3 text-sm text-gray-800 backdrop-blur dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-gray-100">
           <span className="flex items-center gap-2">
             <LockClosedIcon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
             {owner ? `Only ${personName(owner)} or a superadmin can edit this lead.` : 'This lead has no owner yet. Assign it before making other changes.'}
@@ -203,7 +203,7 @@ const LeadDetails = () => {
       )}
 
       {duplicates.length > 0 && (
-        <div role="status" className="rounded-3xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           <p className="font-semibold">Possible duplicates</p>
           <ul className="mt-1 space-y-1">
             {duplicates.map((d) => (

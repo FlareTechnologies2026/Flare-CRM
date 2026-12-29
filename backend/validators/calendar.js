@@ -13,6 +13,15 @@ const externalParticipant = Joi.object({
   email: Joi.string().trim().max(254).when('sourceType', { is: 'manual', then: Joi.required(), otherwise: Joi.optional() })
 });
 
+// The month and day views. The service checks the dates itself; `user` narrows the view to one person's meetings.
+const viewQuery = Joi.object({
+  year: Joi.any(),
+  month: Joi.any(),
+  date: Joi.any(),
+  tz: Joi.any(),
+  user: objectId.allow('').messages({ '*': 'Choose a valid person' })
+});
+
 const createMeeting = Joi.object({
   title: Joi.string().trim().min(1).max(200).required().messages({ 'any.required': 'Event title is required', 'string.empty': 'Event title is required' }),
   startTime: Joi.date().iso().required().messages({ 'any.required': 'Start time is required', 'date.base': 'Enter a valid start time', 'date.format': 'Enter a valid start time' }),
@@ -46,4 +55,4 @@ const updateMeeting = Joi.object({
   board: objectId.allow(null, '')
 }).min(1);
 
-module.exports = { createMeeting, updateMeeting };
+module.exports = { viewQuery, createMeeting, updateMeeting };

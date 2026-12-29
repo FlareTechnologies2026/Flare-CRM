@@ -60,7 +60,7 @@ const Expenses = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Expenses</h1>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Expenses</h1>
         <div className="flex flex-row items-center gap-3">
           <input id="exp-month" type="month" aria-label="Budget month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="input !w-44 !py-2 !text-sm" />
           {can(user, 'expenses.create') && (

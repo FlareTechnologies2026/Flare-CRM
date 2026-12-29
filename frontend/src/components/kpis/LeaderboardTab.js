@@ -89,7 +89,7 @@ const LeaderboardTab = ({ user, can, children }) => {
         </div>
         <details className="text-sm text-gray-600 dark:text-gray-300">
           <summary className="cursor-pointer select-none text-primary-700 dark:text-primary-300">How points work</summary>
-          <div className="glass mt-2 max-w-xl space-y-1 rounded-3xl p-3 text-xs leading-relaxed">
+          <div className="glass mt-2 max-w-xl space-y-1 rounded-lg p-3 text-xs leading-relaxed">
             <p>Each KPI earns its achievement against target: 80% of target = 80 points, up to {data?.rules.pointsCap ?? 120}. For “lower is better” KPIs it is inverted.</p>
             <p>While a period is running, a KPI that builds up is judged against where it should be by today, like its status.</p>
             <p>Updating a value replaces it, so updating more often earns nothing extra. A manual KPI that is never reported scores 0 once its period ends.</p>
@@ -98,13 +98,13 @@ const LeaderboardTab = ({ user, can, children }) => {
         </details>
       </div>
 
-      {loading && !data && <div className="h-40 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
+      {loading && !data && <div className="h-40 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
 
       {data && (
         <>
           {/* My standing */}
-          <section aria-labelledby="lb-me" className="glass rounded-3xl p-5">
+          <section aria-labelledby="lb-me" className="glass rounded-lg p-5">
             <h2 id="lb-me" className="text-sm font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">My standing · {data.month.label}</h2>
             {me ? (
               <>
@@ -137,7 +137,7 @@ const LeaderboardTab = ({ user, can, children }) => {
               <>
               <ol className="stagger-children space-y-2 md:hidden">
                 {data.rows.map((p) => (
-                  <li key={p.user} className={`glass flex items-center gap-3 rounded-3xl p-3 ${p.user === myId ? 'ring-2 ring-ink/20 dark:ring-white/30' : ''}`}>
+                  <li key={p.user} className={`glass flex items-center gap-3 rounded-lg p-3 ${p.user === myId ? 'ring-2 ring-ink/20 dark:ring-white/30' : ''}`}>
                     <span className="w-8 text-center text-lg font-semibold text-ink dark:text-white">{p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}</span>
                     <AvatarStack people={[{ _id: p.user, firstName: p.firstName, lastName: p.lastName }]} size="sm" />
                     <span className="min-w-0 flex-1">
@@ -148,7 +148,7 @@ const LeaderboardTab = ({ user, can, children }) => {
                   </li>
                 ))}
               </ol>
-              <div className="glass hidden overflow-x-auto rounded-3xl md:block">
+              <div className="glass hidden overflow-x-auto rounded-lg md:block">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 dark:bg-gray-900/40">
                     <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
@@ -200,7 +200,7 @@ const LeaderboardTab = ({ user, can, children }) => {
           {data.canViewAll && data.unranked.length > 0 && (
             <section aria-labelledby="lb-unranked">
               <h2 id="lb-unranked" className="mb-2 text-sm font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Not ranked ({data.unranked.length})</h2>
-              <ul className="glass divide-y divide-gray-100 rounded-3xl text-sm dark:divide-gray-700">
+              <ul className="glass divide-y divide-gray-100 rounded-lg text-sm dark:divide-gray-700">
                 {data.unranked.map((p) => (
                   <li key={p.user} className="flex flex-wrap justify-between gap-2 px-4 py-2">
                     <span className="text-gray-900 dark:text-white">{fullName(p)} <span className="text-gray-400">· {jobRoleLabel(p.jobRole) || 'No job role'}</span></span>

@@ -269,7 +269,7 @@ const ExpensesTab = ({ user, users, categories, refreshKey, onEdit, onChanged })
 
         {/* Phones: one card per expense, so amount, status and actions are never hidden behind a sideways scroll */}
         <div className="md:hidden divide-y divide-gray-200 dark:divide-gray-700">
-          {state.loading && Array.from({ length: 3 }).map((_, i) => <div key={`m-sk-${i}`} className="p-4"><div className="h-12 rounded-2xl bg-white/70 dark:bg-white/[0.06] animate-pulse" /></div>)}
+          {state.loading && Array.from({ length: 3 }).map((_, i) => <div key={`m-sk-${i}`} className="p-4"><div className="h-12 rounded-lg bg-white/70 dark:bg-white/[0.06] animate-pulse" /></div>)}
           {!state.loading && state.error && (
             <div className="p-6 text-center text-sm">
               <p className="text-red-600 dark:text-red-400" role="alert">{state.error}</p>

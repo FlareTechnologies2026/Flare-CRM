@@ -7,7 +7,7 @@ const Leave = require('../models/Leave');
 const User = require('../models/User');
 const WfhDeclaration = require('../models/WfhDeclaration');
 const { fail, getPolicy, modeFor } = require('./attendance');
-const { isWfhDay } = require('./attendanceWfh');
+const { isWfhDay, isWfhSaturday } = require('./attendanceWfh');
 const { isWorkingDay } = require('../utils/leaveDays');
 const { todayKey, addDays, istDayRange, keyToStoredDate } = require('../utils/istDate');
 
@@ -197,6 +197,7 @@ async function declareWfh({ actor, date, scope, users, reason, now = new Date() 
   if (date < todayKey(now)) throw fail('A WFH day cannot be in the past.', 400, 'PAST_DATE');
   if (date < policy.startDate) throw fail('Attendance has not started on that day.', 400, 'BEFORE_START');
   if (!isWorkingDay(date)) throw fail('That day is a Sunday or a company holiday.', 400, 'DAY_OFF');
+  if (isWfhSaturday(date)) throw fail('Saturdays are already work from home for everyone.', 409, 'ALREADY_DECLARED');
   const ids = scope === 'users' ? [...new Set(users.map(String))] : [];
   if (ids.length && (await User.countDocuments({ _id: { $in: ids }, isActive: true, isServiceAccount: { $ne: true } })) !== ids.length) {
     throw fail('One of these people is not an active team member.', 400, 'UNKNOWN_PERSON');

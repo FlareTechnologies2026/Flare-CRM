@@ -125,5 +125,5 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
 }
 
 export function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-2xl bg-white/60 dark:bg-white/[0.06] ${className}`} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.06] ${className}`} aria-hidden="true" />;
 }

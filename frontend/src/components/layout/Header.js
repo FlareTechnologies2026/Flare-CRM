@@ -1,14 +1,15 @@
 import React, { Fragment } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Menu, Transition } from '@headlessui/react';
-import { LayoutGroup, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Bars3Icon, ArrowRightOnRectangleIcon, UserCircleIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useJobRoles } from '../../context/JobRolesContext';
-import { navFor, isActivePath, roleLabelFor, initialsOf } from './navItems';
+import { navFor, roleLabelFor, initialsOf } from './navItems';
+import TopNav from './TopNav';
 
-// The top bar: brand, the main sections as pills (the active one is a black pill that slides between them), the light /
+// The top bar: brand, the main sections (TopNav, with its sliding underline), the light /
 // dark switch and the profile menu. On phones the sections move to the bottom bar and the menu button opens
 // the full list (Sidebar).
 const spring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 };
@@ -33,24 +34,7 @@ const Header = ({ onMenuClick }) => {
         </NavLink>
 
         {/* Main sections */}
-        <LayoutGroup id="top-nav">
-          <nav aria-label="Main" className="mx-auto hidden min-w-0 lg:block">
-            <ul className="flex items-center gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none]">
-              {primary.map((item) => {
-                const active = isActivePath(pathname, item.href);
-                return (
-                  <li key={item.href} className="relative">
-                    <NavLink to={item.href} title={item.name} aria-current={active ? 'page' : undefined}
-                      className={`relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${active ? 'text-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-400 dark:hover:text-white'}`}>
-                      {active && <motion.span layoutId="nav-pill" transition={spring} className="absolute inset-0 -z-10 rounded-full bg-ink shadow-pill dark:bg-white" />}
-                      {item.short || item.name}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        </LayoutGroup>
+        <TopNav items={primary} pathname={pathname} />
 
         <div className="ml-auto flex flex-shrink-0 items-center gap-2 lg:ml-0">
           {/* Light / dark: two circles, the current one filled */}

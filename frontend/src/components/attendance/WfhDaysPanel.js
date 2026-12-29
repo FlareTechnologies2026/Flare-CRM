@@ -64,7 +64,7 @@ const WfhDaysPanel = () => {
     <Card>
       <CardHeader>
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Work-from-home days</h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400">On these days people still check in, but their location is not checked. The people covered are told by email, also when a day is removed.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">On these days people still check in, but their location is not checked. The people covered are told by email, also when a day is removed. Working Saturdays are already work from home for everyone.</p>
       </CardHeader>
       <CardBody>
         <div className="max-w-2xl space-y-6">

@@ -1,7 +1,7 @@
 // Attendance rules as pure functions: the location check, the office network check and the status of a day. No database.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluatePunch, getDayStatus, haversineMeters, ipInList, normalizeIp, workedMinutes } = require('../utils/attendanceRules');
+const { evaluatePunch, extraMinutes, getDayStatus, haversineMeters, ipInList, normalizeIp, workedMinutes } = require('../utils/attendanceRules');
 const { POLICY_DEFAULTS } = require('../services/attendance');
 
 const OFFICE = { name: 'Office', lat: 12.9716, lng: 77.5946 };
@@ -106,7 +106,7 @@ test('hours are whole minutes, and unknown (never guessed) without a check-out',
 
 test('missed check-out: only once the day is over', () => {
   const past = status(DAY, rec('09:30:00'));
-  assert.deepEqual([past.status, past.tags, past.minutes], ['present', ['missed_check_out'], null]);
+  assert.deepEqual([past.status, past.tags, past.minutes, past.autoCheckOut], ['present', ['missed_check_out'], 540, true]);
   assert.deepEqual(status(DAY, rec('09:30:00'), ist(DAY, '23:59:59')).tags, []);
   assert.deepEqual(status(DAY, rec('09:30:00'), ist('2027-02-09', '00:00:00')).tags, ['missed_check_out']);
 });
@@ -167,4 +167,42 @@ test('a WFH day shows as WFH, with the same late rule; a remote day shows as pre
   const w = status(DAY, rec('10:00:00', '18:30:00', { mode: 'wfh' }));
   assert.deepEqual([w.status, w.tags], ['wfh', ['late']]);
   assert.deepEqual(status(DAY, rec('10:00:00', '18:30:00', { mode: 'remote' })).status, 'present');
+});
+
+test('automatic check-out: from 12:00 AM IST the day counts 9 hours, whenever the check-in was, and is never left early', () => {
+  const open = status(DAY, rec('09:30:00'), ist(DAY, '23:59:59.999'));
+  assert.deepEqual([open.minutes, open.autoCheckOut], [null, undefined]);
+  const closed = status(DAY, rec('09:30:00'), ist('2027-02-09', '00:00:00')); // still 8 February in UTC
+  assert.deepEqual([closed.minutes, closed.autoCheckOut], [540, true]);
+  const night = status(DAY, rec('23:59:00'));
+  assert.deepEqual([night.tags, night.minutes], [['late', 'missed_check_out'], 540]);
+  const real = status(DAY, rec('09:30:00', '10:30:00'));
+  assert.deepEqual([real.minutes, real.autoCheckOut, real.tags], [60, undefined, ['left_early']]);
+  assert.equal(status(DAY, null).autoCheckOut, undefined);
+});
+
+test('automatic check-out also counts on a day off and on leave, but not before attendance is tracked', () => {
+  const sunday = getDayStatus(user, '2027-02-14', { policy, now: later, record: { mode: 'office', checkIn: ok(ist('2027-02-14', '11:00:00')) } });
+  assert.deepEqual([sunday.status, sunday.tags, sunday.minutes, sunday.autoCheckOut], ['day_off', ['worked_day_off', 'missed_check_out'], 540, true]);
+  const leave = getDayStatus(user, DAY, { record: rec('11:00:00'), onLeave: true, policy, now: later });
+  assert.deepEqual([leave.status, leave.minutes, leave.autoCheckOut], ['on_leave', 540, true]);
+  const untracked = status(DAY, rec('09:30:00'), later, { startDate: null });
+  assert.deepEqual([untracked.minutes, untracked.autoCheckOut], [null, undefined]);
+});
+
+test('extra time: only office time after the end of the working day, with a real check-out', () => {
+  const day = '2027-02-08';
+  const p = { workEnd: '18:30' };
+  const r = (from, to, mode = 'office') => ({ mode, checkIn: { at: new Date(`${day}T${from}+05:30`) }, ...(to ? { checkOut: { at: new Date(`${day}T${to}+05:30`) } } : {}) });
+  const extra = (record, wfh) => extraMinutes(record, { date: day, wfh, policy: p });
+  assert.equal(extra(r('09:30:00', '18:30:59')), 0);
+  assert.equal(extra(r('09:30:00', '18:31:00')), 1);
+  assert.equal(extra(r('09:30:00', '20:00:00')), 90);
+  assert.equal(extra(r('19:00:00', '20:00:00')), 60); // came in after the working day
+  assert.equal(extra(r('09:30:00', '17:00:00')), 0);
+  assert.equal(extra(r('09:30:00', '20:00:00', 'remote')), 0);
+  assert.equal(extra(r('09:30:00', '20:00:00', 'wfh')), 0);
+  assert.equal(extra(r('09:30:00', '20:00:00'), true), 0);
+  assert.equal(extra(r('09:30:00')), 0);
+  assert.equal(extra(null), 0);
 });

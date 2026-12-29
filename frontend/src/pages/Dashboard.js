@@ -26,7 +26,7 @@ ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarEle
 const AdminDashboard = ({ data, user }) => (
   <div className="pb-6">
     <Greeting user={user} />
-    <div className="divide-y divide-slate-400 dark:divide-slate-600 [&>*]:py-5 [&>*:first-child]:pt-4 [&>*:last-child]:pb-0">
+    <div className="divide-y divide-black/20 dark:divide-white/40 [&>*]:py-5 [&>*:first-child]:pt-4 [&>*:last-child]:pb-0">
     {can(user, 'attendance.mark') && <TodayCard compact canMark />}
     <StatTiles stats={[
       { title: 'Total leads', value: data?.leads?.total || 0, sub: `+${data?.leads?.newThisMonth || 0} this month · ${data?.leads?.overdueFollowUps || 0} follow-ups overdue`, to: '/leads' },
@@ -46,7 +46,7 @@ const AdminDashboard = ({ data, user }) => (
 const EmployeeDashboard = ({ data, user, subtitle, theme }) => (
   <div className="pb-6">
     <Greeting user={user} />
-    <div className="divide-y divide-slate-400 dark:divide-slate-600 [&>*]:py-5 [&>*:first-child]:pt-4 [&>*:last-child]:pb-0">
+    <div className="divide-y divide-black/20 dark:divide-white/40 [&>*]:py-5 [&>*:first-child]:pt-4 [&>*:last-child]:pb-0">
     {can(user, 'attendance.mark') && <TodayCard compact canMark />}
     <StatTiles stats={[
       { title: 'Open cards', value: data?.cards?.openCards || 0, sub: 'assigned to you', to: '/boards' },
@@ -88,7 +88,7 @@ const Dashboard = () => {
       <div className="space-y-6" aria-hidden="true">
         <div className="h-10 w-72 animate-pulse rounded-full bg-white/60 dark:bg-white/[0.05]" />
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-md bg-white/60 dark:bg-white/[0.05]" />)}</div>
-        <div className="h-64 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />
+        <div className="h-64 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" />
       </div>
     );
   }

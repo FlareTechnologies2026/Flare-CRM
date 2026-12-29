@@ -22,7 +22,7 @@ const Progress = ({ rollup }) => (
 );
 
 const GoalCard = ({ g, jobRoleLabel, depth = 0 }) => (
-  <li style={{ marginLeft: `${Math.min(depth, 4) * 1.5}rem` }} className={`rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 ${depth ? 'border-l-4 border-l-primary-200 dark:border-l-primary-900' : ''}`}>
+  <li style={{ marginLeft: `${Math.min(depth, 4) * 1.5}rem` }} className={`rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#0d0d0d] ${depth ? 'border-l-4 border-l-primary-200 dark:border-l-primary-900' : ''}`}>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2">
@@ -76,7 +76,7 @@ const GoalsTab = ({ can }) => {
         </div>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-200">{error}</p>}
-      {!goals && !error && <div className="h-32 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
+      {!goals && !error && <div className="h-32 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />}
       {goals && goals.length === 0 && <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">No {status === 'all' ? '' : status} goals yet.</p>}
       {goals && goals.length > 0 && view === 'map' && <GoalMap goals={goals} jobRoleLabel={jobRoleLabel} />}
       {goals && goals.length > 0 && view === 'list' && (

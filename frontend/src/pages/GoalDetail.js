@@ -12,7 +12,7 @@ import ConfirmModal from '../components/expenses/ConfirmModal';
 import { CHECK_IN, CLOSED, goalState, Pill, personName } from '../components/goals/goalMeta';
 
 const Panel = ({ title, action, children }) => (
-  <section className="glass rounded-3xl p-5">
+  <section className="glass rounded-lg p-5">
     {(title || action) && <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>{action}</div>}
     {children}
   </section>
@@ -59,7 +59,7 @@ const GoalDetail = () => {
 
   const back = <Link to="/kpis?tab=goals" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400"><ArrowLeftIcon className="h-4 w-4" /> Goals</Link>;
   if (error) return <div className="space-y-4">{back}<p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-200">{error}</p></div>;
-  if (!g) return <div className="h-40 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />;
+  if (!g) return <div className="h-40 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" aria-hidden="true" />;
   const active = g.status === 'active';
 
   return (
@@ -68,7 +68,7 @@ const GoalDetail = () => {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{g.title}</h1>
+            <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{g.title}</h1>
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{g.level === 'company' ? 'Company goal' : `Team goal${g.jobRole ? ` · ${jobRoleLabel(g.jobRole)}` : ''}`}</span>
             <Pill meta={goalState(g)} />
             {g.checkInDue && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Check-in due</span>}

@@ -97,7 +97,7 @@ const LibraryTab = () => {
       )}
 
       {!defs && !error ? (
-        <div className="space-y-3" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-3xl bg-white/60 dark:bg-white/[0.05]" />)}</div>
+        <div className="space-y-3" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-white/60 dark:bg-white/[0.05]" />)}</div>
       ) : defs && SECTIONS.map((s) => {
         const list = sectionDefs(s.key);
         if (archived && list.length === 0) return null;
@@ -116,7 +116,7 @@ const LibraryTab = () => {
             ) : (
               <div className="space-y-2">
                 {list.map((d) => (
-                  <div key={d._id} className="glass flex flex-col gap-2 rounded-3xl p-4 sm:flex-row sm:items-center sm:gap-4">
+                  <div key={d._id} className="glass flex flex-col gap-2 rounded-lg p-4 sm:flex-row sm:items-center sm:gap-4">
                     <div className="min-w-0 sm:flex-1">
                       <p className="font-medium text-gray-900 dark:text-white">{d.name}</p>
                       <div className="mt-0.5"><SourceTag definition={d} description={metric(d.metricKey)?.description} showUpdated={false} /></div>

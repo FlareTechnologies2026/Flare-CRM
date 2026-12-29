@@ -1,3 +1,9 @@
+// Slate and gray words and lines read their colour from src/index.css, where light mode turns them black
+const fromVar = (name) => `rgb(var(${name}) / <alpha-value>)`;
+const shades = (kind, colour, list) => Object.fromEntries(list.map((n) => [n, fromVar(`--${kind}-${colour}-${n}`)]));
+const textShades = [300, 400, 500, 600, 700, 800];
+const lineShades = [100, 200, 300, 400];
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
@@ -60,6 +66,16 @@ module.exports = {
           800: '#8a2500',
           900: '#5c1800',
         },
+      },
+      textColor: {
+        slate: shades('text', 'slate', textShades),
+        gray: shades('text', 'gray', textShades),
+        ink: { muted: fromVar('--text-ink-muted') },
+      },
+      borderColor: {
+        slate: shades('line', 'slate', lineShades),
+        gray: shades('line', 'gray', lineShades),
+        ink: { line: fromVar('--line-ink') },
       },
       fontFamily: {
         sans: ['Roboto', 'system-ui', '-apple-system', 'sans-serif'],

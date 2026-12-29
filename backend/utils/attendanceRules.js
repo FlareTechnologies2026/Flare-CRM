@@ -6,6 +6,7 @@ const { getHoliday } = require('../services/holidays');
 const { todayKey, istDayRange } = require('./istDate');
 
 const EARTH_RADIUS_METERS = 6371000;
+const AUTO_CHECK_OUT_MINUTES = 540; // what a day counts when nobody checked out
 const rad = (deg) => (deg * Math.PI) / 180;
 
 // Great-circle distance in metres between two { lat, lng } points.
@@ -69,7 +70,17 @@ function workedMinutes(record) {
   return Math.max(0, Math.floor((new Date(record.checkOut.at) - new Date(record.checkIn.at)) / 60000));
 }
 
-// The status of one person's day: { status, tags, minutes, holiday? }. The first matching rule wins.
+// Whole minutes worked at the office after the end of the working day, or 0. For information only: they are already part of the
+// worked minutes and are never counted as overtime. A day from home or remote, or without a real check-out, has none.
+function extraMinutes(record, { date, wfh = false, policy }) {
+  if (wfh || !record || record.mode !== 'office' || !record.checkIn || !record.checkOut) return 0;
+  const end = istDayRange(date).start.getTime() + toMinutes(policy.workEnd) * 60000;
+  return Math.max(0, Math.floor((new Date(record.checkOut.at) - Math.max(end, new Date(record.checkIn.at))) / 60000));
+}
+
+// The status of one person's day: { status, tags, minutes, holiday?, autoCheckOut? }. The first matching rule wins.
+// A past day with a check-in and no check-out is closed automatically at 12:00 AM IST: it counts 9 hours and has
+// `autoCheckOut`. This is worked out here and never stored, so a corrected check-out simply replaces it.
 // `onLeave` is true when an approved leave covers the date (pending leave does not count). Callers get it, together with the
 // record, from loadDays in services/attendance.js, so no screen can forget the leave and call someone absent.
 // `wfh` is true when the person may work from home that day (an approved request or a declared day), even if that was decided
@@ -77,7 +88,9 @@ function workedMinutes(record) {
 function getDayStatus(user, date, { record, onLeave = false, wfh = false, policy, now = new Date() }) {
   const today = todayKey(now);
   const checkedIn = !!(record && record.checkIn);
-  const minutes = workedMinutes(record);
+  const autoCheckOut = checkedIn && !record.checkOut && date < today;
+  const minutes = autoCheckOut ? AUTO_CHECK_OUT_MINUTES : workedMinutes(record);
+  const auto = autoCheckOut ? { autoCheckOut } : {};
   const tags = [];
   const addPunchTags = () => {
     if (date < today && !record.checkOut) tags.push('missed_check_out');
@@ -87,11 +100,11 @@ function getDayStatus(user, date, { record, onLeave = false, wfh = false, policy
   if (!isWorkingDay(date)) {
     if (checkedIn) { tags.push('worked_day_off'); addPunchTags(); }
     const holiday = getHoliday(date);
-    return { status: 'day_off', tags, minutes, ...(holiday ? { holiday: holiday.name } : {}) };
+    return { status: 'day_off', tags, minutes, ...auto, ...(holiday ? { holiday: holiday.name } : {}) };
   }
   if (onLeave) {
     if (checkedIn) { tags.push('worked_on_leave'); addPunchTags(); }
-    return { status: 'on_leave', tags, minutes };
+    return { status: 'on_leave', tags, minutes, ...auto };
   }
   if (!policy.startDate || date < policy.startDate || (user.createdAt && date < todayKey(new Date(user.createdAt)))) {
     return { status: 'not_tracked', tags, minutes: null };
@@ -100,7 +113,7 @@ function getDayStatus(user, date, { record, onLeave = false, wfh = false, policy
     if (secondsInto(date, record.checkIn.at) > (toMinutes(policy.workStart) + policy.graceMinutes) * 60) tags.push('late');
     if (record.checkOut && secondsInto(date, record.checkOut.at) < toMinutes(policy.workEnd) * 60) tags.push('left_early');
     addPunchTags();
-    return { status: record.mode === 'wfh' || (wfh && record.mode === 'office') ? 'wfh' : 'present', tags, minutes };
+    return { status: record.mode === 'wfh' || (wfh && record.mode === 'office') ? 'wfh' : 'present', tags, minutes, ...auto };
   }
   if (wfh && date >= today) tags.push('wfh_day'); // planned; whether they worked is known once they check in
   if (date > today) return { status: 'upcoming', tags, minutes: null };
@@ -108,4 +121,4 @@ function getDayStatus(user, date, { record, onLeave = false, wfh = false, policy
   return { status: 'absent', tags: [], minutes: null };
 }
 
-module.exports = { haversineMeters, roundCoordinate, normalizeIp, ipInList, evaluatePunch, workedMinutes, getDayStatus, toMinutes };
+module.exports = { haversineMeters, roundCoordinate, normalizeIp, ipInList, evaluatePunch, workedMinutes, extraMinutes, getDayStatus, toMinutes };

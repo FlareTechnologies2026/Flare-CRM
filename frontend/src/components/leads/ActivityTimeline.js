@@ -92,7 +92,7 @@ export const ActivityComposer = ({ lead, canEdit, onAdded }) => {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 rounded-3xl border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]" aria-label="Log activity">
+    <form onSubmit={submit} noValidate className="space-y-4 rounded-lg border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]" aria-label="Log activity">
       <div role="radiogroup" aria-label="Activity type" className="flex w-fit flex-wrap gap-1 rounded-full border border-ink-line bg-white/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
         {MANUAL_TYPES.map(({ value, label, Icon }) => (
           <button

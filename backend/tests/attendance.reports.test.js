@@ -64,7 +64,7 @@ test('the report counts every kind of day, and agrees with the person\'s own mon
   const { totals } = rowOf(r, u.ann);
   assert.deepEqual(totals, {
     present: 6, wfh: 1, late: 1, leftEarly: 1, missedCheckOut: 1, unverified: 1, absent: 4, onLeave: 1, workedDaysOff: 1,
-    minutes: 540 + 510 + 450 + 540 + 120 + 540
+    minutes: 540 + 510 + 450 + 540 + 540 + 120 + 540, extraMinutes: 0
   });
   assert.deepEqual((await service.getMonth({ user: u.ann, month: '2027-02', now: NOW })).totals, totals);
   assert.equal(rowOf(r, u.bob).totals.absent, 11); // ten working days before today, plus nothing for today yet
@@ -99,8 +99,8 @@ test('the CSV has a row per person, decimal hours, and no formulas, coordinates 
   await User.updateOne({ _id: u.ann._id }, { $set: { firstName: '=SUM(A1)', lastName: 'Say "hi", Ann' } });
   const csv = reports.reportCsv(await report());
   const lines = csv.trimEnd().split('\r\n');
-  assert.equal(lines[0], '"Month","Person","Active","Work mode","Days present","Of which WFH","Late","Left early","Missed check-out","Absent","On leave","Days off worked","Unverified days","Hours worked"');
-  assert.ok(lines.includes('"2027-02","\'=SUM(A1) Say ""hi"", Ann","Yes","Office","6","1","1","1","1","4","1","1","1","45.00"'), csv);
+  assert.equal(lines[0], '"Month","Person","Active","Work mode","Days present","Of which WFH","Late","Left early","Missed check-out","Absent","On leave","Days off worked","Unverified days","Hours worked","Of which extra time (not overtime)"');
+  assert.ok(lines.includes('"2027-02","\'=SUM(A1) Say ""hi"", Ann","Yes","Office","6","1","1","1","1","4","1","1","1","54.00","0.00"'), csv);
   assert.equal(lines.length, 3);
   assert.doesNotMatch(csv, /12\.97|77\.59|@x\.com/);
 });
@@ -132,6 +132,67 @@ test('bad months, people and ranges are refused', async () => {
     assert.equal((await app.api('GET', `/attendance/${url}`, u.boss)).status, 400, url);
   }
   assert.equal((await app.api('GET', '/attendance/flags?from=2027-02-01&to=2027-02-28', u.manager)).status, 200);
+});
+
+// ---- a range of dates -------------------------------------------------------------------------------------------
+
+const range = (from, to, over = {}) => reports.getReport({ from, to, now: NOW, ...over });
+
+test('a range counts exactly its days, both ends included, across a month end', async () => {
+  await work(u.ann, '2027-02-27', '09:30:00', '18:30:00'); // a Saturday
+  await work(u.ann, '2027-03-01', '09:30:00', null); // no check-out
+  await work(u.ann, '2027-03-02', '09:30:00', '18:30:00'); // outside
+  const later = ist('2027-03-10', '12:00:00');
+  const r = await range('2027-02-27', '2027-03-01', { now: later, user: String(u.ann._id) });
+  assert.deepEqual([r.month, r.from, r.to, r.today], [null, '2027-02-27', '2027-03-01', '2027-03-10']);
+  assert.deepEqual(r.people[0].days.map((d) => [d.date, d.status, d.autoCheckOut]),
+    [['2027-02-27', 'wfh', false], ['2027-02-28', 'day_off', false], ['2027-03-01', 'present', true]]);
+  assert.deepEqual([r.people[0].totals.present, r.people[0].totals.wfh, r.people[0].totals.minutes], [2, 1, 1080]);
+  const month = await report();
+  assert.deepEqual([month.month, month.from, month.to], ['2027-02', '2027-02-01', '2027-02-28']);
+  // The same dates as a range give the same totals as the month
+  assert.deepEqual((await range('2027-02-01', '2027-02-28')).people, month.people);
+});
+
+test('a range lists who was there in it, and counts someone who left up to their last check-in', async () => {
+  await work(u.bob, '2027-02-02', '09:30:00', '18:30:00');
+  await User.updateOne({ _id: u.bob._id }, { $set: { isActive: false } });
+  const r = await range('2027-02-01', '2027-02-05');
+  assert.deepEqual([rowOf(r, u.bob).totals.present, rowOf(r, u.bob).totals.absent], [1, 1]);
+  assert.equal(rowOf(await range('2027-02-03', '2027-02-05'), u.bob), undefined);
+  await assert.rejects(range('2027-02-03', '2027-02-05', { user: String(u.bob._id) }), { statusCode: 404 });
+});
+
+test('range input: both ends, in order, at most 366 days, never with a month', async () => {
+  const status = async (url) => (await app.api('GET', `/attendance/${url}`, u.boss)).status;
+  for (const query of ['from=2027-02-01', 'to=2027-02-01', 'from=2027-02-02&to=2027-02-01', 'from=2027-02-30&to=2027-03-01',
+    'from=2027-2-1&to=2027-02-02', 'from=2027-01-01&to=2028-01-02', 'from=9999-12-01&to=9999-12-31', 'from=&to=',
+    'month=2027-02&from=2027-02-01&to=2027-02-02', 'month=2027-02&from=2027-02-01', 'month=2027-02&to=2027-02-01']) {
+    assert.equal(await status(`report?${query}`), 400, `report?${query}`);
+    assert.equal(await status(`report.csv?${query}`), 400, `report.csv?${query}`);
+  }
+  // 366 days, and a single day
+  assert.equal(await status('report?from=2027-01-01&to=2028-01-01'), 200);
+  assert.equal(await status('report?from=2027-02-01&to=2027-02-01'), 200);
+  const http = (await app.api('GET', `/attendance/report?from=2027-02-01&to=2027-02-05&user=${u.ann._id}`, u.manager)).body.data;
+  assert.deepEqual([http.month, http.from, http.to, http.people.length, http.people[0].days.length], [null, '2027-02-01', '2027-02-05', 1, 5]);
+  assert.equal((await app.api('GET', '/attendance/report?from=2027-02-01&to=2027-02-05', u.ann)).status, 403);
+});
+
+test('the CSV for a range has a Period column and the dates in its file name, and is audited', async () => {
+  await annsMonth();
+  const lines = reports.reportCsv(await range('2027-02-01', '2027-02-04')).trimEnd().split('\r\n');
+  assert.match(lines[0], /^"Period","Person",/);
+  assert.ok(lines.slice(1).every((l) => l.startsWith('"2027-02-01 to 2027-02-04",')), lines.join('\n'));
+  assert.ok(lines.some((l) => l.endsWith('"34.00","0.00"')), lines.join('\n')); // 9 + 8.5 + 7.5 + 9 (no check-out)
+  const exporter = await H.mkUser('exporter@x.com', { permissions: [...MANAGER, 'reports.export'] });
+  const res = await app.api('GET', '/attendance/report.csv?from=2027-02-01&to=2027-02-04', exporter);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-disposition'), /filename="attendance-2027-02-01_2027-02-04\.csv"/);
+  assert.match(res.text, /"Period"/);
+  assert.equal((await app.api('GET', '/attendance/report.csv?from=2027-02-01&to=2027-02-04', u.manager)).status, 403);
+  const [log] = await AuditLog.find({ action: 'export' }).lean();
+  assert.match(log.description, /for 2027-02-01 to 2027-02-04 \(\d+ people\)/);
 });
 
 // ---- unverified punches -----------------------------------------------------------------------------------------

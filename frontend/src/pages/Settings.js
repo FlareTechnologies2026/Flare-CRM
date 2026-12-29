@@ -23,8 +23,7 @@ const Settings = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
-        <p className="text-gray-500 dark:text-gray-400">System configuration and administration</p>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Settings</h1>
       </div>
 
       <Tab.Group selectedIndex={activeTab} onChange={setActiveTab}>
@@ -33,10 +32,10 @@ const Settings = () => {
             <Tab
               key={tab}
               className={({ selected }) =>
-                `px-4 py-2 text-sm font-medium leading-5 rounded-full transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
+                `border-b-2 py-2 text-sm font-semibold transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
                 ${selected
-                  ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink'
-                  : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'
+                  ? 'border-ink text-ink dark:border-white dark:text-white'
+                  : 'border-transparent text-slate-500 hover:text-ink dark:text-slate-400 dark:hover:text-white'
                 }`
               }
             >
@@ -141,7 +140,7 @@ const ServicesPanel = () => {
             {services.map((service) => (
               <div
                 key={service._id}
-                className="glass p-4 rounded-3xl transition-all hover:-translate-y-0.5 hover:shadow-lift group relative"
+                className="glass p-4 rounded-lg transition-all hover:-translate-y-0.5 hover:shadow-lift group relative"
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
@@ -444,7 +443,7 @@ const CurrencyPanel = () => {
           <h3 className="text-lg font-semibold">Exchange Rate Settings</h3>
         </CardHeader>
         <CardBody className="space-y-6">
-          <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-3xl p-4">
+          <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
             <p className="text-sm text-primary-900 dark:text-primary-100">
               Configure the USD to INR exchange rate for currency conversion across the application.
               All monetary values stored in the database are in USD and will be converted using this rate.
@@ -468,7 +467,7 @@ const CurrencyPanel = () => {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]">
+            <div className="rounded-lg border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]">
               <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Current Active Rate</h4>
               <div className="text-3xl font-bold text-primary-900 dark:text-accent-500">
                 1 USD = â‚¹{currentRate.toFixed(2)}
@@ -479,7 +478,7 @@ const CurrencyPanel = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <div className="rounded-lg border border-white/80 bg-white/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.03]">
             <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Conversion Examples</h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
               <div>
@@ -1020,7 +1019,7 @@ const McpAccessPanel = () => {
         <Modal isOpen onClose={() => setNewKey(null)} title="Copy this key now">
           <div className="space-y-3">
             <p className="text-sm text-gray-600 dark:text-gray-300">This is the only time the key is shown. Save it in the place you were told to (never in chat, email or the repository). If it is lost, revoke it and issue a new one.</p>
-            <code className="block break-all p-3 rounded-2xl bg-white/70 dark:bg-white/[0.05] text-xs">{newKey.key}</code>
+            <code className="block break-all p-3 rounded-lg bg-white/70 dark:bg-white/[0.05] text-xs">{newKey.key}</code>
             <div className="flex gap-2 justify-end">
               <button className="btn btn-secondary" onClick={copy}>Copy</button>
               <button className="btn btn-primary" onClick={() => setNewKey(null)}>I have saved it</button>

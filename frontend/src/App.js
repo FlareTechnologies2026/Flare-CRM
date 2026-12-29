@@ -74,13 +74,13 @@ const ProtectedRoute = ({ children, page, permission }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen"
-        style={{ background: '#000000' }}>
+        style={{ background: isDarkMode ? '#000000' : '#ffffff' }}>
         <div className="text-center">
           <div
             className="animate-spin rounded-full h-12 w-12 border-2 mx-auto mb-4"
             style={{ borderColor: theme?.accent || '#FF6B35', borderTopColor: 'transparent' }}
           />
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>Loading…</p>
+          <p className="text-sm" style={{ color: isDarkMode ? 'rgba(255,255,255,0.3)' : '#000000' }}>Loading…</p>
         </div>
       </div>
     );

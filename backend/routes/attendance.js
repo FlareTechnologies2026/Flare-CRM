@@ -2,9 +2,11 @@ const express = require('express');
 const router = express.Router();
 const { protect, checkPermission, superadminOnly } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
-const { exportLimiter, punchLimiter, attendanceRequestLimiter } = require('../middleware/rateLimiter');
+const { exportLimiter, punchLimiter, attendanceRequestLimiter, presenceLimiter } = require('../middleware/rateLimiter');
 const v = require('../validators/attendance');
 const c = require('../controllers/attendanceController');
+const presenceV = require('../validators/attendancePresence');
+const presence = require('../controllers/attendancePresenceController');
 
 // Service accounts are not people: they have no attendance.
 const peopleOnly = (req, res, next) => (req.user.isServiceAccount
@@ -15,6 +17,8 @@ router.use(protect, peopleOnly);
 
 router.get('/today', checkPermission('attendance.view'), c.getToday);
 router.get('/me', checkPermission('attendance.view'), validate(v.monthQuery, 'query'), c.getMyMonth);
+router.get('/live', checkPermission('attendance.view'), presence.getLive);
+router.put('/status', checkPermission('attendance.mark'), presenceLimiter, validate(presenceV.setStatus), presence.setStatus);
 router.get('/team', checkPermission('attendance.manage'), validate(v.teamQuery, 'query'), c.getTeam);
 router.get('/report', checkPermission('attendance.manage'), validate(v.reportQuery, 'query'), c.getReport);
 router.get('/report.csv', checkPermission('attendance.manage'), checkPermission('reports.export'), exportLimiter, validate(v.monthQuery, 'query'), c.exportReport);

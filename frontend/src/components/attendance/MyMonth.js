@@ -4,7 +4,7 @@ import { Card, CardBody, CardHeader } from '../common/Card';
 import StatusChips from './StatusChips';
 import { attendanceAPI } from '../../services/api';
 import { errorMessage, formatKey, monthLabel, todayKey } from '../leaves/leaveUtils';
-import { STATUS, TAG, WEEKDAYS, formatMinutes, formatTime, punchResult, shiftDay, shiftMonth, weekdayIndex } from './attendanceUtils';
+import { AUTO_CHECK_OUT, STATUS, TAG, WEEKDAYS, extraText, formatMinutes, formatTime, punchResult, shiftDay, shiftMonth, weekdayIndex } from './attendanceUtils';
 
 // The days a correction can still be asked for, and the ones that clearly need it
 const canCorrect = (day, { today, startDate, windowDays }) => day.date >= startDate && day.date <= today && day.date >= shiftDay(today, -windowDays) && day.status !== 'upcoming';
@@ -19,9 +19,9 @@ const Total = ({ label, value }) => (
   </div>
 );
 
-const PunchDetail = ({ label, punch, mode }) => (
+const PunchDetail = ({ label, punch, mode, auto = false }) => (
   <p className="text-gray-600 dark:text-gray-400">
-    <span className="font-medium text-gray-900 dark:text-white">{label} {formatTime(punch?.at)}</span>
+    <span className="font-medium text-gray-900 dark:text-white">{label} {auto ? AUTO_CHECK_OUT : formatTime(punch?.at)}</span>
     {punch && <> · {punchResult(punch, mode)}</>}
     {punch?.note && <> · “{punch.note}”</>}
   </p>
@@ -70,8 +70,9 @@ const MyMonth = ({ refreshKey, startDate, windowDays, onCorrect }) => {
         {state.error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{state.error} <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>Retry</button></p>}
         {data && (
           <div className={`space-y-4 transition-opacity ${state.loading ? 'opacity-60' : ''}`}>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-7">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-8">
               <Total label="Hours worked" value={formatMinutes(totals.minutes)} />
+              <Total label="Of which extra time" value={formatMinutes(totals.extraMinutes)} />
               <Total label="Days present" value={totals.present} />
               <Total label="Late" value={totals.late} />
               <Total label="Left early" value={totals.leftEarly} />
@@ -119,8 +120,8 @@ const MyMonth = ({ refreshKey, startDate, windowDays, onCorrect }) => {
                   {day.checkIn && (
                     <>
                       <PunchDetail label="In" punch={day.checkIn} mode={day.mode} />
-                      <PunchDetail label="Out" punch={day.checkOut} mode={day.mode} />
-                      <p className="text-gray-600 dark:text-gray-400">{day.minutes != null ? `${formatMinutes(day.minutes)} worked` : day.date < today ? 'No check-out was recorded, so the hours are unknown.' : 'Still checked in.'}</p>
+                      <PunchDetail label="Out" punch={day.checkOut} mode={day.mode} auto={day.autoCheckOut} />
+                      <p className="text-gray-600 dark:text-gray-400">{day.autoCheckOut ? `${formatMinutes(day.minutes)} counted, because there was no check-out.` : day.minutes != null ? `${formatMinutes(day.minutes)} worked${extraText(day) ? `, ${extraText(day)}` : ''}` : day.date < today ? 'No check-out was recorded, so the hours are unknown.' : 'Still checked in.'}</p>
                     </>
                   )}
                   {onCorrect && canCorrect(day, { today, startDate, windowDays }) && (

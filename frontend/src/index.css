@@ -21,13 +21,66 @@
   --primary-800: 58 74 125;
   --primary-900: 47 60 99;
 
-  --page-wash: radial-gradient(1100px 560px at 8% -8%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 60%),
-               radial-gradient(900px 520px at 100% 0%, rgba(205, 214, 242, 0.55) 0%, rgba(205, 214, 242, 0) 60%),
-               linear-gradient(165deg, #eef1f6 0%, #e4e9f1 55%, #dbe2ee 100%);
+  --page-wash: #ffffff;
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .dark {
   --page-wash: #000000;
+}
+
+/* Greys for words and lines: black in light mode (lines at 20%, like the Leads logo dividers) so they are easy to see,
+   and the usual greys in dark mode. tailwind.config.js points the slate and gray classes here. */
+:root {
+  --text-slate-300: 0 0 0;
+  --text-slate-400: 0 0 0;
+  --text-slate-500: 0 0 0;
+  --text-slate-600: 0 0 0;
+  --text-slate-700: 0 0 0;
+  --text-slate-800: 0 0 0;
+  --line-slate-100: 204 204 204;
+  --line-slate-200: 204 204 204;
+  --line-slate-300: 204 204 204;
+  --line-slate-400: 204 204 204;
+  --text-gray-300: 0 0 0;
+  --text-gray-400: 0 0 0;
+  --text-gray-500: 0 0 0;
+  --text-gray-600: 0 0 0;
+  --text-gray-700: 0 0 0;
+  --text-gray-800: 0 0 0;
+  --line-gray-100: 204 204 204;
+  --line-gray-200: 204 204 204;
+  --line-gray-300: 204 204 204;
+  --line-gray-400: 204 204 204;
+  --text-ink-muted: 0 0 0;
+  --line-ink: 204 204 204;
+}
+.dark {
+  --text-slate-300: 203 213 225;
+  --text-slate-400: 148 163 184;
+  --text-slate-500: 100 116 139;
+  --text-slate-600: 71 85 105;
+  --text-slate-700: 51 65 85;
+  --text-slate-800: 30 41 59;
+  --line-slate-100: 241 245 249;
+  --line-slate-200: 226 232 240;
+  --line-slate-300: 203 213 225;
+  --line-slate-400: 148 163 184;
+  --text-gray-300: 209 213 219;
+  --text-gray-400: 156 163 175;
+  --text-gray-500: 107 114 128;
+  --text-gray-600: 75 85 99;
+  --text-gray-700: 55 65 81;
+  --text-gray-800: 31 41 55;
+  --line-gray-100: 243 244 246;
+  --line-gray-200: 229 231 235;
+  --line-gray-300: 209 213 219;
+  --line-gray-400: 156 163 175;
+  --text-ink-muted: 107 112 128;
+  --line-ink: 228 231 238;
+}
+/* Hints inside empty fields stay grey, so they are not mistaken for typed text */
+html:not(.dark) ::placeholder {
+  color: #555555 !important;
 }
 
 @layer base {
@@ -63,10 +116,10 @@
 @layer components {
   /* Surfaces ------------------------------------------------------------------------------------------------------ */
   .glass {
-    @apply bg-white/70 backdrop-blur-xl border border-white/70 shadow-glass dark:bg-white/[0.04] dark:border-white/[0.08] dark:shadow-glass-dark;
+    @apply bg-white border border-slate-200 dark:bg-[#0d0d0d] dark:border-white/10;
   }
   .surface {
-    @apply glass rounded-3xl;
+    @apply glass rounded-lg;
   }
 
   /* Every custom dropdown menu: the see-through panel of the Leads filter */
@@ -76,27 +129,27 @@
 
   /* Buttons: pills ------------------------------------------------------------------------------------------------ */
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full font-semibold text-sm transition-colors duration-300 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-md font-semibold text-sm transition-colors duration-300 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply bg-ink text-white shadow-pill hover:bg-ink-soft hover:-translate-y-0.5 dark:bg-white dark:text-ink dark:hover:bg-slate-200;
+    @apply bg-ink text-white hover:bg-ink-soft dark:bg-white dark:text-ink dark:hover:bg-slate-200;
   }
 
   .btn-secondary {
-    @apply bg-white/80 text-ink border border-ink-line/80 backdrop-blur hover:bg-white hover:-translate-y-0.5 hover:shadow-glass dark:bg-white/[0.06] dark:text-slate-100 dark:border-white/10 dark:hover:bg-white/[0.1];
+    @apply bg-transparent text-ink border border-black/20 hover:bg-black/[0.04] dark:text-slate-100 dark:border-white/20 dark:hover:bg-white/[0.08];
   }
 
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700 hover:shadow-lg hover:shadow-red-500/30 hover:-translate-y-0.5;
+    @apply bg-red-600 text-white hover:bg-red-700;
   }
 
   .btn-success {
-    @apply bg-emerald-600 text-white hover:bg-emerald-700 hover:shadow-lg hover:shadow-emerald-500/30 hover:-translate-y-0.5;
+    @apply bg-emerald-600 text-white hover:bg-emerald-700;
   }
 
   .btn-outline {
-    @apply border border-ink text-ink bg-transparent hover:bg-ink hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-ink hover:-translate-y-0.5;
+    @apply border border-ink text-ink bg-transparent hover:bg-ink hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-ink;
   }
 
   /* A button with no container: just the words */
@@ -110,10 +163,18 @@
 
   /* Inputs: soft pills (text areas keep a rounded rectangle) -------------------------------------------------------- */
   .input {
-    @apply w-full px-4 py-2.5 rounded-2xl border border-ink-line bg-white/80 text-ink placeholder:text-slate-400 backdrop-blur focus:outline-none focus:border-ink/40 focus:ring-4 focus:ring-ink/[0.06] hover:border-slate-300 dark:bg-white/[0.04] dark:border-white/10 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-white/30 dark:focus:ring-white/[0.06] transition-all duration-300;
+    @apply w-full px-4 py-2.5 rounded-md border border-slate-300 bg-transparent text-ink placeholder:text-slate-400 focus:outline-none focus:border-ink hover:border-slate-400 dark:border-white/20 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-white transition-colors duration-300;
   }
   input.input, select.input {
-    @apply rounded-full;
+    @apply rounded-md;
+  }
+
+  /* Search fields are a single line, as on the Leads page */
+  input.input[type='search'] {
+    @apply rounded-none border-0 border-b bg-transparent;
+  }
+  input.input[type='search']:not(.pl-9):not(.pl-10):not(.pl-11) {
+    @apply px-0;
   }
 
   .label {
@@ -122,11 +183,11 @@
 
   /* Cards --------------------------------------------------------------------------------------------------------- */
   .card {
-    @apply glass rounded-3xl transition-all duration-300 hover:shadow-lift;
+    @apply glass rounded-lg;
   }
 
   .card-interactive {
-    @apply card hover:-translate-y-1 cursor-pointer;
+    @apply card cursor-pointer;
   }
 
   .card-header {
@@ -139,7 +200,7 @@
 
   /* Pill tabs (static fallback; components/ui/PillTabs animates the active pill) ---------------------------------- */
   .pill-tabs {
-    @apply inline-flex items-center gap-1 rounded-full bg-white/60 p-1 backdrop-blur border border-white/70 dark:bg-white/[0.04] dark:border-white/[0.08];
+    @apply inline-flex items-center gap-6;
   }
 
   /* Badges -------------------------------------------------------------------------------------------------------- */
@@ -169,15 +230,15 @@
 
   /* Tables -------------------------------------------------------------------------------------------------------- */
   .table-container {
-    @apply overflow-x-auto rounded-3xl glass;
+    @apply overflow-x-auto rounded-lg glass;
   }
 
   .table {
-    @apply min-w-full divide-y divide-ink-line/70 dark:divide-white/[0.06];
+    @apply min-w-full divide-y divide-slate-300 dark:divide-white/10;
   }
 
   .table th {
-    @apply px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-white/40 dark:bg-white/[0.02];
+    @apply px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider;
   }
 
   .table td {
@@ -185,7 +246,7 @@
   }
 
   .table tbody tr {
-    @apply bg-transparent hover:bg-white/60 dark:hover:bg-white/[0.04] transition-colors duration-200;
+    @apply bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors duration-200;
   }
 
   /* Stat card ----------------------------------------------------------------------------------------------------- */
@@ -364,7 +425,7 @@
 
 /* Skeleton loading */
 .skeleton {
-  @apply bg-white/60 dark:bg-white/[0.06] animate-pulse rounded-2xl;
+  @apply bg-black/[0.06] dark:bg-white/[0.06] animate-pulse rounded-md;
 }
 
 /* Progress bar */

@@ -214,7 +214,7 @@ const KpiDefinitionModal = ({ isOpen, onClose, definition, defaultJobRole = null
                   <div className="inline-flex rounded-xl bg-gray-100 p-0.5 dark:bg-gray-700">
                     {[['higher_is_better', 'Higher'], ['lower_is_better', 'Lower']].map(([v, l]) => (
                       <button key={v} type="button" disabled={locked} onClick={() => setDirection(v)} aria-pressed={direction === v}
-                        className={`rounded-lg px-4 py-1.5 text-sm font-medium ${direction === v ? 'bg-white shadow-sm dark:bg-gray-800 dark:text-white' : 'text-gray-600 dark:text-gray-300'}`}>{l}</button>
+                        className={`rounded-lg px-4 py-1.5 text-sm font-medium ${direction === v ? 'bg-white shadow-sm dark:bg-[#0d0d0d] dark:text-white' : 'text-gray-600 dark:text-gray-300'}`}>{l}</button>
                     ))}
                   </div>
                 </div>

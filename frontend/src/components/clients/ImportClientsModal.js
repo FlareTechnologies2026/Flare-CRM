@@ -161,7 +161,7 @@ const ImportClientsModal = ({ isOpen, onClose, onComplete }) => {
             {warned > 0 && <>, <span className="font-semibold text-amber-600 dark:text-amber-400">{warned}</span> with warnings</>}
             {skipped > 0 && <>, <span className="font-semibold text-red-600 dark:text-red-400">{skipped}</span> will be skipped</>}.
           </div>
-          <div className="max-h-80 overflow-auto rounded-2xl border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <div className="max-h-80 overflow-auto rounded-lg border border-white/80 bg-white/60 dark:border-white/[0.06] dark:bg-white/[0.03]">
             <table className="min-w-full text-sm">
               <thead className="sticky top-0 bg-[#f3f5f9] dark:bg-[#15171d]">
                 <tr className="text-left text-gray-500 dark:text-gray-300">
@@ -222,7 +222,7 @@ const ImportClientsModal = ({ isOpen, onClose, onComplete }) => {
             {skipped > 0 && <>, <span className="font-semibold text-amber-600 dark:text-amber-400">{skipped}</span> skipped</>}.
           </p>
           {results.failed.length > 0 && (
-            <div className="max-h-64 overflow-auto rounded-2xl border border-red-200 dark:border-red-800">
+            <div className="max-h-64 overflow-auto rounded-lg border border-red-200 dark:border-red-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-red-50 dark:bg-red-900/20 sticky top-0">
                   <tr className="text-left text-red-700 dark:text-red-300"><th className="px-3 py-2 font-medium">Company</th><th className="px-3 py-2 font-medium">Reason</th></tr>

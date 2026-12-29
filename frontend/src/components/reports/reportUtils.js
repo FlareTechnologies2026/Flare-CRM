@@ -40,7 +40,7 @@ export const onTargetText = (s) => (s && s.onTarget.of > 0
 // The Chart.js look shared by the report charts: bars start at zero, readable ticks in light and dark mode
 export function chartColors(isDarkMode) {
   return {
-    tick: isDarkMode ? '#9ca3af' : '#6b7280',
+    tick: isDarkMode ? '#9ca3af' : '#000000',
     grid: isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
     legend: isDarkMode ? '#d1d5db' : '#374151',
     line: isDarkMode ? '#e5e7eb' : '#111827',

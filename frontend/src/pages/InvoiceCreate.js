@@ -110,8 +110,7 @@ const InvoiceCreate = () => {
           <ArrowLeftIcon className="h-6 w-6" />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">New Invoice</h1>
-          <p className="text-gray-500 dark:text-gray-400">Create a new invoice</p>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">New Invoice</h1>
         </div>
       </div>
 
@@ -162,7 +161,7 @@ const InvoiceCreate = () => {
               <CardBody>
                 <div className="space-y-3">
                   {lineItems.map((item, index) => (
-                    <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                    <div key={index} className="flex gap-3 items-start p-3 bg-gray-50 dark:bg-[#0d0d0d] rounded-lg">
                       <div className="flex-1">
                         <input
                           type="text"

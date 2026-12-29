@@ -1,4 +1,4 @@
-// The monthly attendance report (screen and CSV) and the list of unverified punches, for people who manage attendance.
+// The attendance report for a month or a range of dates (screen and CSV) and the list of unverified punches, for people who manage attendance.
 // Days come from loadDays in services/attendance.js, so a report can never disagree with My month or the Team view.
 // Nothing here holds coordinates. Importing this file has no side effects.
 const AttendanceDay = require('../models/AttendanceDay');
@@ -9,16 +9,17 @@ const { todayKey, monthKeyOf, addDays } = require('../utils/istDate');
 
 const FLAGS_PAGE_SIZE = 50;
 
-// One row of totals per person. With `user`, only that person, and their days too.
-async function getReport({ month, user: wanted, now = new Date() }) {
+// One row of totals per person, for `from` to `to` when given, otherwise for a month (this one by default). `month` is null
+// for a range. With `user`, only that person, and their days too.
+async function getReport({ month, from, to, user: wanted, now = new Date() }) {
   const policy = await getPolicy();
   if (!policy.startDate) return { enabled: false };
   const today = todayKey(now);
-  const key = month || monthKeyOf(today);
-  const { first, last } = monthBounds(key);
+  const key = from ? null : month || monthKeyOf(today);
+  const { first, last } = from ? { first: from, last: to } : monthBounds(key);
   const all = await listPeople({ from: first, to: last });
   const users = wanted ? all.filter((u) => String(u._id) === wanted) : all;
-  if (wanted && !users.length) throw fail('This person has no attendance in that month.', 404);
+  if (wanted && !users.length) throw fail(`This person has no attendance in that ${key ? 'month' : 'period'}.`, 404);
 
   const dayOf = await loadDays({ users, from: first, to: last, policy, now });
   const people = users.map((user) => {
@@ -41,7 +42,7 @@ async function getReport({ month, user: wanted, now = new Date() }) {
       } : {})
     };
   });
-  return { enabled: true, month: key, today, startDate: policy.startDate, people };
+  return { enabled: true, month: key, from: first, to: last, today, startDate: policy.startDate, people };
 }
 
 const csvCell = (v) => {
@@ -63,13 +64,18 @@ const COLUMNS = [
   ['On leave', (p) => p.totals.onLeave],
   ['Days off worked', (p) => p.totals.workedDaysOff],
   ['Unverified days', (p) => p.totals.unverified],
-  ['Hours worked', (p) => (p.totals.minutes / 60).toFixed(2)] // decimal hours, so a spreadsheet can add them up
+  ['Hours worked', (p) => (p.totals.minutes / 60).toFixed(2)], // decimal hours, so a spreadsheet can add them up
+  ['Of which extra time (not overtime)', (p) => (p.totals.extraMinutes / 60).toFixed(2)]
 ];
 
-const reportCsv = (report) => `${[
-  ['Month', ...COLUMNS.map(([label]) => label)],
-  ...report.people.map((p) => [report.month, ...COLUMNS.map(([, value]) => value(p))])
-].map((cells) => cells.map(csvCell).join(',')).join('\r\n')}\r\n`;
+function reportCsv(report) {
+  const [heading, period] = report.month ? ['Month', report.month] : ['Period', `${report.from} to ${report.to}`];
+  const rows = [
+    [heading, ...COLUMNS.map(([label]) => label)],
+    ...report.people.map((p) => [period, ...COLUMNS.map(([, value]) => value(p))])
+  ];
+  return `${rows.map((cells) => cells.map(csvCell).join(',')).join('\r\n')}\r\n`;
+}
 
 // Punches that could not be verified, newest day first. A day that is WFH is left out, as everywhere else: where the person
 // was is not in question then.

@@ -81,7 +81,7 @@ const LeadFlowReport = ({ state, setState }) => {
             </div>
 
             {bySource.length > 0 && (
-              <figure className="glass space-y-2 rounded-3xl p-4">
+              <figure className="glass space-y-2 rounded-lg p-4">
                 <figcaption className="text-sm font-semibold text-gray-900 dark:text-white">Leads created by source, {data.period.label}</figcaption>
                 <div className="h-56" role="img" aria-label={`Bar chart of leads created by source: ${bySource.map((r) => `${pretty(r.key)} ${r.current}`).join(', ')}`}>
                   <Bar data={chart} options={{

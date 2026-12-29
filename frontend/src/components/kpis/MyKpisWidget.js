@@ -24,7 +24,7 @@ const MyKpisWidget = ({ theme }) => {
   const needing = data.counts.needsUpdate;
 
   return (
-    <div className="rounded-2xl p-5" style={{ background: theme.cardBg, border: `1px solid ${theme.cardBorder}` }}>
+    <div className="rounded-lg p-5" style={{ background: theme.cardBg, border: `1px solid ${theme.cardBorder}` }}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold" style={{ color: theme.textPrimary }}>My KPIs · {labels.slice(0, 2).join(' · ')}</p>
