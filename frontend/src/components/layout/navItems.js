@@ -15,6 +15,7 @@ import {
   PresentationChartLineIcon,
   DocumentCheckIcon,
   BanknotesIcon,
+  ClockIcon,
 } from '@heroicons/react/24/outline';
 import { BILLING_ENABLED } from '../../config/features';
 
@@ -33,6 +34,7 @@ export const NAV_ITEMS = [
   { name: 'Invoices', href: '/invoices', icon: BanknotesIcon, permission: 'invoices.view', billing: true },
   { name: 'Expenses', href: '/expenses', icon: CurrencyDollarIcon, permission: 'expenses.view' },
   { name: 'Leave', href: '/leave', icon: CalendarDaysIcon, permission: 'leaves.view' },
+  { name: 'Attendance', href: '/attendance', icon: ClockIcon, permission: 'attendance.view', feature: 'attendance' },
   { name: 'Broadcasts', href: '/broadcasts', icon: MegaphoneIcon, permission: 'broadcasts.view' },
   { name: 'Agreements', href: '/agreements', icon: DocumentCheckIcon, permission: 'agreements.view' },
   { name: 'Team', href: '/team', icon: UsersIcon, permission: 'team.view' },
@@ -42,8 +44,9 @@ export const NAV_ITEMS = [
 
 export const hasPermission = (user, perm) => !perm || user?.role === 'superadmin' || (user?.permissions || []).includes(perm);
 
-export const navFor = (user) => {
-  const visible = NAV_ITEMS.filter((item) => hasPermission(user, item.permission));
+// `features`: an item with a `feature` is shown only while that feature is switched on, for example { attendance: true }.
+export const navFor = (user, features = {}) => {
+  const visible = NAV_ITEMS.filter((item) => hasPermission(user, item.permission) && (!item.feature || features[item.feature]));
   return {
     all: visible,
     primary: visible.filter((i) => i.primary),

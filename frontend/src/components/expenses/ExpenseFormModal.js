@@ -107,7 +107,7 @@ const ExpenseFormModal = ({ isOpen, expense, user, users, categories, onClose, o
     <Modal isOpen={isOpen} onClose={submitting ? () => {} : onClose} title={editing ? 'Edit expense' : 'Add expense'} size="lg">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {formError && (
-          <div className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
+          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-900/20 p-3" role="alert">
             <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" aria-hidden="true" />
             <div className="text-sm text-amber-800 dark:text-amber-300">
               <p>{formError.message}</p>

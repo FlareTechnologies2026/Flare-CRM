@@ -91,7 +91,7 @@ const Performance = ({ state, setState, can }) => {
           <div role="group" aria-label="Status filter" className="pill-tabs">
             {STATUS_OPTIONS.map(([key, text]) => (
               <button key={key} type="button" aria-pressed={state.status === key} onClick={() => setState({ status: key })}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${state.status === key ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'}`}>{text}</button>
+                className={`border-b-2 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${state.status === key ? 'border-ink text-ink dark:border-white dark:text-white' : 'border-transparent text-slate-500 hover:text-ink dark:text-slate-400 dark:hover:text-white'}`}>{text}</button>
             ))}
           </div>
         )}
@@ -127,7 +127,7 @@ const Performance = ({ state, setState, can }) => {
       )}
 
       {data && !kpiAccess && (
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
           KPI results need the “View all KPIs” permission (ask an admin). Work on hand is shown below.
         </div>
       )}
@@ -139,7 +139,7 @@ const Performance = ({ state, setState, can }) => {
         {data && (
           <div className={loading ? 'opacity-60 transition-opacity' : ''}>
             {/* Wide screens: a table */}
-            <div className="glass hidden overflow-x-auto rounded-3xl md:block">
+            <div className="glass hidden overflow-x-auto rounded-lg md:block">
               <table className="w-full text-sm">
                 <thead className="bg-white/40 dark:bg-white/[0.02]">
                   <tr>
@@ -170,7 +170,7 @@ const Performance = ({ state, setState, can }) => {
             <ul className="space-y-3 md:hidden">
               {people.map((p) => (
                 <li key={p.user._id}>
-                  <Link to={`/team/${p.user._id}${personQuery}`} state={{ back }} className="glass block rounded-3xl p-4">
+                  <Link to={`/team/${p.user._id}${personQuery}`} state={{ back }} className="glass block rounded-lg p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-gray-900 dark:text-white">{p.user.firstName} {p.user.lastName}</p>
@@ -232,14 +232,13 @@ const Team = () => {
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Team</h1>
-        <p className="text-gray-500 dark:text-gray-400">Who needs attention now, and the people behind the numbers</p>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Team</h1>
       </div>
 
       <div role="tablist" aria-label="Team views" className="pill-tabs">
         {[['performance', 'Performance'], ['directory', 'Directory']].map(([key, text]) => (
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setState({ tab: key })}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === key ? 'bg-ink text-white shadow-pill dark:bg-white dark:text-ink' : 'text-slate-600 hover:text-ink dark:text-slate-300 dark:hover:text-white'}`}>{text}</button>
+            className={`border-b-2 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${tab === key ? 'border-ink text-ink dark:border-white dark:text-white' : 'border-transparent text-slate-500 hover:text-ink dark:text-slate-400 dark:hover:text-white'}`}>{text}</button>
         ))}
       </div>
 

@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const AuditLog = require('../models/AuditLog');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const { paginationResponse, buildSort, buildSearchQuery } = require('../utils/helpers');
 const roles = require('../services/roles');
@@ -125,12 +126,17 @@ exports.updateUser = asyncHandler(async (req, res, next) => {
 
   if (req.body.jobRole === '') req.body.jobRole = null;
   if (req.body.jobRole) await jobRoles.assertJobRoleExists(req.body.jobRole);
-  const before = { jobRole: user.jobRole || null, isActive: user.isActive };
+  const before = { jobRole: user.jobRole || null, isActive: user.isActive, workMode: user.workMode || 'office' };
 
   user = await User.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
     runValidators: true
   }).select('-password');
+
+  // Work mode decides whether a person's check-ins are compared with the office location, so a change is always recorded
+  if (user.workMode !== before.workMode) {
+    await AuditLog.log({ user: req.user._id, action: 'update', entity: 'user', entityId: user._id, description: `Changed work mode from ${before.workMode} to ${user.workMode}`, ipAddress: req.ip });
+  }
 
   // Job role or active state changed: re-sync that person's role KPIs
   if ((user.jobRole || null) !== before.jobRole || user.isActive !== before.isActive) {

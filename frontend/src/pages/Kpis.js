@@ -28,7 +28,6 @@ const Kpis = () => {
     <div className="space-y-6 pb-8">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-ink dark:text-white">KPIs</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">What is expected, how it is going, and what needs attention</p>
       </div>
 
       {tabs.length > 1 && (

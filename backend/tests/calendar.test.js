@@ -414,6 +414,81 @@ test('permissions: view to see, create to schedule/search/generate, delete to ca
   });
 });
 
+// ---- one person's view and the people list ------------------------------------------------------------------------
+test('month and day can be narrowed to one person: meetings they are in or organised', async () => {
+  const boss = await mkUser('boss@flare.com');
+  const ann = await mkUser('ann@flare.com');
+  const bob = await mkUser('bob@flare.com');
+  const opts = { mailer: fakeMailer(), now: () => new Date('2099-01-01') };
+  const add = (actor, title, hour, who) => meetings.create(actor, {
+    title, startTime: `2099-03-05T${hour}:00:00Z`, endTime: `2099-03-05T${hour}:30:00Z`, timezone: 'UTC',
+    internalParticipants: who.map((u) => ({ user: String(u._id) })),
+  }, opts);
+  await add(boss, 'With Ann', '05', [ann]);
+  await add(ann, 'Ann organises', '06', [bob]);
+  await add(boss, 'Without Ann', '07', [bob]);
+  const dropped = await add(boss, 'Cancelled', '08', [ann]);
+  await meetings.cancel(boss, dropped.meeting.id, opts);
+
+  const titles = async (user) => {
+    const d = await meetings.day({ date: '2099-03-05', tz: 'UTC', user });
+    const m = await meetings.month({ year: 2099, month: 3, tz: 'UTC', user });
+    assert.deepEqual((m.days['2099-03-05'] || []).map((x) => x.id), d.items.map((x) => x.id));
+    return d.items.map((x) => x.title);
+  };
+  assert.deepEqual(await titles(String(ann._id)), ['With Ann', 'Ann organises']);
+  assert.deepEqual(await titles(String(new mongoose.Types.ObjectId())), []);
+  assert.deepEqual(await titles(''), ['With Ann', 'Ann organises', 'Without Ann']);
+  assert.deepEqual((await meetings.day({ date: '2099-03-05', tz: 'UTC' })).items[0].internalParticipants.map((p) => p.user), [String(ann._id)]);
+
+  await withApp(async ({ base: url, token }) => {
+    const viewer = await token(['calendar.view']);
+    const get = (path) => fetch(url + path, { headers: { authorization: `Bearer ${viewer}` } });
+    const one = await (await get(`/day?date=2099-03-05&tz=UTC&user=${ann._id}`)).json();
+    assert.deepEqual(one.data.items.map((x) => x.title), ['With Ann', 'Ann organises']);
+    const month = await (await get(`/month?year=2099&month=3&tz=UTC&user=${bob._id}`)).json();
+    assert.deepEqual(month.data.days['2099-03-05'].map((x) => x.title), ['Ann organises', 'Without Ann']);
+    for (const bad of ['user=abc', `user=${ann._id}&user=${bob._id}`, 'user[$ne]=x']) {
+      assert.equal((await get(`/day?date=2099-03-05&${bad}`)).status, 400, bad);
+    }
+  });
+});
+
+test('month and day can be narrowed to several people at once', async () => {
+  const boss = await mkUser('boss@flare.com');
+  const ann = await mkUser('ann@flare.com');
+  const bob = await mkUser('bob@flare.com');
+  const cy = await mkUser('cy@flare.com');
+  const opts = { mailer: fakeMailer(), now: () => new Date('2099-01-01') };
+  const add = (title, hour, who) => meetings.create(boss, {
+    title, startTime: `2099-03-05T${hour}:00:00Z`, endTime: `2099-03-05T${hour}:30:00Z`, timezone: 'UTC',
+    internalParticipants: who.map((u) => ({ user: String(u._id) })),
+  }, opts);
+  await add('Ann', '05', [ann]);
+  await add('Bob', '06', [bob]);
+  await add('Cy', '07', [cy]);
+  const d = await meetings.day({ date: '2099-03-05', tz: 'UTC', users: `${ann._id},${bob._id}` });
+  assert.deepEqual(d.items.map((x) => x.title), ['Ann', 'Bob']);
+});
+
+test('GET /people: active people by name, without service accounts or private fields; needs calendar.view', async () => {
+  await mkUser('z@flare.com', { firstName: 'Zoe' });
+  await mkUser('a@flare.com', { firstName: 'Abe' });
+  await mkUser('left@flare.com', { firstName: 'Lou', isActive: false });
+  await mkUser('bot@flare.com', { firstName: 'Bot', isServiceAccount: true });
+  await withApp(async ({ base: url, token }) => {
+    const viewer = await token(['calendar.view']);
+    const get = async (t) => fetch(`${url}/people`, { headers: t ? { authorization: `Bearer ${t}` } : {} });
+    assert.equal((await get()).status, 401);
+    assert.equal((await get(await token(['leads.view']))).status, 403);
+    const { data } = await (await get(viewer)).json();
+    const names = data.map((p) => p.firstName);
+    assert.deepEqual(names, [...names].sort());
+    assert.ok(names.includes('Abe') && names.includes('Zoe') && !names.includes('Lou') && !names.includes('Bot'));
+    for (const p of data) for (const key of Object.keys(p)) assert.ok(['_id', 'firstName', 'lastName', 'jobRole', 'avatar'].includes(key), key);
+  });
+});
+
 // ---- meeting link helper -----------------------------------------------------------------------------------------
 test('meeting links: Jitsi URL with the meeting id plus random bytes; only our own format validates', () => {
   const id = new mongoose.Types.ObjectId();

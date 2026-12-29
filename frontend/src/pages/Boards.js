@@ -20,7 +20,7 @@ function BoardTile({ board, onToggleStar }) {
     <div className="group relative">
       <Link
         to={`/boards/${board._id}`}
-        className="glass block overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        className="glass block overflow-hidden rounded-lg transition duration-300 hover:-translate-y-1 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         style={{ backgroundImage: `linear-gradient(150deg, ${hex}26, transparent 60%)` }}
       >
         <div className="space-y-4 p-5">
@@ -125,7 +125,7 @@ const Boards = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{archived ? 'Archived boards' : 'Boards'}</h1>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{archived ? 'Archived boards' : 'Boards'}</h1>
           <p className="text-gray-500 dark:text-gray-400">{archived ? 'Restore a board to work on it again.' : 'Plan and track work as lists of cards.'}</p>
         </div>
         {perms.canCreateBoard && !archived && (

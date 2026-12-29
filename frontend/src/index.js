@@ -6,6 +6,7 @@ import App from './App';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { JobRolesProvider } from './context/JobRolesContext';
+import { AttendanceProvider } from './context/AttendanceContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { Chart } from 'chart.js';
@@ -21,9 +22,11 @@ root.render(
         <CurrencyProvider>
           <AuthProvider>
             <JobRolesProvider>
-              <ErrorBoundary>
-                <App />
-              </ErrorBoundary>
+              <AttendanceProvider>
+                <ErrorBoundary>
+                  <App />
+                </ErrorBoundary>
+              </AttendanceProvider>
             </JobRolesProvider>
           </AuthProvider>
         </CurrencyProvider>

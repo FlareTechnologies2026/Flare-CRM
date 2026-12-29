@@ -96,7 +96,7 @@ const InvoiceDetails = () => {
           </button>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{invoice.invoiceNumber}</h1>
+              <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{invoice.invoiceNumber}</h1>
               <StatusBadge status={invoice.status} />
             </div>
             <p className="text-gray-500 dark:text-gray-400">{invoice.client?.companyName}</p>

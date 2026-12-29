@@ -17,7 +17,7 @@ export const CardFace = React.memo(function CardFace({ card, labels, onToggleCom
 
   return (
     <div
-      className={`group relative rounded-2xl border p-3 transition-[box-shadow,transform,background-color] duration-200 ${
+      className={`group relative rounded-lg border p-3 transition-[box-shadow,transform,background-color] duration-200 ${
         dragging
           ? 'border-dashed border-primary-300 bg-primary-50/50 shadow-none dark:border-primary-400/40 dark:bg-primary-500/10 [&>*]:opacity-30'
           : 'border-white/80 bg-white/90 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_6px_16px_-10px_rgba(31,41,72,0.3)] dark:border-white/[0.06] dark:bg-white/[0.06]'
@@ -87,7 +87,7 @@ export default function CardTile({ card, labels, canEdit, canDrag, now, onOpen, 
         if (e.key === 'Enter') { e.preventDefault(); onOpen(card); return; }
         if (canDrag && listeners?.onKeyDown) listeners.onKeyDown(e);
       }}
-      className="cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      className="cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
     >
       <CardFace card={card} labels={labels} canEdit={canEdit} now={now} dragging={isDragging} landed={landed} onToggleComplete={() => onToggleComplete(card)} />
     </div>

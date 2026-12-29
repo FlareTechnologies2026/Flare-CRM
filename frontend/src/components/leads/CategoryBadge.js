@@ -28,7 +28,7 @@ export const CategoryRadio = ({ value, onChange, error, name = 'category', disab
         return (
           <label
             key={c.value}
-            className={`flex cursor-pointer items-start gap-3 rounded-3xl border px-4 py-3 transition-all focus-within:ring-2 focus-within:ring-primary-500 ${
+            className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-all focus-within:ring-2 focus-within:ring-primary-500 ${
               selected
                 ? 'border-ink bg-white shadow-pill ring-1 ring-ink dark:border-white dark:bg-white/[0.08] dark:ring-white'
                 : error

@@ -9,7 +9,7 @@ import { leadAPI } from '../../services/api';
 import { pdfProblem } from '../../utils/documentFiles';
 import toast from 'react-hot-toast';
 
-const panel = 'space-y-4 rounded-3xl border border-white/80 bg-white/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.04]';
+const panel = 'space-y-4 rounded-lg border border-white/80 bg-white/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.04]';
 
 // Update Stage: the stages this lead can move to as pill choices, with extra inputs only where a stage needs them.
 // `initialTarget` preselects a stage (a lead dropped on a pipeline column opens this with that column's stage).
@@ -181,7 +181,7 @@ const StageDialog = ({ lead, user, isOpen, onClose, onDone, initialTarget = '' }
         )}
 
         {target === 'won' && (
-          <div role="note" className="rounded-3xl border border-emerald-200 bg-emerald-50/90 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+          <div role="note" className="rounded-lg border border-emerald-200 bg-emerald-50/90 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
             Marking this lead Won creates a client record for <strong>{lead.company}</strong>. The lead stays here, linked to the client, and it cannot be moved to another stage afterwards.
             {!canCreateClient && <p className="mt-2 font-medium text-red-800 dark:text-red-300">You do not have permission to create clients. Ask someone who does, or a superadmin.</p>}
           </div>

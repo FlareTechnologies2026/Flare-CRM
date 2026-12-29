@@ -40,7 +40,7 @@ const Reports = () => {
   if (!current) {
     return (
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports</h1>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Reports</h1>
         <p className="text-gray-500 dark:text-gray-400">None of the reports are available with your permissions. Ask an admin if you need access.</p>
       </div>
     );
@@ -50,8 +50,7 @@ const Reports = () => {
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports</h1>
-        <p className="text-gray-500 dark:text-gray-400">How we did in a period, and how it is changing</p>
+        <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Reports</h1>
       </div>
 
       <div className="lg:flex lg:gap-6">

@@ -4,6 +4,7 @@
 // The placeholder shipped in .env.example. A server running with it would have a publicly known signing key.
 const JWT_PLACEHOLDER = 'your-super-secret-jwt-key-change-in-production';
 const MIN_JWT_SECRET_LENGTH = 32;
+const MIN_TRELLO_SECRET_LENGTH = 32;
 
 function validateEnv(env = process.env) {
   if (env.NODE_ENV !== 'production') return [];
@@ -18,6 +19,15 @@ function validateEnv(env = process.env) {
     if (!env.MCP_JWT_SECRET) problems.push('MCP_JWT_SECRET is missing while MCP_ENABLED=true');
     else if (env.MCP_JWT_SECRET.length < MIN_JWT_SECRET_LENGTH) problems.push(`MCP_JWT_SECRET is shorter than ${MIN_JWT_SECRET_LENGTH} characters`);
     else if (env.MCP_JWT_SECRET === env.JWT_SECRET) problems.push('MCP_JWT_SECRET must differ from JWT_SECRET');
+  }
+  // Trello sync. Only checked when it is switched on.
+  if (env.TRELLO_SYNC_ENABLED === 'true') {
+    for (const name of ['TRELLO_API_KEY', 'TRELLO_API_TOKEN', 'TRELLO_API_SECRET', 'TRELLO_WEBHOOK_URL']) {
+      if (!env[name]) problems.push(`${name} is missing while TRELLO_SYNC_ENABLED=true`);
+    }
+    for (const name of ['TRELLO_API_TOKEN', 'TRELLO_API_SECRET']) {
+      if (env[name] && env[name].length < MIN_TRELLO_SECRET_LENGTH) problems.push(`${name} is shorter than ${MIN_TRELLO_SECRET_LENGTH} characters`);
+    }
   }
   return problems;
 }

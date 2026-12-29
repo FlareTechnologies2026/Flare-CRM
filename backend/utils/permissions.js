@@ -10,6 +10,7 @@ const PERMISSIONS = [
   'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.delete',
   'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.manage_all',
   'leaves.view', 'leaves.create', 'leaves.manage', 'leaves.override',
+  'attendance.view', 'attendance.mark', 'attendance.manage',
   'reports.view', 'reports.export', 'reports.send',
   'team.view', 'team.manage',
   'settings.view', 'settings.manage',

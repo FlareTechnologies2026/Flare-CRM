@@ -2,15 +2,21 @@ const mongoose = require('mongoose');
 const { asyncHandler, AppError } = require('../middleware/errorHandler');
 const meetings = require('../services/meetings');
 
-// @route   GET /api/calendar/month?year=&month=&tz=
-exports.getMonth = asyncHandler(async (req, res) => {
-  const { year, month, tz } = req.query;
-  res.json({ success: true, data: await meetings.month({ year, month, tz }) });
+// @desc    Everyone a calendar view can be filtered by
+// @route   GET /api/calendar/people
+exports.getPeople = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await meetings.people({ date: req.query.date }) });
 });
 
-// @route   GET /api/calendar/day?date=YYYY-MM-DD&tz=
+// @route   GET /api/calendar/month?year=&month=&tz=&user=
+exports.getMonth = asyncHandler(async (req, res) => {
+  const { year, month, tz, user, users } = req.query;
+  res.json({ success: true, data: await meetings.month({ year, month, tz, user, users }) });
+});
+
+// @route   GET /api/calendar/day?date=YYYY-MM-DD&tz=&user=
 exports.getDay = asyncHandler(async (req, res) => {
-  res.json({ success: true, data: await meetings.day({ date: req.query.date, tz: req.query.tz }) });
+  res.json({ success: true, data: await meetings.day({ date: req.query.date, tz: req.query.tz, user: req.query.user, users: req.query.users }) });
 });
 
 // @desc    Search Leads, Investors and Client contacts for the participant picker (archived records excluded)

@@ -76,7 +76,7 @@ const DirectoryTab = ({ can }) => {
       </div>
 
       <DataState loading={loading} error={error} onRetry={load} empty={members.length === 0} emptyMessage="No team members match these filters.">
-        <div className="glass overflow-x-auto rounded-3xl">
+        <div className="glass overflow-x-auto rounded-lg">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-white/40 dark:bg-white/[0.02]">
               <tr>{['Name', 'Job role', 'Access level', 'Email', 'Phone', 'Skills', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{h || <span className="sr-only">Actions</span>}</th>)}</tr>

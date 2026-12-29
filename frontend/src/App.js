@@ -30,6 +30,7 @@ import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Expenses from './pages/Expenses';
 import Leave from './pages/Leave';
+import Attendance from './pages/Attendance';
 import Agreements from './pages/Agreements';
 import Broadcasts from './pages/Broadcasts';
 import Calendar from './pages/Calendar';
@@ -51,6 +52,7 @@ const PAGE_PERMISSION = {
   invoices: 'invoices.view',
   expenses: 'expenses.view',
   leave: 'leaves.view',
+  attendance: 'attendance.view',
   agreements: 'agreements.view',
   broadcasts: 'broadcasts.view',
   calendar: 'calendar.view',
@@ -72,13 +74,13 @@ const ProtectedRoute = ({ children, page, permission }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen"
-        style={{ background: '#000000' }}>
+        style={{ background: isDarkMode ? '#000000' : '#ffffff' }}>
         <div className="text-center">
           <div
             className="animate-spin rounded-full h-12 w-12 border-2 mx-auto mb-4"
             style={{ borderColor: theme?.accent || '#FF6B35', borderTopColor: 'transparent' }}
           />
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>Loading…</p>
+          <p className="text-sm" style={{ color: isDarkMode ? 'rgba(255,255,255,0.3)' : '#000000' }}>Loading…</p>
         </div>
       </div>
     );
@@ -190,6 +192,10 @@ function App() {
 
           <Route path="leave" element={
             <ProtectedRoute page="leave"><Leave /></ProtectedRoute>
+          } />
+
+          <Route path="attendance" element={
+            <ProtectedRoute page="attendance"><Attendance /></ProtectedRoute>
           } />
 
           <Route path="calendar" element={

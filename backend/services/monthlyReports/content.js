@@ -11,9 +11,11 @@ const CardCompletion = require('../../models/CardCompletion');
 const Card = require('../../models/Card');
 const Board = require('../../models/Board');
 const Meeting = require('../../models/Meeting');
+const TrelloBoardLink = require('../../models/TrelloBoardLink');
 const User = require('../../models/User');
 const periods = require('../kpi/periods');
 const clientKpis = require('../clientKpis');
+const { openTrelloCards, trelloCreatedAt } = require('../trello/openCards');
 
 const MAX_EMPLOYEE_CARDS = 15;
 const MAX_CLIENT_COMPLETED = 40;
@@ -86,6 +88,19 @@ async function employeeReportData({ month, row, history, jobRoleLabel, now }) {
   };
 }
 
+// The client's Trello cards that were open when the month ended: those open now, and those completed since. Like the CRM's
+// cards below, only cards created before the month ended.
+async function openTrelloAtMonthEnd(clientId, month) {
+  const [open, since] = await Promise.all([
+    openTrelloCards({ client: clientId }),
+    CardCompletion.find({ source: 'trello', client: clientId, doneAt: { $gte: month.end } }).select('title deadline trello').lean()
+  ]);
+  return [
+    ...open,
+    ...since.map((c) => ({ title: c.title, boardName: c.trello.boardName, deadline: c.deadline, createdAt: trelloCreatedAt(c.trello.cardId) }))
+  ].filter((c) => c.createdAt < month.end);
+}
+
 // null when the client had nothing in the month (no boards with work and no meetings): no report is generated.
 async function clientReportData({ month, client, now }) {
   const next = periods.shiftPeriod('monthly', month.start, 1);
@@ -97,10 +112,10 @@ async function clientReportData({ month, client, now }) {
   const boardIds = boards.map((b) => b._id);
   const boardName = new Map(boards.map((b) => [key(b._id), b.name]));
 
-  const [completions, open, meetings] = await Promise.all([
-    boardIds.length
-      ? CardCompletion.find({ board: { $in: boardIds }, doneAt: { $gte: month.start, $lt: month.end } }).sort({ doneAt: 1 }).select('title board doneAt onTime').lean()
-      : [],
+  const [completions, openCrm, openTrello, trelloLinks, meetings] = await Promise.all([
+    // CRM rows are found by the client's boards; Trello rows carry the client they were completed for
+    CardCompletion.find({ $or: [{ board: { $in: boardIds } }, { client: client._id }], doneAt: { $gte: month.start, $lt: month.end } })
+      .sort({ doneAt: 1 }).select('title board trello.boardName doneAt onTime').lean(),
     // open at the end of the month: created before it ended, not completed or archived by then
     boardIds.length
       ? Card.find({
@@ -109,12 +124,17 @@ async function clientReportData({ month, client, now }) {
         $and: [{ $or: [{ doneAt: null }, { doneAt: { $gte: month.end } }] }, { $or: [{ archivedAt: null }, { archivedAt: { $gte: month.end } }] }]
       }).select('title board deadline').lean()
       : [],
+    openTrelloAtMonthEnd(client._id, month),
+    TrelloBoardLink.find({ client: client._id, active: true, trackedSince: { $lt: month.end } }).select('name').lean(),
     Meeting.find({ client: client._id, status: 'scheduled', startTime: { $gte: month.start, $lt: month.end } }).sort({ startTime: 1 }).select('title startTime').lean()
   ]);
+  const open = [...openCrm, ...openTrello];
   const kpis = await clientKpis.forReport(client._id, month);
   if (!completions.length && !open.length && !meetings.length && !kpis.length) return null;
 
-  const item = (c) => ({ title: c.title || 'Untitled task', board: boardName.get(key(c.board)) || '', deadline: c.deadline || null });
+  const nameOfBoard = (c) => boardName.get(key(c.board)) || c.boardName || (c.trello && c.trello.boardName) || '';
+  const trelloBoards = [...trelloLinks.map((l) => l.name), ...completions.filter((c) => c.trello).map((c) => c.trello.boardName)];
+  const item = (c) => ({ title: c.title || 'Untitled task', board: nameOfBoard(c), deadline: c.deadline || null });
   const overdue = open.filter((c) => c.deadline && c.deadline < month.end).sort((a, b) => a.deadline - b.deadline);
   const dueNext = open.filter((c) => c.deadline && c.deadline >= month.end && c.deadline < next.end).sort((a, b) => a.deadline - b.deadline);
   const manager = client.accountManager ? await User.findById(client.accountManager).select('firstName lastName').lean() : null;
@@ -125,10 +145,10 @@ async function clientReportData({ month, client, now }) {
     nextMonth: { key: next.key, label: next.label },
     client: { name: client.displayName || client.companyName },
     accountManager: personName(manager),
-    boards: boards.map((b) => b.name).sort((a, b) => a.localeCompare(b)),
+    boards: [...new Set([...boards.map((b) => b.name), ...trelloBoards])].filter(Boolean).sort((a, b) => a.localeCompare(b)),
     delivery: {
       ...delivery(completions),
-      tasks: completions.slice(-MAX_CLIENT_COMPLETED).map((c) => ({ title: c.title || 'Untitled task', board: boardName.get(key(c.board)) || '', doneAt: c.doneAt, onTime: c.onTime })),
+      tasks: completions.slice(-MAX_CLIENT_COMPLETED).map((c) => ({ title: c.title || 'Untitled task', board: nameOfBoard(c), doneAt: c.doneAt, onTime: c.onTime })),
       more: Math.max(0, completions.length - MAX_CLIENT_COMPLETED)
     },
     open: {

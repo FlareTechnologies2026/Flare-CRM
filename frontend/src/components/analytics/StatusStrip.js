@@ -7,7 +7,7 @@ const TONE = {
   success: 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-900/20 dark:text-green-300',
   warning: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-300',
   danger: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300',
-  gray: 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  gray: 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-[#0d0d0d] dark:text-gray-300',
 };
 
 // "Jun" / "Q2" / "W41" from the server's period label or key

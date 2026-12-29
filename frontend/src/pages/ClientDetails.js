@@ -305,7 +305,7 @@ const ClientDetails = () => {
             <ArrowLeftIcon className="h-6 w-6" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{client.companyName}</h1>
+            <h1 className="text-3xl font-medium text-gray-900 dark:text-white">{client.companyName}</h1>
             <p className="text-gray-500 dark:text-gray-400">{client.industry}</p>
             {client.convertedFromLead?._id && (
               <p className="text-sm mt-1">
@@ -371,7 +371,7 @@ const ClientDetails = () => {
             <CardBody>
               <div className="space-y-4">
                 {client.contacts?.map((contact, index) => (
-                  <div key={index} className="flex items-center justify-between p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
+                  <div key={index} className="flex items-center justify-between p-4 rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white">
                         {contact.firstName} {contact.lastName}
@@ -469,7 +469,7 @@ const ClientDetails = () => {
                     <Link
                       key={folder._id}
                       to={`/clients/${id}/credentials/${folder._id}`}
-                      className="flex items-center justify-between p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
+                      className="flex items-center justify-between p-4 rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
                     >
                       <p className="font-medium text-gray-900 dark:text-white">{folder.name}</p>
                       <p className="text-sm text-gray-500">
@@ -496,7 +496,7 @@ const ClientDetails = () => {
                     <Link
                       key={board._id}
                       to={`/boards/${board._id}`}
-                      className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
+                      className="flex items-center justify-between gap-4 p-4 rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04] hover:bg-white hover:shadow-glass dark:hover:bg-white/[0.07] transition-all"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-gray-900 dark:text-white truncate">{board.name}</p>
@@ -708,7 +708,7 @@ const ClientDetails = () => {
             </div>
             <div className="space-y-3">
               {credentialRows.map((row, index) => (
-                <div key={index} className="flex gap-3 items-start p-3 rounded-2xl border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
+                <div key={index} className="flex gap-3 items-start p-3 rounded-lg border border-white/80 bg-white/70 dark:border-white/[0.06] dark:bg-white/[0.04]">
                   <div className="flex-1">
                     <input
                       type="text"

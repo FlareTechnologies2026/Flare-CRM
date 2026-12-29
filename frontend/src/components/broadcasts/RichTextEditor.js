@@ -71,7 +71,7 @@ const RichTextEditor = ({ value, onChange, invalid, id }) => {
 
   return (
     <div
-      className={`rounded-xl border bg-white dark:bg-slate-800 ${
+      className={`rounded-xl border bg-white dark:bg-[#0d0d0d] ${
         invalid ? 'border-red-400' : 'border-slate-300 dark:border-slate-600'
       }`}
     >

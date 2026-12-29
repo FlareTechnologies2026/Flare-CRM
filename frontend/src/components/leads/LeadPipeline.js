@@ -262,7 +262,7 @@ export default function LeadPipeline({ user, query, reloadKey = 0, onChanged }) 
 
   if (state.error) {
     return (
-      <div role="alert" className="rounded-3xl border border-dashed border-slate-300 bg-white/50 p-10 text-center dark:border-white/10 dark:bg-white/[0.03]">
+      <div role="alert" className="rounded-lg border border-dashed border-slate-300 bg-white/50 p-10 text-center dark:border-white/10 dark:bg-white/[0.03]">
         <p className="font-medium text-ink dark:text-white">{state.error}</p>
         <button type="button" onClick={() => load()} className="btn btn-primary mt-4">Try again</button>
       </div>

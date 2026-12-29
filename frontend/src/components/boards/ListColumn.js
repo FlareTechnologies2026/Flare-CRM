@@ -93,7 +93,7 @@ export function AddCardComposer({ list, onAdd, onClose }) {
     <div className="space-y-2 px-1 pb-1">
       <textarea
         ref={ref}
-        className="input w-full resize-none rounded-2xl text-sm"
+        className="input w-full resize-none rounded-lg text-sm"
         rows={2}
         placeholder="Enter a title for this card…"
         aria-label="Card title"
@@ -202,7 +202,7 @@ export default function ListColumn({
           ))}
         </SortableContext>
         {cards.length === 0 && !composerOpen && (
-          <p className="rounded-2xl border border-dashed border-slate-300/80 px-1 py-3 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{filtering ? 'No matching cards' : 'No cards yet'}</p>
+          <p className="rounded-lg border border-dashed border-slate-300/80 px-1 py-3 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{filtering ? 'No matching cards' : 'No cards yet'}</p>
         )}
       </div>
 

@@ -249,7 +249,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
           <div className="pt-1.5"><CompleteCircle done={Boolean(card.doneAt)} alwaysVisible disabled={!perms.canEditCards || Boolean(card.archivedAt)} onToggle={toggleComplete} size="h-6 w-6" /></div>
           <div className="min-w-0 flex-1">
             <input
-              className="w-full rounded-2xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold tracking-tight text-ink transition-colors hover:border-ink-line hover:bg-white/70 focus:border-ink/30 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink/[0.06] dark:text-white dark:hover:border-white/10 dark:hover:bg-white/[0.04] dark:focus:bg-white/[0.06]"
+              className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xl font-semibold tracking-tight text-ink transition-colors hover:border-ink-line hover:bg-white/70 focus:border-ink/30 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink/[0.06] dark:text-white dark:hover:border-white/10 dark:hover:bg-white/[0.04] dark:focus:bg-white/[0.06]"
               value={titleDraft}
               maxLength={512}
               disabled={locked}
@@ -379,7 +379,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
               <h3 id="desc-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><Bars3BottomLeftIcon className="h-5 w-5" aria-hidden="true" /> Description</h3>
               {editingDesc ? (
                 <div className="space-y-2">
-                  <textarea className="input min-h-[8rem] rounded-3xl" aria-label="Description" value={descDraft} maxLength={10000} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
+                  <textarea className="input min-h-[8rem] rounded-lg" aria-label="Description" value={descDraft} maxLength={10000} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
                   <div className="flex items-center gap-2">
                     <button type="button" className="btn btn-primary py-1" onClick={async () => { const n = await save(() => cardAPI.update(cardId, { description: descDraft }), { silent: true }); if (n) { drafts.delete(`desc:${cardId}`); setEditingDesc(false); } }}>Save</button>
                     <button type="button" className="btn btn-secondary py-1" onClick={() => { drafts.delete(`desc:${cardId}`); setDescDraft(card.description || ''); setEditingDesc(false); }}>Cancel</button>
@@ -387,11 +387,11 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                   </div>
                 </div>
               ) : card.description ? (
-                <div className={`rounded-2xl border border-white/80 bg-white/60 p-3 text-sm text-gray-800 transition-colors dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-gray-200 ${locked ? '' : 'cursor-pointer hover:bg-white dark:hover:bg-white/[0.06]'}`} onClick={() => !locked && setEditingDesc(true)}>
+                <div className={`rounded-lg border border-white/80 bg-white/60 p-3 text-sm text-gray-800 transition-colors dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-gray-200 ${locked ? '' : 'cursor-pointer hover:bg-white dark:hover:bg-white/[0.06]'}`} onClick={() => !locked && setEditingDesc(true)}>
                   <Linkified text={card.description} />
                 </div>
               ) : (
-                <button type="button" disabled={locked} className="w-full rounded-2xl border border-dashed border-slate-300/90 bg-white/50 px-4 py-5 text-left text-sm text-slate-500 transition hover:border-solid hover:border-white hover:bg-white hover:shadow-glass disabled:cursor-not-allowed dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]" onClick={() => setEditingDesc(true)}>Add a more detailed description…</button>
+                <button type="button" disabled={locked} className="w-full rounded-lg border border-dashed border-slate-300/90 bg-white/50 px-4 py-5 text-left text-sm text-slate-500 transition hover:border-solid hover:border-white hover:bg-white hover:shadow-glass disabled:cursor-not-allowed dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]" onClick={() => setEditingDesc(true)}>Add a more detailed description…</button>
               )}
             </section>
 
@@ -439,7 +439,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                 <h3 id="links-h" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><LinkIcon className="h-5 w-5" aria-hidden="true" /> Links</h3>
                 <ul className="space-y-1">
                   {card.links.map((l) => (
-                    <li key={l._id} className="flex items-center gap-2 rounded-2xl border border-white/80 bg-white/70 py-1.5 pl-4 pr-1.5 text-sm dark:border-white/[0.06] dark:bg-white/[0.04]">
+                    <li key={l._id} className="flex items-center gap-2 rounded-lg border border-white/80 bg-white/70 py-1.5 pl-4 pr-1.5 text-sm dark:border-white/[0.06] dark:bg-white/[0.04]">
                       <div className="min-w-0 flex-1">
                         <a href={l.url} target="_blank" rel="noopener noreferrer" className="block truncate font-medium text-primary-600 hover:underline dark:text-primary-400">{l.title || safeHost(l.url)}</a>
                         {l.title && <span className="block truncate text-xs text-gray-500">{safeHost(l.url)}</span>}
@@ -464,7 +464,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
             </div>
             {perms.canEditCards && !card.archivedAt && (
               <div className="mb-4 space-y-2">
-                <textarea className="input rounded-3xl text-sm" rows={2} placeholder="Write a comment…" aria-label="Write a comment" maxLength={5000} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)}
+                <textarea className="input rounded-lg text-sm" rows={2} placeholder="Write a comment…" aria-label="Write a comment" maxLength={5000} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addComment(); } }} />
                 <button type="button" className="btn btn-primary py-1 text-sm" disabled={!commentDraft.trim()} onClick={addComment}>Save comment</button>
               </div>
@@ -484,7 +484,7 @@ export default function CardModal({ cardId, board, lists, perms, onClose, onCard
                               <div className="flex gap-2"><button type="button" className="btn btn-primary py-0.5 text-xs" onClick={saveComment}>Save</button><button type="button" className="btn btn-secondary py-0.5 text-xs" onClick={() => setEditingComment(null)}>Cancel</button></div>
                             </div>
                           ) : (
-                            <div className="mt-1 rounded-2xl rounded-tl-md border border-white/80 bg-white/85 px-3.5 py-2 text-gray-800 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.06] dark:text-gray-100"><Linkified text={item.body} /></div>
+                            <div className="mt-1 rounded-lg rounded-tl-md border border-white/80 bg-white/85 px-3.5 py-2 text-gray-800 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.06] dark:text-gray-100"><Linkified text={item.body} /></div>
                           )}
                           {editingComment?.id !== item._id && (
                             <p className="mt-0.5 space-x-2 text-xs text-gray-500">
@@ -592,7 +592,7 @@ function EditLinkDialog({ link, onCancel, onSave }) {
     <Dialog open onClose={onCancel} className="relative z-[60]">
       <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
       <div className="fixed inset-0 flex items-center justify-center p-4">
-        <Dialog.Panel className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-gray-800">
+        <Dialog.Panel className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-[#0d0d0d]">
           <Dialog.Title className="mb-3 text-base font-semibold text-gray-900 dark:text-white">Edit link</Dialog.Title>
           <LinkForm initial={{ url: link.url, title: link.title || '' }} action="Save" onSubmit={onSave} />
         </Dialog.Panel>

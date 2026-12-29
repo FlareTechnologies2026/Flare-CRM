@@ -85,8 +85,7 @@ const Clients = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Clients</h1>
-          <p className="text-gray-500 dark:text-gray-400">Manage your client relationships</p>
+          <h1 className="text-3xl font-medium text-gray-900 dark:text-white">Clients</h1>
         </div>
         <div className="flex items-center gap-3 mt-4 sm:mt-0">
           {hasPerm(user, 'clients.create') && (
@@ -108,7 +107,7 @@ const Clients = () => {
       <div className="relative max-w-md">
         <MagnifyingGlassIcon className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
         <input
-          type="text"
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyPress={(e) => e.key === 'Enter' && fetchClients()}

@@ -8,6 +8,7 @@ const Client = require('../models/Client');
 const { generateMeetingRoom, isValidMeetingRoom } = require('../utils/meetingLink');
 const { escapeHtml, isValidEmail } = require('../utils/broadcastEmail');
 const { escapeRegex } = require('../utils/helpers');
+const attendance = require('./attendance');
 
 const MAX_PARTICIPANTS = 50;
 
@@ -62,15 +63,39 @@ function serialize(m, { detailed = false } = {}) {
   };
 }
 
+// One person's meetings: those they take part in, and those they organised (a creator who picked other participants is
+// not listed among them). No user means everyone's.
+// `users` is a comma-separated list; `user` is one id. A meeting is kept when any of them is in it.
+const ofUsers = (user, users) => {
+  const ids = [...new Set([user, ...String(users || '').split(',')].filter(Boolean))];
+  return ids.length ? { $or: [{ 'internalParticipants.user': { $in: ids } }, { createdBy: { $in: ids } }] } : {};
+};
+
+// Who the views can be filtered by. Names and job only: no email, role or permissions.
+// With `date`, each also has `dayStatus` (on_leave, day_off or wfh, else null) once attendance is switched on, so nobody
+// books someone who is away. The leave type and reason are never read into the answer.
+async function people({ date } = {}) {
+  const rows = await User.find({ isActive: true, isServiceAccount: { $ne: true } })
+    .select('firstName lastName jobRole avatar createdAt').sort({ firstName: 1, lastName: 1, _id: 1 }).lean();
+  const policy = date ? await attendance.getPolicy() : null;
+  const dayOf = policy?.startDate ? await attendance.loadDays({ users: rows, from: date, to: date, policy, now: new Date() }) : null;
+  return rows.map(({ createdAt, ...p }) => {
+    if (!dayOf) return p;
+    const day = dayOf({ ...p, createdAt }, date);
+    const away = day.status === 'on_leave' || day.status === 'day_off' ? day.status : null;
+    return { ...p, dayStatus: away || (day.wfh ? 'wfh' : null) };
+  });
+}
+
 // Everyone with calendar access sees every meeting. Cancelled meetings are not shown.
-async function month({ year, month: monthNum, tz }) {
+async function month({ year, month: monthNum, tz, user, users }) {
   const zone = validTimeZone(tz) ? tz : 'UTC';
   const y = parseInt(year);
   const m = parseInt(monthNum);
   if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12)) throw httpError(400, 'Invalid month');
   const from = new Date(Date.UTC(y, m - 1, 1) - 1.5 * DAY_MS);
   const to = new Date(Date.UTC(y, m, 1) + 1.5 * DAY_MS);
-  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: from, $lt: to } }).select('title startTime endTime timezone status').sort({ startTime: 1 }).lean();
+  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: from, $lt: to }, ...ofUsers(user, users) }).select('title startTime endTime timezone status').sort({ startTime: 1 }).lean();
   const prefix = `${y}-${String(m).padStart(2, '0')}-`;
   const days = {};
   for (const r of rows) {
@@ -81,11 +106,11 @@ async function month({ year, month: monthNum, tz }) {
   return { year: y, month: m, timezone: zone, days };
 }
 
-async function day({ date, tz }) {
+async function day({ date, tz, user, users }) {
   const zone = validTimeZone(tz) ? tz : 'UTC';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw httpError(400, 'Invalid date');
   const mid = new Date(`${date}T12:00:00Z`);
-  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: new Date(mid.getTime() - 1.5 * DAY_MS), $lt: new Date(mid.getTime() + 1.5 * DAY_MS) } })
+  const rows = await Meeting.find({ status: 'scheduled', startTime: { $gte: new Date(mid.getTime() - 1.5 * DAY_MS), $lt: new Date(mid.getTime() + 1.5 * DAY_MS) }, ...ofUsers(user, users) })
     .populate('createdBy', 'firstName lastName').sort({ startTime: 1 }).lean();
   return { date, timezone: zone, items: rows.filter((r) => dayKey(r.startTime, zone) === date).map((r) => serialize(r, { detailed: true })) };
 }
@@ -453,7 +478,7 @@ async function cancel(actor, id, opts = {}) {
 }
 
 module.exports = {
-  month, day, searchContacts, generateRoom, create, update, cancel,
+  people, month, day, searchContacts, generateRoom, create, update, cancel,
   // exported for tests
   buildIcs, dayKey, validTimeZone, resolveParticipants,
 };

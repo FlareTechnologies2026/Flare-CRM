@@ -3,4 +3,8 @@
 // To bring them back set ENABLE_BILLING=true on the server (and VITE_ENABLE_BILLING=true when building the frontend).
 const BILLING_ENABLED = String(process.env.ENABLE_BILLING || '').toLowerCase() === 'true';
 
-module.exports = { BILLING_ENABLED };
+// Clearing old attendance locations (services/attendanceRetention.js). OFF unless the owner approves it: what it clears
+// cannot be brought back. Read when asked, so it is never fixed at import.
+const locationCleanupEnabled = () => process.env.ATTENDANCE_LOCATION_CLEANUP === 'true';
+
+module.exports = { BILLING_ENABLED, locationCleanupEnabled };

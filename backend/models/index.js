@@ -17,6 +17,10 @@ const Settings = require('./Settings');
 const Expense = require('./Expense');
 const Leave = require('./Leave');
 const LeaveLedger = require('./LeaveLedger');
+const AttendanceDay = require('./AttendanceDay');
+const AttendancePolicy = require('./AttendancePolicy');
+const AttendanceRequest = require('./AttendanceRequest');
+const WfhDeclaration = require('./WfhDeclaration');
 const CredentialFolder = require('./CredentialFolder');
 const Credential = require('./Credential');
 const Investor = require('./Investor');
@@ -38,6 +42,9 @@ const GoalCheckIn = require('./GoalCheckIn');
 const ClientKpi = require('./ClientKpi');
 const ClientKpiResult = require('./ClientKpiResult');
 const CardCompletion = require('./CardCompletion');
+const TrelloBoardLink = require('./TrelloBoardLink');
+const TrelloMemberLink = require('./TrelloMemberLink');
+const TrelloCard = require('./TrelloCard');
 const StoredFile = require('./StoredFile');
 const DigestRun = require('./DigestRun');
 const ExpenseCategoryBudget = require('./ExpenseCategoryBudget');
@@ -64,6 +71,10 @@ module.exports = {
   Expense,
   Leave,
   LeaveLedger,
+  AttendanceDay,
+  AttendancePolicy,
+  AttendanceRequest,
+  WfhDeclaration,
   CredentialFolder,
   Credential,
   Investor,
@@ -85,6 +96,9 @@ module.exports = {
   ClientKpi,
   ClientKpiResult,
   CardCompletion,
+  TrelloBoardLink,
+  TrelloMemberLink,
+  TrelloCard,
   StoredFile,
   DigestRun,
   ExpenseCategoryBudget,
