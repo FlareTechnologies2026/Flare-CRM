@@ -20,7 +20,7 @@ const GROUPS = [
   { key: 'leave', label: 'On leave', always: true, test: (p) => p.status === 'on_leave' },
   { key: 'wfh', label: 'WFH', test: (p) => p.status === 'wfh' || p.tags.includes('wfh_day') },
   { key: 'early', label: 'Left early', test: tagged('left_early') },
-  { key: 'missed', label: 'Missed check-out', test: tagged('missed_check_out') },
+  { key: 'missed', label: 'Auto check-out', test: tagged('auto_checked_out') },
   { key: 'unverified', label: 'Unverified', test: tagged('unverified') }
 ];
 
@@ -113,7 +113,7 @@ const TeamDay = ({ refreshKey }) => {
                           </TableCell>
                           <TableCell className="!whitespace-normal"><StatusChips day={p} /></TableCell>
                           <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkIn} mode={p.mode} /></TableCell>
-                          <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut} /></TableCell>
+                          <TableCell className="max-w-[220px] !whitespace-normal"><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut && !p.checkOut} /></TableCell>
                           <TableCell className="tabular-nums">{hours(p)}{extraText(p) && <span className="block text-xs text-gray-500 dark:text-gray-400">{extraText(p)}</span>}</TableCell>
                         </TableRow>
                       ))}
@@ -137,7 +137,7 @@ const TeamDay = ({ refreshKey }) => {
                       {p.checkIn && (
                         <dl className="grid grid-cols-2 gap-3 text-sm">
                           <div><dt className="text-xs text-gray-500 dark:text-gray-400">In</dt><dd><Punch punch={p.checkIn} mode={p.mode} /></dd></div>
-                          <div><dt className="text-xs text-gray-500 dark:text-gray-400">Out</dt><dd><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut} /></dd></div>
+                          <div><dt className="text-xs text-gray-500 dark:text-gray-400">Out</dt><dd><Punch punch={p.checkOut} mode={p.mode} auto={p.autoCheckOut && !p.checkOut} /></dd></div>
                         </dl>
                       )}
                     </li>

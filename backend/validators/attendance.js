@@ -73,8 +73,7 @@ const updatePolicy = Joi.object({
   workEnd: time,
   graceMinutes: Joi.number().integer().min(0).max(240),
   correctionWindowDays: Joi.number().integer().min(0).max(60),
-  ipCheckEnabled: Joi.boolean(),
-  officeIps: Joi.array().items(Joi.string().trim().ip({ version: ['ipv4', 'ipv6'], cidr: 'forbidden' })).max(20),
+  dailyCapMinutes: Joi.number().integer().min(60).max(1440),
   locationRetentionDays: Joi.number().integer().min(1).max(3650)
 }).min(1);
 

@@ -1,6 +1,6 @@
 // Live status: which status wins, who is listed, who may see and set it, and what the response must never contain.
 // In-memory MongoDB. Run with: npm test
-const { test, before, after, beforeEach } = require('node:test');
+const { test, before, after, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./attendanceHttp');
 
@@ -15,6 +15,8 @@ let app;
 let u;
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
+beforeEach(() => H.onWorkingDay(mock));
+afterEach(() => mock.timers.reset());
 beforeEach(async () => {
   await H.reset();
   await Meeting.deleteMany({});
@@ -45,7 +47,7 @@ const meet = (user, from, to, over = {}) => Meeting.create({
 
 test('not checked in or checked out wins over a chosen status and a meeting', async () => {
   await meet(u.ann, '08:00:00', '20:00:00');
-  assert.equal(await of(u.ann, ist('10:00:00')), 'checked_out/auto');
+  assert.equal(await of(u.ann, ist('10:00:00')), 'not_checked_in/auto');
   await checkIn(u.ann);
   await set(u.ann, 'away', ist('09:30:00'));
   await checkOut(u.ann, ist('11:00:00'));
@@ -77,17 +79,19 @@ test('a meeting shows while it runs; available chosen during it overrides it, bu
   assert.equal(await of(u.ann, ist('10:50:00')), 'in_meeting/calendar');
 });
 
-test('cancelled meetings, other people\'s meetings and organising without attending do not count', async () => {
+test('cancelled and other people\'s meetings do not count; organising one does', async () => {
   await checkIn(u.ann);
   await meet(u.ann, '10:00:00', '11:00:00', { status: 'cancelled' });
-  await meet(u.bob, '10:00:00', '11:00:00', { createdBy: u.ann._id });
+  await meet(u.bob, '10:00:00', '11:00:00');
   assert.equal(await of(u.ann, ist('10:30:00')), 'available/auto');
+  await meet(u.bob, '10:00:00', '11:00:00', { createdBy: u.ann._id });
+  assert.equal(await of(u.ann, ist('10:30:00')), 'in_meeting/calendar');
 });
 
 test('yesterday\'s open day and status do not carry over', async () => {
   await checkIn(u.ann);
   await set(u.ann, 'away', ist('10:00:00'));
-  assert.equal(await of(u.ann, ist('00:00:00', addDays(DAY, 1))), 'checked_out/auto');
+  assert.equal(await of(u.ann, ist('00:00:00', addDays(DAY, 1))), 'not_checked_in/auto');
 });
 
 test('only the latest status is kept', async () => {
@@ -116,19 +120,19 @@ test('lists active people who can mark, plus anyone checked in; never service ac
   assert.deepEqual(await names(), ['Ann', 'Bob', 'Vic', 'Zed']);
 });
 
-test('the response holds a name, a status and a source, and nothing about times, places or meetings', async () => {
+test('without attendance.manage: a name and a status, never check-in times, places, leave details or meeting titles', async () => {
   await H.addLeave(u.bob, DAY, DAY);
   await checkIn(u.ann);
   await set(u.ann, 'available', ist('09:10:00'));
-  await meet(u.ann, '10:00:00', '11:00:00');
+  await meet(u.ann, '10:00:00', '11:00:00', { createdBy: u.ann._id });
   const data = await live(u.bob, ist('10:30:00'));
   assert.deepEqual(Object.keys(data).sort(), ['enabled', 'me', 'people']);
-  assert.deepEqual(Object.keys(data.me).sort(), ['canSet', 'source', 'status']);
+  assert.deepEqual(Object.keys(data.me).sort(), ['canSet', 'source', 'status', 'wfh']);
   for (const p of data.people) {
-    assert.deepEqual(Object.keys(p).sort(), ['source', 'status', 'user']);
+    assert.deepEqual(Object.keys(p).filter((k) => k !== 'until').sort(), ['source', 'status', 'user', 'wfh']);
     for (const key of Object.keys(p.user)) assert.ok(['_id', 'firstName', 'lastName', 'jobRole', 'avatar'].includes(key), key);
   }
-  assert.doesNotMatch(JSON.stringify(data), /Secret board|leave|12\.97|77\.59|checkIn|since|mode|email|@x\.com|T0\d:/i);
+  assert.doesNotMatch(JSON.stringify(data), /Secret board|category|reason|12\.97|77\.59|checkInAt|distance|since|mode|email|@x\.com/i);
 });
 
 test('canSet is true only while checked in and allowed to mark', async () => {
@@ -147,7 +151,32 @@ test('off or not yet started: nothing can be set', async () => {
   await assert.rejects(set(u.ann, 'away', ist('10:00:00')), off);
   await H.reset();
   await assert.rejects(set(u.ann, 'away', ist('10:00:00')), off);
-  assert.deepEqual(await live(u.ann, ist('10:00:00')), { enabled: false, me: { status: 'checked_out', source: 'auto', canSet: false }, people: [] });
+  assert.deepEqual(await live(u.ann, ist('10:00:00')), { enabled: false, me: { status: 'not_checked_in', source: 'auto', canSet: false }, people: [] });
+});
+
+test('a note and an end time are shown, the status ends at that time, and it can be cleared', async () => {
+  await checkIn(u.ann);
+  await presence.setStatus({ user: u.ann, status: 'away', until: ist('11:00:00'), note: 'Lunch', now: ist('10:00:00') });
+  const row = async (now) => (await live(u.bob, now)).people.find((p) => String(p.user._id) === String(u.ann._id));
+  const during = await row(ist('10:30:00'));
+  assert.deepEqual([during.status, during.note, during.until], ['away', 'Lunch', ist('11:00:00')]);
+  const ended = await row(ist('11:00:00'));
+  assert.deepEqual([ended.status, ended.note], ['available', undefined]);
+  await assert.rejects(presence.setStatus({ user: u.ann, status: 'away', until: ist('09:00:00'), now: ist('10:00:00') }), { statusCode: 400 });
+  await set(u.ann, 'on_call', ist('12:00:00'));
+  await presence.clearStatus({ user: u.ann, now: ist('12:05:00') });
+  assert.equal(await of(u.ann, ist('12:10:00')), 'available/auto');
+});
+
+test('from 6:30 PM nothing can be set; leave shows as leave; a manager also sees check-in times', async () => {
+  await checkIn(u.ann);
+  await H.addLeave(u.bob, DAY, DAY);
+  await assert.rejects(set(u.ann, 'away', ist('18:30:00')), { statusCode: 409, errorCode: 'DAY_ENDED' });
+  assert.equal(await of(u.ann, ist('18:30:00')), 'checked_out/auto');
+  assert.equal(await of(u.bob, ist('10:00:00')), 'on_leave/auto');
+  const manager = await H.mkUser('manager@x.com', { permissions: ['attendance.view', 'attendance.manage'] });
+  const ann = (await live(manager, ist('10:00:00'))).people.find((p) => String(p.user._id) === String(u.ann._id));
+  assert.deepEqual(ann.checkInAt, ist('09:00:00'));
 });
 
 // ---- HTTP ---------------------------------------------------------------------------------------------------------
@@ -172,7 +201,7 @@ test('HTTP: view to see, mark to set, service accounts refused, bad input refuse
   await checkIn(u.bob, new Date());
   const ok = await put(u.ann, { status: 'do_not_disturb', user: String(u.bob._id), since: '2000-01-01' });
   assert.equal(ok.status, 200);
-  assert.deepEqual(ok.body.data.me, { status: 'do_not_disturb', source: 'manual', canSet: true });
+  assert.deepEqual(ok.body.data.me, { status: 'do_not_disturb', source: 'manual', canSet: true, wfh: false });
   assert.ok(ok.body.data.people.length >= 2);
   const records = await AttendanceDay.find({ date: todayKey() }).lean();
   const stored = (user) => records.find((r) => String(r.user) === String(user._id)).presence;

@@ -60,14 +60,14 @@ const getFlags = asyncHandler(async (req, res) => {
 
 // @route   POST /api/attendance/check-in
 const checkIn = asyncHandler(async (req, res) => {
-  const day = await attendance.checkIn({ user: req.user, location: locationOf(req.body), note: req.body.note, ip: req.ip });
+  const day = await attendance.checkIn({ user: req.user, location: locationOf(req.body), note: req.body.note });
   await audit(req, 'create', day._id, `Checked in (${outcome(day.checkIn)})`);
   res.status(201).json({ success: true, data: await attendance.getToday({ user: req.user }), message: 'Checked in' });
 });
 
 // @route   POST /api/attendance/check-out
 const checkOut = asyncHandler(async (req, res) => {
-  const day = await attendance.checkOut({ user: req.user, location: locationOf(req.body), note: req.body.note, ip: req.ip });
+  const day = await attendance.checkOut({ user: req.user, location: locationOf(req.body), note: req.body.note });
   await audit(req, 'update', day._id, `Checked out (${outcome(day.checkOut)})`);
   res.status(200).json({ success: true, data: await attendance.getToday({ user: req.user }), message: 'Checked out' });
 });
@@ -140,7 +140,7 @@ const removeWfh = asyncHandler(async (req, res) => {
 
 // The superadmin also sees whether old locations are cleared, and how many days a run would clear now
 const policyFor = async (req, policy) => ({
-  ...attendance.presentPolicy(policy, req.user, req.ip),
+  ...attendance.presentPolicy(policy, req.user),
   ...(req.user.role === 'superadmin' ? { locationCleanup: { enabled: locationCleanupEnabled(), waiting: await countOldLocations() } } : {})
 });
 
@@ -160,7 +160,7 @@ const updatePolicy = asyncHandler(async (req, res) => {
 // @desc    What a check-in from here would say. Records nothing.
 // @route   POST /api/attendance/policy/test (superadmin)
 const testLocation = asyncHandler(async (req, res) => {
-  res.status(200).json({ success: true, data: await attendance.testLocation({ location: locationOf(req.body), ip: req.ip }) });
+  res.status(200).json({ success: true, data: await attendance.testLocation({ location: locationOf(req.body) }) });
 });
 
 module.exports = { getToday, getMyMonth, getTeam, getReport, exportReport, getFlags, checkIn, checkOut, addNote, getRequests, createRequest, decideRequest, cancelRequest, getWfhDays, declareWfh, removeWfh, getPolicy, updatePolicy, testLocation };

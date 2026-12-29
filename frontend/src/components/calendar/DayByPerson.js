@@ -6,7 +6,8 @@ import { personName } from '../leaves/leaveUtils';
 const HOUR_PX = 72;
 const LANE_PX = 40;
 const DAY_START = 8;
-const DAY_END = 20;
+const DAY_END = 21;
+const AWAY = { on_leave: 'On leave', day_off: 'Day off', wfh: 'WFH' };
 
 const time = (iso) => format(new Date(iso), 'h:mm a');
 const hourLabel = (h) => format(new Date(2000, 0, 1, h), 'h a');
@@ -54,7 +55,10 @@ const DayByPerson = ({ people, items, date, onOpen }) => {
               <li key={person._id} className="flex">
                 <div className="sticky left-0 z-10 flex w-28 flex-shrink-0 items-center sm:w-36 gap-2 bg-white py-2 pr-2 dark:bg-[#15171d]">
                   <span className="hidden sm:inline-flex"><Avatar user={person} /></span>
-                  <span className="min-w-0 truncate text-xs font-medium text-gray-900 dark:text-white" title={name}>{name}</span>
+                  <span className="min-w-0 text-xs font-medium text-gray-900 dark:text-white">
+                    <span className="block truncate" title={name}>{name}</span>
+                    {AWAY[person.dayStatus] && <span className="block truncate font-normal text-amber-700 dark:text-amber-300">{AWAY[person.dayStatus]}</span>}
+                  </span>
                 </div>
                 <div className="relative flex-1" style={{ height: lanes * LANE_PX + 16 }}>
                   <div className="absolute inset-0 flex" aria-hidden="true">{hours.map((h) => <div key={h} className="flex-1 border-l border-gray-100 dark:border-white/[0.06]" />)}</div>

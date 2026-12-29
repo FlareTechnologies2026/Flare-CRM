@@ -44,29 +44,6 @@ test('coordinates are rounded to 5 decimals', () => {
   assert.deepEqual([p.lat, p.lng, p.accuracy], [12.97161, 77.59469, 13]);
 });
 
-test('office network: off by default; when on, a matching address verifies even without GPS', () => {
-  const ips = { ipCheckEnabled: true, officeIps: ['203.0.113.7', '2001:db8::1'] };
-  const none = { mode: 'office', location: null, ip: '203.0.113.7' };
-  const off = evaluatePunch({ ...none, policy: { ...policy, officeIps: ips.officeIps } });
-  assert.deepEqual([off.verified, off.ipMatched], [false, undefined]);
-  const on = { ...policy, ...ips };
-  assert.deepEqual(evaluatePunch({ ...none, policy: on }), { verified: true, flags: [], ipMatched: true });
-  const far = punch(5000, 20, { policy: on, ip: '203.0.113.7' });
-  assert.deepEqual([far.verified, far.distanceMeters], [true, 5000]);
-  const wrong = evaluatePunch({ ...none, ip: '198.51.100.1', policy: on });
-  assert.deepEqual([wrong.verified, wrong.flags, wrong.ipMatched], [false, ['NO_LOCATION'], false]);
-  assert.equal(punch(10, 20, { policy: on, ip: '198.51.100.1' }).verified, true); // GPS alone is enough
-});
-
-test('IP addresses are compared as addresses, not as text', () => {
-  assert.equal(normalizeIp('::ffff:203.0.113.7'), '203.0.113.7');
-  assert.equal(ipInList('::ffff:203.0.113.7', ['203.0.113.7']), true);
-  assert.equal(ipInList('2001:0db8:0:0:0:0:0:1', ['2001:db8::1']), true);
-  assert.equal(ipInList('203.0.113.70', ['203.0.113.7']), false);
-  assert.equal(ipInList(undefined, ['203.0.113.7']), false);
-  assert.equal(ipInList('203.0.113.7', []), false);
-});
-
 test('remote and WFH punches are always verified; the location is kept but no distance is worked out', () => {
   for (const mode of ['remote', 'wfh']) {
     const far = evaluatePunch({ mode, location: { lat: 28.6139, lng: 77.209, accuracy: 5000 }, ip: '198.51.100.1', policy: { ...policy, ipCheckEnabled: true, officeIps: ['203.0.113.7'] } });
@@ -92,8 +69,9 @@ test('late: 09:45:00 is on time, 09:45:01 is late', () => {
   assert.deepEqual(status(DAY, rec('09:45:01', '18:30:00'), later, { graceMinutes: 30 }).tags, []);
 });
 
-test('left early: 18:29:59 is early, 18:30:00 is not', () => {
-  assert.deepEqual(status(DAY, rec('09:30:00', '18:29:59')).tags, ['left_early']);
+test('left early: the last minute of the day is not early', () => {
+  assert.deepEqual(status(DAY, rec('09:30:00', '18:28:59')).tags, ['left_early']);
+  assert.deepEqual(status(DAY, rec('09:30:00', '18:29:00')).tags, []);
   assert.deepEqual(status(DAY, rec('09:30:00', '18:30:00')).tags, []);
 });
 
@@ -104,11 +82,10 @@ test('hours are whole minutes, and unknown (never guessed) without a check-out',
   assert.equal(workedMinutes(null), null);
 });
 
-test('missed check-out: only once the day is over', () => {
-  const past = status(DAY, rec('09:30:00'));
-  assert.deepEqual([past.status, past.tags, past.minutes, past.autoCheckOut], ['present', ['missed_check_out'], 540, true]);
-  assert.deepEqual(status(DAY, rec('09:30:00'), ist(DAY, '23:59:59')).tags, []);
-  assert.deepEqual(status(DAY, rec('09:30:00'), ist('2027-02-09', '00:00:00')).tags, ['missed_check_out']);
+test('an open day is checked out automatically from 6:30 PM', () => {
+  assert.deepEqual(status(DAY, rec('09:30:00'), ist(DAY, '18:29:59')).tags, []);
+  const closed = status(DAY, rec('11:00:00'), ist(DAY, '18:30:00'));
+  assert.deepEqual([closed.tags, closed.minutes, closed.autoCheckOut], [['late', 'auto_checked_out'], 450, true]);
 });
 
 test('a flagged punch tags the day as unverified', () => {
@@ -130,18 +107,17 @@ test('Sundays and company holidays are days off, whatever else is true; a punch 
   const h = status(holiday.date, null, ist('2027-12-31', '12:00:00'));
   assert.deepEqual([h.status, h.holiday], ['day_off', holiday.name]);
   const worked = getDayStatus(user, '2027-02-14', { policy, now: later, record: { mode: 'office', checkIn: ok(ist('2027-02-14', '11:00:00')), checkOut: ok(ist('2027-02-14', '13:00:00')) } });
-  assert.deepEqual([worked.status, worked.tags, worked.minutes], ['day_off', ['worked_day_off'], 120]); // never late or early
+  assert.deepEqual([worked.status, worked.tags, worked.minutes], ['day_off', [], null]); // punches from before are kept, not counted
 });
 
-test('approved leave: after days off, before everything else; a punch is tagged but never late or early', () => {
+test('approved leave: after days off, before everything else; punches count no hours', () => {
   const onLeave = (date, record = null, now = later) => getDayStatus(user, date, { record, onLeave: true, policy, now });
-  assert.deepEqual(onLeave(DAY), { status: 'on_leave', tags: [], minutes: null });
+  assert.deepEqual(onLeave(DAY), { status: 'on_leave', tags: [], minutes: null, extraMinutes: 0 });
   assert.equal(onLeave('2027-02-14').status, 'day_off'); // a Sunday inside the leave
   assert.equal(onLeave('2027-01-30').status, 'on_leave'); // before the start date
   assert.equal(onLeave('2027-02-22').status, 'on_leave'); // still to come
   assert.equal(onLeave(DAY, null, ist(DAY, '10:00:00')).status, 'on_leave');
-  assert.deepEqual(onLeave(DAY, rec('11:00:00', '13:00:00')), { status: 'on_leave', tags: ['worked_on_leave'], minutes: 120 });
-  assert.deepEqual(onLeave(DAY, rec('11:00:00')).tags, ['worked_on_leave', 'missed_check_out']);
+  assert.deepEqual(onLeave(DAY, rec('11:00:00', '13:00:00')), { status: 'on_leave', tags: [], minutes: null, extraMinutes: 0 });
 });
 
 test('days before the start date, or before the person joined, are not tracked', () => {
@@ -169,40 +145,17 @@ test('a WFH day shows as WFH, with the same late rule; a remote day shows as pre
   assert.deepEqual(status(DAY, rec('10:00:00', '18:30:00', { mode: 'remote' })).status, 'present');
 });
 
-test('automatic check-out: from 12:00 AM IST the day counts 9 hours, whenever the check-in was, and is never left early', () => {
-  const open = status(DAY, rec('09:30:00'), ist(DAY, '23:59:59.999'));
-  assert.deepEqual([open.minutes, open.autoCheckOut], [null, undefined]);
-  const closed = status(DAY, rec('09:30:00'), ist('2027-02-09', '00:00:00')); // still 8 February in UTC
-  assert.deepEqual([closed.minutes, closed.autoCheckOut], [540, true]);
-  const night = status(DAY, rec('23:59:00'));
-  assert.deepEqual([night.tags, night.minutes], [['late', 'missed_check_out'], 540]);
-  const real = status(DAY, rec('09:30:00', '10:30:00'));
-  assert.deepEqual([real.minutes, real.autoCheckOut, real.tags], [60, undefined, ['left_early']]);
-  assert.equal(status(DAY, null).autoCheckOut, undefined);
-});
-
-test('automatic check-out also counts on a day off and on leave, but not before attendance is tracked', () => {
-  const sunday = getDayStatus(user, '2027-02-14', { policy, now: later, record: { mode: 'office', checkIn: ok(ist('2027-02-14', '11:00:00')) } });
-  assert.deepEqual([sunday.status, sunday.tags, sunday.minutes, sunday.autoCheckOut], ['day_off', ['worked_day_off', 'missed_check_out'], 540, true]);
-  const leave = getDayStatus(user, DAY, { record: rec('11:00:00'), onLeave: true, policy, now: later });
-  assert.deepEqual([leave.status, leave.minutes, leave.autoCheckOut], ['on_leave', 540, true]);
+test('a day from before the automatic check-out still counts 9 hours, and nothing before tracking counts', () => {
+  const old = status(DAY, rec('11:00:00'), later, { autoCheckOutFrom: '2027-02-15' });
+  assert.deepEqual([old.minutes, old.autoCheckOut, old.tags], [540, true, ['late', 'auto_checked_out']]);
   const untracked = status(DAY, rec('09:30:00'), later, { startDate: null });
   assert.deepEqual([untracked.minutes, untracked.autoCheckOut], [null, undefined]);
 });
 
-test('extra time: only office time after the end of the working day, with a real check-out', () => {
-  const day = '2027-02-08';
-  const p = { workEnd: '18:30' };
-  const r = (from, to, mode = 'office') => ({ mode, checkIn: { at: new Date(`${day}T${from}+05:30`) }, ...(to ? { checkOut: { at: new Date(`${day}T${to}+05:30`) } } : {}) });
-  const extra = (record, wfh) => extraMinutes(record, { date: day, wfh, policy: p });
-  assert.equal(extra(r('09:30:00', '18:30:59')), 0);
-  assert.equal(extra(r('09:30:00', '18:31:00')), 1);
-  assert.equal(extra(r('09:30:00', '20:00:00')), 90);
-  assert.equal(extra(r('19:00:00', '20:00:00')), 60); // came in after the working day
-  assert.equal(extra(r('09:30:00', '17:00:00')), 0);
-  assert.equal(extra(r('09:30:00', '20:00:00', 'remote')), 0);
-  assert.equal(extra(r('09:30:00', '20:00:00', 'wfh')), 0);
-  assert.equal(extra(r('09:30:00', '20:00:00'), true), 0);
-  assert.equal(extra(r('09:30:00')), 0);
-  assert.equal(extra(null), 0);
+test('the daily cap: time beyond it is extra time, never part of the hours', () => {
+  const day = (from, to, over) => { const d = status(DAY, rec(from, to), later, over); return [d.minutes, d.extraMinutes]; };
+  assert.deepEqual(day('09:00:00', '18:30:00'), [540, 30]);
+  assert.deepEqual(day('09:30:00', '18:30:00'), [540, 0]);
+  assert.deepEqual(day('09:30:00', '17:00:00'), [450, 0]);
+  assert.deepEqual(day('09:30:00', '18:30:00', { dailyCapMinutes: 480 }), [480, 60]);
 });

@@ -454,6 +454,23 @@ test('month and day can be narrowed to one person: meetings they are in or organ
   });
 });
 
+test('month and day can be narrowed to several people at once', async () => {
+  const boss = await mkUser('boss@flare.com');
+  const ann = await mkUser('ann@flare.com');
+  const bob = await mkUser('bob@flare.com');
+  const cy = await mkUser('cy@flare.com');
+  const opts = { mailer: fakeMailer(), now: () => new Date('2099-01-01') };
+  const add = (title, hour, who) => meetings.create(boss, {
+    title, startTime: `2099-03-05T${hour}:00:00Z`, endTime: `2099-03-05T${hour}:30:00Z`, timezone: 'UTC',
+    internalParticipants: who.map((u) => ({ user: String(u._id) })),
+  }, opts);
+  await add('Ann', '05', [ann]);
+  await add('Bob', '06', [bob]);
+  await add('Cy', '07', [cy]);
+  const d = await meetings.day({ date: '2099-03-05', tz: 'UTC', users: `${ann._id},${bob._id}` });
+  assert.deepEqual(d.items.map((x) => x.title), ['Ann', 'Bob']);
+});
+
 test('GET /people: active people by name, without service accounts or private fields; needs calendar.view', async () => {
   await mkUser('z@flare.com', { firstName: 'Zoe' });
   await mkUser('a@flare.com', { firstName: 'Abe' });

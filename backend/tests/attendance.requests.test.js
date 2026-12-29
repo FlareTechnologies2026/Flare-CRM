@@ -56,7 +56,7 @@ test('an approved WFH day is verified anywhere, shows as WFH, and stores no dist
   assert.equal(await statusOn(u.ann, '2027-02-11'), 'upcoming wfh_day');
   const day = await punch('checkIn', u.ann, '2027-02-11', '09:40:00', at(9000));
   assert.deepEqual([day.mode, day.checkIn.verified, day.checkIn.distanceMeters], ['wfh', true, undefined]);
-  await punch('checkOut', u.ann, '2027-02-11', '18:30:00', null);
+  await punch('checkOut', u.ann, '2027-02-11', '18:29:00', null);
   assert.equal(await statusOn(u.ann, '2027-02-11', ist('2027-02-12', '10:00:00')), 'wfh');
   // Nobody else, and no other day
   assert.equal((await punch('checkIn', u.bob, '2027-02-11', '09:40:00', at(9000))).mode, 'office');
@@ -74,7 +74,7 @@ test('WFH approved after checking in: the day becomes WFH, is no longer unverifi
   assert.equal(await statusOn(u.ann, '2027-02-10'), 'present unverified');
   await decide(r);
   assert.equal(await statusOn(u.ann, '2027-02-10'), 'wfh');
-  const out = await punch('checkOut', u.ann, '2027-02-10', '18:30:00', at(9000));
+  const out = await punch('checkOut', u.ann, '2027-02-10', '18:29:00', at(9000));
   assert.deepEqual([out.mode, out.checkOut.verified, out.checkOut.distanceMeters], ['office', true, undefined]); // mode stays as at check-in
 });
 
@@ -103,13 +103,13 @@ test('one waiting request of a type per day, even when several are sent at once'
 
 test('an approved correction fills in a missed check-out and keeps the original in history, without coordinates', async () => {
   await punch('checkIn', u.ann, DAY, '10:10:00', at(1200));
-  assert.equal(await statusOn(u.ann, DAY), 'present late missed_check_out unverified');
-  const r = await fix(u.ann, { checkInAt: '09:40', checkOutAt: '18:35' });
-  assert.equal(await statusOn(u.ann, DAY), 'present late missed_check_out unverified'); // nothing changes until it is approved
+  assert.equal(await statusOn(u.ann, DAY), 'present late auto_checked_out unverified');
+  const r = await fix(u.ann, { checkInAt: '09:40', checkOutAt: '18:29' });
+  assert.equal(await statusOn(u.ann, DAY), 'present late auto_checked_out unverified'); // nothing changes until it is approved
   await decide(r);
   const m = await service.getMonth({ user: u.ann, month: '2027-02', now: NOW });
   const d = m.days.find((x) => x.date === DAY);
-  assert.deepEqual([d.status, d.tags, d.minutes], ['present', [], 535]);
+  assert.deepEqual([d.status, d.tags, d.minutes], ['present', [], 529]);
   assert.deepEqual([d.checkIn.corrected, d.checkIn.lat, d.checkIn.distanceMeters], [true, undefined, undefined]);
 
   const row = await AttendanceDay.findOne({ user: u.ann._id, date: DAY }).lean();
@@ -207,13 +207,18 @@ test('an approved correction replaces the automatic check-out with the real one'
   await punch('checkIn', u.ann, DAY, '09:30:00');
   const day = async () => (await service.getMonth({ user: u.ann, month: '2027-02', now: NOW })).days.find((x) => x.date === DAY);
   let d = await day();
-  assert.deepEqual([d.autoCheckOut, d.minutes, d.checkOut, d.tags], [true, 540, null, ['missed_check_out']]);
+  assert.deepEqual([d.autoCheckOut, d.minutes, d.checkOut, d.tags], [true, 540, null, ['auto_checked_out']]);
   assert.equal((await AttendanceDay.findOne({ user: u.ann._id })).checkOut, undefined); // nothing was written
   const r = await fix(u.ann, { checkOutAt: '13:00' });
   assert.equal((await day()).minutes, 540); // a waiting request changes nothing
   await decide(r);
   d = await day();
   assert.deepEqual([d.autoCheckOut, d.minutes, d.checkOut.corrected, d.tags], [false, 210, true, ['left_early']]);
+});
+
+test('a correction cannot put a time after the working day ends', async () => {
+  await rejectsWith(fix(u.ann, { checkInAt: '09:30', checkOutAt: '18:31' }), 400, 'INVALID_TIMES');
+  await rejectsWith(fix(u.ann, { checkInAt: '18:30' }), 400, 'INVALID_TIMES');
 });
 
 // ---- deciding ---------------------------------------------------------------------------------------------------

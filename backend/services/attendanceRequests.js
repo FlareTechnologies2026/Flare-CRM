@@ -6,7 +6,7 @@ const AttendanceRequest = require('../models/AttendanceRequest');
 const Leave = require('../models/Leave');
 const User = require('../models/User');
 const WfhDeclaration = require('../models/WfhDeclaration');
-const { fail, getPolicy, modeFor } = require('./attendance');
+const { fail, getPolicy, modeFor, clockText } = require('./attendance');
 const { isWfhDay, isWfhSaturday } = require('./attendanceWfh');
 const { isWorkingDay } = require('../utils/leaveDays');
 const { todayKey, addDays, istDayRange, keyToStoredDate } = require('../utils/istDate');
@@ -55,6 +55,11 @@ async function checkCorrection({ user, date, times, policy, now }) {
     throw fail(`A correction can be requested for today or the last ${policy.correctionWindowDays} days.`, 400, 'OUTSIDE_CORRECTION_WINDOW');
   }
   if ([times.checkInAt, times.checkOutAt].some((t) => t && t > now)) throw fail('A corrected time cannot be in the future.', 400, 'INVALID_TIMES');
+  // The working day is over at its end, so no corrected time may go past it
+  const end = timeOn(date, policy.workEnd);
+  if ((times.checkInAt && times.checkInAt >= end) || (times.checkOutAt && times.checkOutAt > end)) {
+    throw fail(`A corrected time cannot be after the working day ends at ${clockText(policy.workEnd)}.`, 400, 'INVALID_TIMES');
+  }
   correctedTimes(times, await AttendanceDay.findOne({ user: user._id, date }).lean());
 }
 
@@ -93,7 +98,7 @@ async function move(request, set, historyEntry) {
 }
 
 // What the day's history keeps of a replaced punch. Not the coordinates: history never holds them.
-const forHistory = (p) => (p ? { at: p.at, verified: p.verified, flags: p.flags, distanceMeters: p.distanceMeters, ipMatched: p.ipMatched, note: p.note, corrected: p.corrected } : undefined);
+const forHistory = (p) => (p ? { at: p.at, verified: p.verified, flags: p.flags, distanceMeters: p.distanceMeters, ipMatched: p.ipMatched, note: p.note, corrected: p.corrected, auto: p.auto } : undefined);
 const correctedPunch = (at) => ({ at, verified: true, flags: [], corrected: true }); // an approver vouches for it
 
 // Writes the approved times into the day, or creates the day. The filter names the punches that were read, so a check-in or

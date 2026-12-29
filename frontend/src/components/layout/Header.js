@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useJobRoles } from '../../context/JobRolesContext';
 import { navFor, roleLabelFor, initialsOf } from './navItems';
 import TopNav from './TopNav';
+import StatusDot from '../attendance/StatusDot';
 
 // The top bar: brand, the main sections (TopNav, with its sliding underline), the light /
 // dark switch and the profile menu. On phones the sections move to the bottom bar and the menu button opens
@@ -53,7 +54,7 @@ const Header = ({ onMenuClick }) => {
 
           <Menu as="div" className="relative">
             <Menu.Button className="flex items-center gap-2 rounded-full border border-white/70 bg-white/60 p-1 pr-1 backdrop-blur transition-all hover:shadow-glass dark:border-white/[0.08] dark:bg-white/[0.04] sm:pr-3" aria-label="Your account">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white dark:bg-white dark:text-ink">{initialsOf(user)}</span>
+              <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white dark:bg-white dark:text-ink">{initialsOf(user)}<StatusDot /></span>
               <span className="hidden max-w-[9rem] truncate text-left text-xs leading-tight sm:block">
                 <span className="block font-semibold text-ink dark:text-white">{user?.firstName} {user?.lastName}</span>
                 <span className="block text-slate-500 dark:text-slate-400">{roleLabelFor(user, jobRoleLabel)}</span>

@@ -12,7 +12,23 @@ const emails = require('../services/attendanceEmails');
 const AuditLog = require('../models/AuditLog');
 const Leave = require('../models/Leave');
 const User = require('../models/User');
-const { keyToStoredDate } = require('../utils/istDate');
+const { keyToStoredDate, todayKey, addDays, weekdayOf } = require('../utils/istDate');
+const { isWorkingDay } = require('../utils/leaveDays');
+
+// Freezes the real clock on the next ordinary working day (not a Saturday), so a test that punches "now" never lands on a
+// day off or after the working day has ended
+const onWorkingDay = (mock, time = '10:00:00') => {
+  mock.timers.reset();
+  let date = todayKey();
+  while (!isWorkingDay(date) || weekdayOf(date) === 6) date = addDays(date, 1);
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(`${date}T${time}+05:30`) });
+};
+
+// A record written directly, for days a check-in is no longer accepted on (a day off or leave)
+const oldRecord = (user, date, from, to) => {
+  const punch = (time) => ({ at: new Date(`${date}T${time}+05:30`), verified: true, flags: [] });
+  return AttendanceDay.create({ user: user._id, date, mode: 'office', checkIn: punch(from), ...(to ? { checkOut: punch(to) } : {}) });
+};
 
 // No test can send a real email: every message is recorded here instead. `fail` says which ones should fail.
 const mail = { sent: [], fail: null };
@@ -68,4 +84,4 @@ const addLeave = (user, from, to, over = {}) => Leave.create({
   user: user._id, leaveType: 'longer', startDate: keyToStoredDate(from), endDate: keyToStoredDate(to), days: 1, reason: 'Test leave', status: 'Approved', ...over
 });
 
-module.exports = { start, reset, setPolicyRow, addLeave, mkUser, mongoose, north, OFFICE, VIEWER, EMPLOYEE, AttendanceDay, AttendancePolicy, AttendanceRequest, WfhDeclaration, AuditLog, Leave, User, mail };
+module.exports = { onWorkingDay, oldRecord, start, reset, setPolicyRow, addLeave, mkUser, mongoose, north, OFFICE, VIEWER, EMPLOYEE, AttendanceDay, AttendancePolicy, AttendanceRequest, WfhDeclaration, AuditLog, Leave, User, mail };

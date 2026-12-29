@@ -1,6 +1,6 @@
 // The monthly report and its CSV, the unverified punches, and the clean-up of old locations (off by default). In-memory
 // MongoDB. Run with: npm test
-const { test, before, after, beforeEach, afterEach } = require('node:test');
+const { test, before, after, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./attendanceHttp');
 
@@ -17,6 +17,7 @@ let app;
 let u;
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
+afterEach(() => mock.timers.reset());
 beforeEach(async () => {
   await H.reset();
   delete process.env.ATTENDANCE_LOCATION_CLEANUP;
@@ -44,15 +45,15 @@ const rowOf = (r, user) => r.people.find((p) => String(p.user._id) === String(us
 
 // Ann's February: one of everything
 async function annsMonth() {
-  await work(u.ann, '2027-02-01', '09:30:00', '18:30:00');
-  await work(u.ann, '2027-02-02', '10:00:00', '18:30:00'); // late
+  await work(u.ann, '2027-02-01', '09:29:00', '18:29:00');
+  await work(u.ann, '2027-02-02', '10:00:00', '18:29:00'); // late
   await work(u.ann, '2027-02-03', '09:30:00', '17:00:00'); // left early
   await work(u.ann, '2027-02-04', '09:30:00', null); // missed check-out
-  await work(u.ann, '2027-02-05', '09:30:00', '18:30:00', at(2000)); // unverified
+  await work(u.ann, '2027-02-05', '09:29:00', '18:29:00', at(2000)); // unverified
   await H.addLeave(u.ann, '2027-02-06', '2027-02-06');
-  await work(u.ann, '2027-02-07', '10:00:00', '12:00:00'); // a Sunday
+  await H.oldRecord(u.ann, '2027-02-07', '10:00:00', '12:00:00'); // a Sunday: not counted
   await wfhDay(u.ann, '2027-02-08');
-  await work(u.ann, '2027-02-08', '09:30:00', '18:30:00', at(9000));
+  await work(u.ann, '2027-02-08', '09:29:00', '18:29:00', at(9000));
   // 9 to 12 February: absent
 }
 
@@ -63,8 +64,8 @@ test('the report counts every kind of day, and agrees with the person\'s own mon
   const r = await report();
   const { totals } = rowOf(r, u.ann);
   assert.deepEqual(totals, {
-    present: 6, wfh: 1, late: 1, leftEarly: 1, missedCheckOut: 1, unverified: 1, absent: 4, onLeave: 1, workedDaysOff: 1,
-    minutes: 540 + 510 + 450 + 540 + 540 + 120 + 540, extraMinutes: 0
+    present: 6, wfh: 1, late: 1, leftEarly: 1, autoCheckedOut: 1, unverified: 1, absent: 4, onLeave: 1,
+    minutes: 540 + 509 + 450 + 540 + 540 + 540, extraMinutes: 0
   });
   assert.deepEqual((await service.getMonth({ user: u.ann, month: '2027-02', now: NOW })).totals, totals);
   assert.equal(rowOf(r, u.bob).totals.absent, 11); // ten working days before today, plus nothing for today yet
@@ -82,8 +83,8 @@ test('one person\'s report also has their days, without coordinates', async () =
 });
 
 test('who is listed: people who can check in, and anyone who did; nobody is absent after they left', async () => {
-  await work(u.bob, '2027-02-02', '09:30:00', '18:30:00');
-  await work(u.boss, '2027-02-03', '09:30:00', '18:30:00');
+  await work(u.bob, '2027-02-02', '09:29:00', '18:29:00');
+  await work(u.boss, '2027-02-03', '09:29:00', '18:29:00');
   const left = await H.mkUser('left@x.com', { permissions: H.EMPLOYEE });
   await User.updateMany({ _id: { $in: [u.bob._id, left._id] } }, { $set: { isActive: false } });
   const r = await report();
@@ -99,8 +100,8 @@ test('the CSV has a row per person, decimal hours, and no formulas, coordinates 
   await User.updateOne({ _id: u.ann._id }, { $set: { firstName: '=SUM(A1)', lastName: 'Say "hi", Ann' } });
   const csv = reports.reportCsv(await report());
   const lines = csv.trimEnd().split('\r\n');
-  assert.equal(lines[0], '"Month","Person","Active","Work mode","Days present","Of which WFH","Late","Left early","Missed check-out","Absent","On leave","Days off worked","Unverified days","Hours worked","Of which extra time (not overtime)"');
-  assert.ok(lines.includes('"2027-02","\'=SUM(A1) Say ""hi"", Ann","Yes","Office","6","1","1","1","1","4","1","1","1","54.00","0.00"'), csv);
+  assert.equal(lines[0], '"Month","Person","Active","Work mode","Days present","Of which WFH","Late","Left early","Auto check-outs","Absent","On leave","Unverified days","Hours worked","Extra time (not counted)"');
+  assert.ok(lines.includes('"2027-02","\'=SUM(A1) Say ""hi"", Ann","Yes","Office","6","1","1","1","1","4","1","1","51.98","0.00"'), csv);
   assert.equal(lines.length, 3);
   assert.doesNotMatch(csv, /12\.97|77\.59|@x\.com/);
 });
@@ -139,23 +140,23 @@ test('bad months, people and ranges are refused', async () => {
 const range = (from, to, over = {}) => reports.getReport({ from, to, now: NOW, ...over });
 
 test('a range counts exactly its days, both ends included, across a month end', async () => {
-  await work(u.ann, '2027-02-27', '09:30:00', '18:30:00'); // a Saturday
+  await work(u.ann, '2027-02-27', '09:29:00', '18:29:00'); // a Saturday
   await work(u.ann, '2027-03-01', '09:30:00', null); // no check-out
-  await work(u.ann, '2027-03-02', '09:30:00', '18:30:00'); // outside
+  await work(u.ann, '2027-03-02', '09:29:00', '18:29:00'); // outside
   const later = ist('2027-03-10', '12:00:00');
   const r = await range('2027-02-27', '2027-03-01', { now: later, user: String(u.ann._id) });
   assert.deepEqual([r.month, r.from, r.to, r.today], [null, '2027-02-27', '2027-03-01', '2027-03-10']);
   assert.deepEqual(r.people[0].days.map((d) => [d.date, d.status, d.autoCheckOut]),
     [['2027-02-27', 'wfh', false], ['2027-02-28', 'day_off', false], ['2027-03-01', 'present', true]]);
   assert.deepEqual([r.people[0].totals.present, r.people[0].totals.wfh, r.people[0].totals.minutes], [2, 1, 1080]);
-  const month = await report();
+  const month = await report({ now: later });
   assert.deepEqual([month.month, month.from, month.to], ['2027-02', '2027-02-01', '2027-02-28']);
   // The same dates as a range give the same totals as the month
-  assert.deepEqual((await range('2027-02-01', '2027-02-28')).people, month.people);
+  assert.deepEqual((await range('2027-02-01', '2027-02-28', { now: later })).people, month.people);
 });
 
 test('a range lists who was there in it, and counts someone who left up to their last check-in', async () => {
-  await work(u.bob, '2027-02-02', '09:30:00', '18:30:00');
+  await work(u.bob, '2027-02-02', '09:29:00', '18:29:00');
   await User.updateOne({ _id: u.bob._id }, { $set: { isActive: false } });
   const r = await range('2027-02-01', '2027-02-05');
   assert.deepEqual([rowOf(r, u.bob).totals.present, rowOf(r, u.bob).totals.absent], [1, 1]);
@@ -163,7 +164,12 @@ test('a range lists who was there in it, and counts someone who left up to their
   await assert.rejects(range('2027-02-03', '2027-02-05', { user: String(u.bob._id) }), { statusCode: 404 });
 });
 
+test('a range cannot end in the future', async () => {
+  await assert.rejects(range('2027-02-01', '2027-02-14'), { statusCode: 400, errorCode: 'FUTURE_DATE' });
+});
+
 test('range input: both ends, in order, at most 366 days, never with a month', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2028-03-01T10:00:00+05:30') });
   const status = async (url) => (await app.api('GET', `/attendance/${url}`, u.boss)).status;
   for (const query of ['from=2027-02-01', 'to=2027-02-01', 'from=2027-02-02&to=2027-02-01', 'from=2027-02-30&to=2027-03-01',
     'from=2027-2-1&to=2027-02-02', 'from=2027-01-01&to=2028-01-02', 'from=9999-12-01&to=9999-12-31', 'from=&to=',
@@ -184,7 +190,8 @@ test('the CSV for a range has a Period column and the dates in its file name, an
   const lines = reports.reportCsv(await range('2027-02-01', '2027-02-04')).trimEnd().split('\r\n');
   assert.match(lines[0], /^"Period","Person",/);
   assert.ok(lines.slice(1).every((l) => l.startsWith('"2027-02-01 to 2027-02-04",')), lines.join('\n'));
-  assert.ok(lines.some((l) => l.endsWith('"34.00","0.00"')), lines.join('\n')); // 9 + 8.5 + 7.5 + 9 (no check-out)
+  assert.ok(lines.some((l) => l.endsWith('"33.98","0.00"')), lines.join('\n')); // 9 + 8:29 + 7.5 + 9 (no check-out)
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-02-13T12:00:00+05:30') });
   const exporter = await H.mkUser('exporter@x.com', { permissions: [...MANAGER, 'reports.export'] });
   const res = await app.api('GET', '/attendance/report.csv?from=2027-02-01&to=2027-02-04', exporter);
   assert.equal(res.status, 200);
@@ -198,9 +205,9 @@ test('the CSV for a range has a Period column and the dates in its file name, an
 // ---- unverified punches -----------------------------------------------------------------------------------------
 
 test('the flags list has each unverified punch with its reason and note, newest first, and leaves WFH days out', async () => {
-  await work(u.ann, '2027-02-02', '09:30:00', '18:30:00', at(2000), null);
-  await work(u.ann, '2027-02-03', '09:30:00', '18:30:00'); // fine
-  await work(u.bob, '2027-02-04', '09:30:00', '18:30:00', { ...at(10), accuracy: 900 });
+  await work(u.ann, '2027-02-02', '09:29:00', '18:29:00', at(2000), null);
+  await work(u.ann, '2027-02-03', '09:29:00', '18:29:00'); // fine
+  await work(u.bob, '2027-02-04', '09:29:00', '18:29:00', { ...at(10), accuracy: 900 });
   await service.addNote({ user: u.bob, punch: 'checkIn', note: 'Basement meeting room', now: ist('2027-02-04', '19:00:00') });
   await service.checkIn({ user: u.bob, location: at(5000), now: ist('2027-02-05', '09:30:00') });
   await wfhDay(u.bob, '2027-02-05'); // allowed after they checked in
@@ -220,7 +227,7 @@ test('the flags list has each unverified punch with its reason and note, newest 
 });
 
 test('a correction takes the punch it replaces off the flags list', async () => {
-  await work(u.ann, '2027-02-11', '10:30:00', '18:30:00', at(2000));
+  await work(u.ann, '2027-02-11', '10:30:00', '18:29:00', at(2000));
   const ask = await requests.createRequest({ user: u.ann, type: 'correction', date: '2027-02-11', checkInAt: '09:30', reason: 'Checked in late by mistake', now: NOW });
   assert.equal((await reports.getFlags({ now: NOW })).flags.length, 1);
   await requests.decide({ id: ask._id, actor: u.manager, status: 'Approved', now: NOW });
@@ -233,7 +240,7 @@ const LATER = ist('2027-05-04', '01:00:00'); // 90 days after 3 February
 const tick = () => app.api('GET', '/cron/leaves', null, undefined, { authorization: `Bearer ${CRON_SECRET}` });
 
 test('the clean-up is off by default: neither the function nor the cron endpoint changes anything', async () => {
-  await work(u.ann, '2027-02-01', '09:30:00', '18:30:00');
+  await work(u.ann, '2027-02-01', '09:29:00', '18:29:00');
   await AttendanceDay.updateMany({}, { $set: { date: '2025-01-01' } }); // old by the real clock too
   const before = await AttendanceDay.find().lean();
   assert.equal(await retention.countOldLocations({ now: LATER }), 1);
@@ -248,8 +255,8 @@ test('the clean-up is off by default: neither the function nor the cron endpoint
 
 test('switched on, it clears only the coordinates of days older than the limit, and a second run does nothing', async () => {
   process.env.ATTENDANCE_LOCATION_CLEANUP = 'true';
-  await work(u.ann, '2027-02-02', '09:30:00', '18:30:00', at(2000));
-  await work(u.ann, '2027-02-03', '09:30:00', '18:30:00'); // exactly 90 days: kept
+  await work(u.ann, '2027-02-02', '09:29:00', '18:29:00', at(2000));
+  await work(u.ann, '2027-02-03', '09:29:00', '18:29:00'); // exactly 90 days: kept
   await work(u.bob, '2027-02-02', '09:30:00', null); // no check-out
   const before = await AttendanceDay.find().sort({ _id: 1 }).lean();
   assert.deepEqual(await retention.clearOldLocations({ now: LATER }), { status: 'ran', cleared: 2 });

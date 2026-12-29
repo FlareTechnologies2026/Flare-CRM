@@ -15,6 +15,8 @@ beforeEach(() => { if (weekdayOf(todayKey()) === 6) mock.timers.enable({ apis: [
 afterEach(() => mock.timers.reset());
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
+beforeEach(() => H.onWorkingDay(mock));
+afterEach(() => mock.timers.reset());
 beforeEach(async () => {
   await H.reset();
   await H.setPolicyRow({ startDate: '2027-02-01' });
@@ -74,15 +76,13 @@ test('leave that runs over a month end is found from both months', async () => {
   assert.deepEqual(march.days.slice(0, 3).map((d) => d.status), ['on_leave', 'on_leave', 'absent']);
 });
 
-test('someone on leave can still check in; the day stays leave, is tagged, and keeps its hours', async () => {
-  await H.addLeave(u.ann, DAY, DAY);
-  const before = await service.getToday({ user: u.ann, now: ist(DAY, '10:00:00') });
-  assert.deepEqual([before.status, before.next], ['on_leave', 'check_in']);
+test('leave approved after someone checked in: the day is leave, the punches stay and no hours count', async () => {
   await work(u.ann, DAY, '11:00:00', '13:00:00', at(1200));
+  await H.addLeave(u.ann, DAY, DAY);
   const today = await service.getToday({ user: u.ann, now: ist(DAY, '14:00:00') });
-  assert.deepEqual([words(today), today.minutes], ['on_leave worked_on_leave unverified', 120]); // never late or early
+  assert.deepEqual([words(today), today.minutes, today.checkIn.distanceMeters], ['on_leave', null, 1200]);
   const m = await monthOf(u.ann);
-  assert.deepEqual([m.totals.present, m.totals.onLeave, m.totals.late, m.totals.minutes], [0, 1, 0, 120]);
+  assert.deepEqual([m.totals.present, m.totals.onLeave, m.totals.late, m.totals.minutes], [0, 1, 0, 0]);
 });
 
 // ---- the team view ----------------------------------------------------------------------------------------------
@@ -91,12 +91,12 @@ test('the team view shows each person\'s status for the day', async () => {
   const gone = await H.mkUser('gone@x.com', { permissions: H.EMPLOYEE });
   const away = await H.mkUser('away@x.com', { permissions: H.EMPLOYEE });
   await H.addLeave(away, DAY, DAY);
-  await work(u.ann, DAY, '09:30:00', '18:30:00');
+  await work(u.ann, DAY, '09:29:00', '18:29:00');
   await work(u.bob, DAY, '10:00:00', null, at(1200));
   await work(u.rem, DAY, '09:40:00', '18:00:00', null);
   const t = await team(DAY);
   assert.deepEqual([u.ann, u.bob, u.rem, gone, away].map((x) => words(t.of(x))),
-    ['present', 'present late missed_check_out unverified', 'present left_early', 'absent', 'on_leave']);
+    ['present', 'present late auto_checked_out unverified', 'present left_early', 'absent', 'on_leave']);
   assert.deepEqual([t.of(u.ann).minutes, t.of(u.bob).minutes, t.of(u.rem).mode, t.of(gone).mode], [540, 540, 'remote', null]);
   assert.deepEqual([u.ann, u.bob, gone, away].map((x) => t.of(x).autoCheckOut), [false, true, false, false]);
 
@@ -106,10 +106,10 @@ test('the team view shows each person\'s status for the day', async () => {
 });
 
 test('the team view and the person\'s own month always agree', async () => {
-  await H.addLeave(u.bob, '2027-02-09', '2027-02-10');
   await work(u.ann, DAY, '10:00:00', '18:00:00');
   await work(u.bob, '2027-02-10', '10:00:00', '12:00:00');
-  await work(u.ann, '2027-02-14', '10:00:00', '12:00:00'); // a Sunday
+  await H.addLeave(u.bob, '2027-02-09', '2027-02-10'); // approved afterwards
+  await H.oldRecord(u.ann, '2027-02-14', '10:00:00', '12:00:00'); // a Sunday
   for (const user of [u.ann, u.bob]) {
     const m = await monthOf(user);
     for (let date = '2027-02-01'; date <= '2027-02-28'; date = addDays(date, 1)) assert.equal(words((await team(date)).of(user)), m.on(date), date);
@@ -120,7 +120,7 @@ test('who is listed: active people who can check in, and anyone who did', async 
   const bot = await H.mkUser('bot@x.com', { permissions: H.EMPLOYEE, isServiceAccount: true });
   const left = await H.mkUser('left@x.com', { permissions: H.EMPLOYEE });
   const idle = await H.mkUser('idle@x.com', { permissions: H.EMPLOYEE, isActive: false });
-  await work(left, DAY, '09:30:00', '18:30:00');
+  await work(left, DAY, '09:29:00', '18:29:00');
   await User.updateOne({ _id: left._id }, { $set: { isActive: false } });
   const ids = (t) => t.people.map((p) => String(p.user._id)).sort();
   const t = await team(DAY);
@@ -128,7 +128,7 @@ test('who is listed: active people who can check in, and anyone who did', async 
   assert.deepEqual([t.of(left).user.isActive, t.of(bot), t.of(idle)], [false, undefined, undefined]);
   assert.equal(t.cannotCheckIn, 1); // the manager, who holds view and manage only
   // A superadmin is never shown as absent, but is listed on a day they checked in
-  await work(u.boss, '2027-02-09', '09:30:00', '18:30:00');
+  await work(u.boss, '2027-02-09', '09:29:00', '18:29:00');
   assert.deepEqual(ids(await team('2027-02-09')), [u.ann, u.bob, u.rem, u.boss].map((x) => String(x._id)).sort());
 });
 

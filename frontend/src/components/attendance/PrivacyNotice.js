@@ -9,7 +9,7 @@ const PrivacyNotice = ({ isOpen, today, onAccept, onClose }) => (
       <dl className="space-y-3">
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">What is recorded</dt>
-          <dd>The time, your location at that moment{today.ipCheckEnabled ? ', whether you were on the office network (yes or no)' : ''}, any note you add, and the status you choose while checked in (for example Away or On a call).</dd>
+          <dd>The time, your location at that moment, any note you add, and the status you choose while checked in (for example Away or On a call), with any note and end time you give it.</dd>
         </div>
         <div>
           <dt className="font-medium text-gray-900 dark:text-white">Why</dt>

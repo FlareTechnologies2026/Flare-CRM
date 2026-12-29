@@ -2,13 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { protect, checkPermission } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
-const { viewQuery, createMeeting, updateMeeting } = require('../validators/calendar');
+const { viewQuery, peopleQuery, createMeeting, updateMeeting } = require('../validators/calendar');
 const { getPeople, getMonth, getDay, searchContacts, generateRoom, createEvent, updateEvent, cancelEvent } = require('../controllers/calendarController');
 
 router.use(protect);
 
 // Everyone with calendar access sees every meeting.
-router.get('/people', checkPermission('calendar.view'), getPeople);
+router.get('/people', checkPermission('calendar.view'), validate(peopleQuery, 'query'), getPeople);
 router.get('/month', checkPermission('calendar.view'), validate(viewQuery, 'query'), getMonth);
 router.get('/day', checkPermission('calendar.view'), validate(viewQuery, 'query'), getDay);
 

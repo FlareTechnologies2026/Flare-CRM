@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval,
   format, isSameMonth, isSameDay, isToday,
@@ -12,6 +13,7 @@ import Modal from '../components/common/Modal';
 import MeetingModal from '../components/calendar/MeetingModal';
 import DayByPerson from '../components/calendar/DayByPerson';
 import PillTabs from '../components/ui/PillTabs';
+import EmployeePicker from '../components/common/EmployeePicker';
 import { personName } from '../components/leaves/leaveUtils';
 import { calendarAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -37,45 +39,48 @@ const Calendar = () => {
   const [cancelling, setCancelling] = useState(null);
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState({ list: [], loading: true, error: null });
-  const [person, setPerson] = useState('');       // '' = everyone, otherwise a user id
+  const [params, setParams] = useSearchParams(); // ?users=id,id keeps the filter in the address
+  const users = params.get('users') || '';         // '' = everyone
   const [view, setView] = useState('list');       // the selected day: 'list' | 'people'
   const [focusId, setFocusId] = useState(null);   // meeting opened from the By person view
   const monthReq = useRef(0);
   const dayReq = useRef(0);
+  const peopleReq = useRef(0);
 
   const loadMonth = useCallback(async () => {
     const my = ++monthReq.current;
     setMonthLoading(true); setMonthError(null);
     try {
-      const res = await calendarAPI.month({ year: month.getFullYear(), month: month.getMonth() + 1, tz: TZ, ...(person ? { user: person } : {}) });
+      const res = await calendarAPI.month({ year: month.getFullYear(), month: month.getMonth() + 1, tz: TZ, ...(users ? { users } : {}) });
       if (my !== monthReq.current) return;
       setDays(res.data.data.days);
     } catch (e) {
       if (my === monthReq.current) setMonthError(e.response?.data?.message || 'Could not load the calendar.');
     } finally { if (my === monthReq.current) setMonthLoading(false); }
-  }, [month, person]);
+  }, [month, users]);
 
   const loadDay = useCallback(async () => {
     const my = ++dayReq.current;
     setDayLoading(true); setDayError(null);
     try {
-      const res = await calendarAPI.day({ date: key(selected), tz: TZ, ...(person ? { user: person } : {}) });
+      const res = await calendarAPI.day({ date: key(selected), tz: TZ, ...(users ? { users } : {}) });
       if (my !== dayReq.current) return;
       setDayItems(res.data.data.items);
     } catch (e) {
       if (my === dayReq.current) setDayError(e.response?.data?.message || 'Could not load this day.');
     } finally { if (my === dayReq.current) setDayLoading(false); }
-  }, [selected, person]);
+  }, [selected, users]);
 
   const loadPeople = useCallback(async () => {
+    const my = ++peopleReq.current;
     setPeople((p) => ({ ...p, loading: true, error: null }));
     try {
-      const res = await calendarAPI.people();
-      setPeople({ list: res.data.data, loading: false, error: null });
+      const res = await calendarAPI.people({ date: key(selected) }); // each person's leave, day off or WFH that day
+      if (my === peopleReq.current) setPeople({ list: res.data.data, loading: false, error: null });
     } catch (e) {
-      setPeople({ list: [], loading: false, error: e.response?.data?.message || 'Could not load the team.' });
+      if (my === peopleReq.current) setPeople({ list: [], loading: false, error: e.response?.data?.message || 'Could not load the team.' });
     }
-  }, []);
+  }, [selected]);
 
   useEffect(() => { loadMonth(); }, [loadMonth]);
   useEffect(() => { loadDay(); }, [loadDay]);
@@ -88,7 +93,15 @@ const Calendar = () => {
     if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
   }, [view, focusId]);
   const openInList = (m) => { setFocusId(m.id); setView('list'); };
-  const chosen = people.list.find((p) => p._id === person);
+  const chosen = people.list.filter((p) => users.split(',').includes(p._id));
+  const setChosen = (list) => {
+    setFocusId(null);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (list.length) next.set('users', list.map((p) => p._id).join(',')); else next.delete('users');
+      return next;
+    }, { replace: true });
+  };
 
   const cells = eachDayOfInterval({ start: startOfWeek(startOfMonth(month)), end: endOfWeek(endOfMonth(month)) });
 
@@ -126,12 +139,8 @@ const Calendar = () => {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="calendar-person" className="text-sm font-medium text-gray-700 dark:text-gray-300">Person</label>
-        <select id="calendar-person" className="input !w-auto max-w-full !py-1.5 !text-sm" value={person} onChange={(e) => { setFocusId(null); setPerson(e.target.value); }}>
-          <option value="">Everyone</option>
-          {people.list.map((p) => <option key={p._id} value={p._id}>{personName(p)}</option>)}
-        </select>
+      <div className="max-w-md">
+        <EmployeePicker label="People (everyone when empty)" options={people.list} value={chosen} onChange={setChosen} />
         {people.error && <span role="alert" className="text-sm text-red-600 dark:text-red-400">{people.error} <button type="button" className="underline" onClick={loadPeople}>Retry</button></span>}
       </div>
 
@@ -213,12 +222,12 @@ const Calendar = () => {
               <button type="button" onClick={loadDay} className="btn btn-secondary !py-1.5">Try again</button>
             </div>
           ) : view === 'people' ? (
-            people.loading ? <p className="text-sm text-gray-500 dark:text-gray-400" role="status">Loading the team…</p>
+            people.loading && !people.list.length ? <p className="text-sm text-gray-500 dark:text-gray-400" role="status">Loading the team…</p>
               : people.error ? <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">The team list could not be loaded.</p>
-                : <DayByPerson people={chosen ? [chosen] : people.list} items={dayItems} date={selected} onOpen={openInList} />
+                : <DayByPerson people={chosen.length ? chosen : people.list} items={dayItems} date={selected} onOpen={openInList} />
           ) : dayItems.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-sm font-medium text-gray-900 dark:text-white">No meetings {chosen ? `for ${personName(chosen)} ` : ''}on this day</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">No meetings {chosen.length ? `for ${chosen.map(personName).join(', ')} ` : ''}on this day</p>
               {can('calendar.create') && <button type="button" onClick={() => setAdding(selected)} className="mt-2 text-sm text-primary-600 hover:underline">Add an event</button>}
             </div>
           ) : (

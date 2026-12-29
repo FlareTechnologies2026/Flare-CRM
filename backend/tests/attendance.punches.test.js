@@ -13,8 +13,8 @@ const { schemas } = require('../middleware/validate');
 
 let app;
 let u;
-// On a Saturday everyone works from home, so tests that punch "today" on the real clock run as if two days later
-beforeEach(() => { if (weekdayOf(todayKey()) === 6) mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 86400000 }); });
+// Tests that punch "today" on the real clock run on a working day, in the morning
+beforeEach(() => H.onWorkingDay(mock));
 afterEach(() => mock.timers.reset());
 before(async () => { app = await H.start(); });
 after(async () => { await app.stop(); });
@@ -43,6 +43,7 @@ const ROUTES = [
   ['GET', '/attendance/me', 'attendance.view'],
   ['GET', '/attendance/live', 'attendance.view'], // live status: see attendance.presence.test.js
   ['PUT', '/attendance/status', 'attendance.mark'],
+  ['DELETE', '/attendance/status', 'attendance.mark'],
   ['GET', '/attendance/team', 'attendance.manage'],
   ['GET', '/attendance/report', 'attendance.manage'],
   ['GET', '/attendance/report.csv', 'attendance.manage'], // and reports.export: see attendance.reports.test.js
@@ -109,14 +110,14 @@ test('before a future start date the feature is announced but punches are refuse
   assert.deepEqual([t.enabled, t.started, t.next], [true, false, null]);
 });
 
-test('the office location, its IP addresses and the caller\'s IP are shown to the superadmin only', async () => {
-  await H.setPolicyRow({ officeIps: ['203.0.113.7'] });
+test('the office location is shown to the superadmin only, and the office network check is gone', async () => {
+  await H.setPolicyRow();
   for (const who of [u.ann, u.manager]) {
     const p = (await app.api('GET', '/attendance/policy', who)).body.data;
-    assert.deepEqual([p.office, p.officeIps, p.yourIp, p.radiusMeters, p.workStart], [undefined, undefined, undefined, 300, '09:30']);
+    assert.deepEqual([p.office, p.radiusMeters, p.workStart, p.dailyCapMinutes], [undefined, 300, '09:30', 540]);
   }
-  const boss = (await app.api('GET', '/attendance/policy', u.boss, undefined, { 'x-forwarded-for': '198.51.100.9' })).body.data;
-  assert.deepEqual([boss.office.lat, boss.officeIps, boss.yourIp], [H.OFFICE.lat, ['203.0.113.7'], '198.51.100.9']);
+  const boss = (await app.api('GET', '/attendance/policy', u.boss)).body.data;
+  assert.deepEqual([boss.office.lat, boss.officeIps, boss.yourIp, boss.ipCheckEnabled], [H.OFFICE.lat, undefined, undefined, undefined]);
 });
 
 test('the superadmin sets the policy; bad combinations are refused; the audit entry has no coordinates or addresses', async () => {
@@ -125,20 +126,19 @@ test('the superadmin sets the policy; bad combinations are refused; the audit en
   assert.equal((await put({ startDate: today })).body.code, 'OFFICE_REQUIRED');
   assert.equal((await put({ office: H.OFFICE })).status, 200);
   assert.equal((await put({ startDate: addDays(today, -1) })).body.code, 'START_IN_PAST');
-  assert.equal((await put({ ipCheckEnabled: true })).body.code, 'OFFICE_IPS_REQUIRED');
   assert.equal((await put({ workStart: '18:30' })).body.code, 'INVALID_HOURS');
-  for (const bad of [{}, { startDate: '2027-02-30' }, { workStart: '9:30' }, { officeIps: ['10.0.0.0/8'] }, { officeIps: ['office'] }, { office: { lat: 91, lng: 0 } }, { office: { lat: 12 } }, { radiusMeters: 5 }, { graceMinutes: -1 }]) {
+  for (const bad of [{}, { startDate: '2027-02-30' }, { workStart: '9:30' }, { officeIps: ['203.0.113.7'] }, { dailyCapMinutes: 0 }, { office: { lat: 91, lng: 0 } }, { office: { lat: 12 } }, { radiusMeters: 5 }, { graceMinutes: -1 }]) {
     assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
   }
-  const ok = await put({ startDate: today, office: { ...H.OFFICE, ...H.north(100) }, officeIps: ['203.0.113.7', '203.0.113.7'], ipCheckEnabled: true, graceMinutes: 10, updatedBy: 'x', _id: 'other' });
+  const ok = await put({ startDate: today, office: { ...H.OFFICE, ...H.north(100) }, officeIps: ['203.0.113.7'], ipCheckEnabled: true, autoCheckOutFrom: '2000-01-01', graceMinutes: 10, updatedBy: 'x', _id: 'other' });
   assert.equal(ok.status, 200);
-  assert.deepEqual([ok.body.data.startDate, ok.body.data.officeIps, ok.body.data.graceMinutes], [today, ['203.0.113.7'], 10]);
+  assert.deepEqual([ok.body.data.startDate, ok.body.data.officeIps, ok.body.data.autoCheckOutFrom, ok.body.data.graceMinutes], [today, undefined, null, 10]); // unknown fields are dropped
   assert.equal(await AttendancePolicy.countDocuments(), 1);
 
   const logs = await AuditLog.find({ entity: 'attendance' }).sort({ createdAt: 1, _id: 1 }).lean();
   assert.equal(logs.length, 2); // the two that succeeded
   assert.match(logs[1].description, /moved 100 m/);
-  assert.deepEqual([logs[1].changes.before.graceMinutes, logs[1].changes.after.graceMinutes, logs[1].changes.after.officeIpCount], [15, 10, 1]);
+  assert.deepEqual([logs[1].changes.before.graceMinutes, logs[1].changes.after.graceMinutes, logs[1].changes.after.officeSet], [15, 10, true]);
   assert.doesNotMatch(JSON.stringify(logs), /12\.9\d{3}|77\.59|203\.0\.113/);
 
   // Once the start date has passed, saving the form again (same start date) still works
@@ -224,14 +224,10 @@ test('remote people are verified wherever they are; workMode defaults to office'
   assert.deepEqual((await checkOut(u.rem, {})).body.data.checkOut.verified, true);
 });
 
-test('office network: a matching IP verifies a punch without GPS, only when the check is on', async () => {
-  const from = { 'x-forwarded-for': '203.0.113.7' };
-  await H.setPolicyRow({ officeIps: ['203.0.113.7'] });
-  assert.equal((await checkIn(u.ann, {}, from)).body.data.checkIn.verified, false);
-  await H.setPolicyRow({ officeIps: ['203.0.113.7'], ipCheckEnabled: true });
-  const p = (await checkIn(u.bob, {}, from)).body.data.checkIn;
-  assert.deepEqual([p.verified, p.ipMatched, p.flags], [true, true, []]);
-  assert.deepEqual((await checkOut(u.bob, {}, { 'x-forwarded-for': '198.51.100.1' })).body.data.checkOut.flags, ['NO_LOCATION']);
+test('being on the office network proves nothing: without GPS the punch is unverified', async () => {
+  await H.setPolicyRow();
+  const p = (await checkIn(u.ann, {}, { 'x-forwarded-for': '203.0.113.7' })).body.data.checkIn;
+  assert.deepEqual([p.verified, p.ipMatched, p.flags], [false, undefined, ['NO_LOCATION']]);
 });
 
 test('a flagged punch can be explained once; a verified one cannot', async () => {
@@ -263,11 +259,11 @@ test('punches are audited by id and outcome only, and limited to 10 a minute for
 
 // ---- the IST day ------------------------------------------------------------------------------------------------
 
-test('23:59 IST and 00:01 IST are different days, and a check-out never crosses midnight', async () => {
+test('each IST date is its own day, and a check-out never crosses midnight', async () => {
   await H.setPolicyRow();
   const run = (fn, now) => service[fn]({ user: u.ann, location: at(10), now });
-  const late = await run('checkIn', ist('2027-02-08', '23:59:00'));
-  assert.equal(late.date, '2027-02-08'); // 18:29 UTC
+  const late = await run('checkIn', ist('2027-02-08', '18:29:00'));
+  assert.equal(late.date, '2027-02-08');
   await rejectsWith(run('checkOut', ist('2027-02-09', '00:01:00')), 409, 'NOT_CHECKED_IN');
   const next = await run('checkIn', ist('2027-02-09', '00:01:00'));
   assert.equal(next.date, '2027-02-09'); // still 8 February in UTC
@@ -289,18 +285,18 @@ test('my month lists every day with its status, and adds up the totals', async (
     await service.checkIn({ user, location: loc, now: ist(date, inTime) });
     if (outTime) await service.checkOut({ user, location: at(10), now: ist(date, outTime) });
   };
-  await day(u.ann, '2027-02-03', '09:30:00', '18:30:00');
+  await day(u.ann, '2027-02-03', '09:29:00', '18:29:00');
   await day(u.ann, '2027-02-04', '10:00:00', '18:00:00'); // late and left early
   await day(u.ann, '2027-02-05', '09:30:00', null, null); // missed check-out, no location
-  await day(u.ann, '2027-02-07', '11:00:00', '12:00:00'); // a Sunday
-  await day(u.bob, '2027-02-06', '09:30:00', '18:30:00');
+  await H.oldRecord(u.ann, '2027-02-07', '11:00:00', '12:00:00'); // a Sunday, from before check-in was refused
+  await day(u.bob, '2027-02-06', '09:29:00', '18:29:00');
   const m = await service.getMonth({ user: u.ann, month: '2027-02', now: ist('2027-02-08', '10:00:00') });
   assert.equal(m.days.length, 28);
   const s = Object.fromEntries(m.days.map((d) => [d.date.slice(8), [d.status, ...d.tags].join(' ')]));
   assert.deepEqual([s['02'], s['03'], s['04'], s['05'], s['06'], s['07'], s['08'], s['09'], s['14']], [
-    'not_tracked', 'present', 'present late left_early', 'present missed_check_out unverified', 'absent', 'day_off worked_day_off', 'not_checked_in_yet', 'upcoming', 'day_off'
+    'not_tracked', 'present', 'present late left_early', 'present auto_checked_out unverified', 'absent', 'day_off', 'not_checked_in_yet', 'upcoming', 'day_off'
   ]);
-  assert.deepEqual(m.totals, { present: 3, wfh: 0, late: 1, leftEarly: 1, missedCheckOut: 1, unverified: 1, absent: 1, onLeave: 0, workedDaysOff: 1, minutes: 540 + 480 + 540 + 60, extraMinutes: 0 });
+  assert.deepEqual(m.totals, { present: 3, wfh: 0, late: 1, leftEarly: 1, autoCheckedOut: 1, unverified: 1, absent: 1, onLeave: 0, minutes: 540 + 480 + 540, extraMinutes: 0 });
 
   const over = await app.api('GET', `/attendance/me?month=2027-02&user=${u.bob._id}`, u.ann); // asking for someone else's month changes nothing
   assert.equal(over.body.data.days.filter((d) => d.checkIn).length, 4);
@@ -317,22 +313,82 @@ test('a working Saturday is WFH for everyone: the location is not checked, and r
   assert.deepEqual([first.mode, first.status, first.tags, first.autoCheckOut], ['wfh', 'not_checked_in_yet', ['wfh_day'], false]);
   const day = await run('checkIn', u.ann, '09:30:00', at(9000));
   assert.deepEqual([day.mode, day.checkIn.verified, day.checkIn.flags, day.checkIn.distanceMeters], ['wfh', true, [], undefined]);
-  const out = await run('checkOut', u.ann, '18:30:00', null);
+  const out = await run('checkOut', u.ann, '18:29:00', null);
   assert.deepEqual([out.checkOut.verified, out.checkOut.flags], [true, []]);
   assert.equal((await today(u.ann, '19:00:00')).status, 'wfh');
   assert.equal((await run('checkIn', u.rem, '09:30:00', null)).mode, 'remote');
   assert.equal((await today(u.rem, '10:00:00')).status, 'present');
 });
 
-test('a Saturday starts at IST midnight, and a holiday Saturday stays a day off with the location checked', async () => {
+test('a Saturday starts at IST midnight, and a holiday Saturday is a day off with no check-in', async () => {
   await H.setPolicyRow({ startDate: '2027-02-01' });
   const run = (user, now) => service.checkIn({ user, location: at(9000), now });
-  assert.equal((await run(u.ann, ist('2027-02-12', '23:59:59'))).mode, 'office'); // Friday
+  assert.equal((await run(u.ann, ist('2027-02-12', '18:29:59'))).mode, 'office'); // Friday
   assert.equal((await run(u.bob, ist('2027-02-13', '00:00:00'))).mode, 'wfh'); // still Friday in UTC
-  const holiday = await run(u.ann, ist('2027-05-01', '10:00:00')); // May Day, a Saturday
-  assert.deepEqual([holiday.mode, holiday.checkIn.flags], ['office', ['OUTSIDE_GEOFENCE']]);
+  await rejectsWith(run(u.ann, ist('2027-05-01', '10:00:00')), 400, 'DAY_OFF'); // May Day, a Saturday
   const t = await service.getToday({ user: u.ann, now: ist('2027-05-01', '11:00:00') });
-  assert.deepEqual([t.status, t.tags, t.holiday], ['day_off', ['worked_day_off', 'unverified'], 'May Day']);
+  assert.deepEqual([t.status, t.tags, t.holiday, t.next], ['day_off', [], 'May Day', null]);
+});
+
+// ---- the end of the working day ---------------------------------------------------------------------------------
+
+const DAY = '2027-02-08'; // a Monday
+const run = (fn, user, time, date = DAY) => service[fn]({ user, location: at(10), now: ist(date, time) });
+const todayOf = (user, time, date = DAY) => service.getToday({ user, now: ist(date, time) });
+
+test('nothing can be punched from 6:30 PM; a check-out in the last minute is not early', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  await run('checkIn', u.ann, '09:30:00');
+  await run('checkIn', u.bob, '09:30:00');
+  await run('checkIn', u.manager, '09:30:00');
+  await run('checkOut', u.bob, '18:29:59');
+  await run('checkOut', u.manager, '17:00:00');
+  assert.deepEqual((await todayOf(u.bob, '18:29:59')).tags, []);
+  assert.deepEqual((await todayOf(u.manager, '18:00:00')).tags, ['left_early']);
+  await rejectsWith(run('checkOut', u.ann, '18:30:00'), 409, 'DAY_ENDED');
+  await rejectsWith(run('checkIn', u.rem, '18:30:00'), 409, 'DAY_ENDED');
+  const t = await todayOf(u.ann, '18:31:00'); // before the scheduled job has run
+  assert.deepEqual([t.tags, t.minutes, t.checkOut.auto, t.next], [['auto_checked_out'], 540, true, 'done']);
+  const none = await todayOf(u.rem, '18:31:00');
+  assert.deepEqual([none.next, none.dayEnded], [null, true]);
+});
+
+test('the scheduled job stores the check-out once, catches up, and never touches days from before it first ran', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  await H.oldRecord(u.ann, '2027-02-05', '09:30:00'); // open before the first run
+  assert.deepEqual(await service.closeOpenDays(ist(DAY, '08:00:00')), { closed: 0 });
+  await run('checkIn', u.ann, '09:30:00');
+  await run('checkIn', u.bob, '11:00:00');
+  assert.deepEqual(await service.closeOpenDays(ist(DAY, '18:29:59')), { closed: 0 });
+  const later = ist('2027-02-11', '10:00:00'); // the job was down for days
+  const results = await Promise.all([service.closeOpenDays(later), service.closeOpenDays(later)]);
+  assert.equal(results[0].closed + results[1].closed, 2);
+  assert.deepEqual(await service.closeOpenDays(later), { closed: 0 });
+  const stored = await AttendanceDay.findOne({ user: u.bob._id, date: DAY }).lean();
+  assert.deepEqual([stored.checkOut.at, stored.checkOut.auto, stored.history.map((h) => h.action)], [ist(DAY, '18:30:00'), true, ['checked_in', 'auto_checked_out']]);
+  assert.equal((await AttendanceDay.findOne({ date: '2027-02-05' }).lean()).checkOut, undefined);
+  await H.setPolicyRow({ startDate: '2027-02-01', workEnd: '17:00' }); // closed days do not move
+  const after = await todayOf(u.bob, '10:00:00', DAY);
+  assert.deepEqual([after.checkOut.at, after.minutes], [ist(DAY, '18:30:00'), 450]);
+});
+
+test('a day counts 9 hours at most; the rest is extra time, and nothing is called overtime', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  await run('checkIn', u.ann, '09:00:00');
+  await run('checkIn', u.bob, '09:30:00');
+  const ann = await todayOf(u.ann, '19:00:00');
+  const bob = await todayOf(u.bob, '19:00:00');
+  assert.deepEqual([ann.minutes, ann.extraMinutes, bob.minutes, bob.extraMinutes], [540, 30, 540, 0]);
+  assert.doesNotMatch(JSON.stringify([ann, await service.getMonth({ user: u.ann, month: '2027-02', now: ist(DAY, '19:00:00') })]), /overtime/i);
+});
+
+test('no check-in on a day off or approved leave; pending leave does not block', async () => {
+  await H.setPolicyRow({ startDate: '2027-02-01' });
+  await rejectsWith(run('checkIn', u.ann, '10:00:00', '2027-02-07'), 400, 'DAY_OFF'); // a Sunday
+  await H.addLeave(u.ann, DAY, DAY);
+  await rejectsWith(run('checkIn', u.ann, '10:00:00'), 409, 'ON_LEAVE');
+  await H.addLeave(u.bob, DAY, DAY, { status: 'Pending' });
+  assert.equal((await run('checkIn', u.bob, '10:00:00')).date, DAY);
 });
 
 // ---- work mode --------------------------------------------------------------------------------------------------

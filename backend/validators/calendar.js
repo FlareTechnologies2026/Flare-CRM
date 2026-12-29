@@ -19,8 +19,11 @@ const viewQuery = Joi.object({
   month: Joi.any(),
   date: Joi.any(),
   tz: Joi.any(),
-  user: objectId.allow('').messages({ '*': 'Choose a valid person' })
+  user: objectId.allow('').messages({ '*': 'Choose a valid person' }),
+  users: Joi.string().pattern(/^[a-f0-9]{24}(,[a-f0-9]{24}){0,49}$/).allow('').messages({ '*': 'Choose valid people' })
 });
+
+const peopleQuery = Joi.object({ date: Joi.string().pattern(/^20\d{2}-\d{2}-\d{2}$/).messages({ '*': 'Choose a valid date' }) });
 
 const createMeeting = Joi.object({
   title: Joi.string().trim().min(1).max(200).required().messages({ 'any.required': 'Event title is required', 'string.empty': 'Event title is required' }),
@@ -55,4 +58,4 @@ const updateMeeting = Joi.object({
   board: objectId.allow(null, '')
 }).min(1);
 
-module.exports = { viewQuery, createMeeting, updateMeeting };
+module.exports = { viewQuery, peopleQuery, createMeeting, updateMeeting };

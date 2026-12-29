@@ -10,8 +10,15 @@ const getLive = asyncHandler(async (req, res) => {
 
 // @route   PUT /api/attendance/status
 const setStatus = asyncHandler(async (req, res) => {
-  await presence.setStatus({ user: req.user, status: req.body.status });
+  const { status, until, note } = req.body;
+  await presence.setStatus({ user: req.user, status, until, note });
   res.status(200).json({ success: true, data: await presence.getLive({ user: req.user }) });
 });
 
-module.exports = { getLive, setStatus };
+// @route   DELETE /api/attendance/status
+const clearStatus = asyncHandler(async (req, res) => {
+  await presence.clearStatus({ user: req.user });
+  res.status(200).json({ success: true, data: await presence.getLive({ user: req.user }) });
+});
+
+module.exports = { getLive, setStatus, clearStatus };
